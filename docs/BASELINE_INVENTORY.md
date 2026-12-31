@@ -18,23 +18,23 @@
 | 默认分支 | `main` | repository metadata |
 | `main` HEAD | `dfe3483b787377b828e2b1268d21f1b1375e74ad` | branches API |
 | 当前工作分支 | `docs/architecture-baseline-and-ledger` | branches API |
-| 当前分支 HEAD（本次数据库规范同步后） | `be2fc45c0385b00e4e09fbba22c0568adf0903b8` | branches API / commit API |
+| 当前分支 HEAD（本次审查快照更新前） | `161eb8bcf1301698c9d3e1533ed72051b9ca3981` | branches API / commit API |
 | 分支保护 | `main` 与当前工作分支均未保护 | branches API 的 `protected=false` |
 | Pull Requests | PR #1 `docs: establish architecture baseline and complete WP-00 inventory`，Open / Ready for review；尚无 review submission 或 inline review thread | PR search + reviews / review threads API |
 | main 提交历史 | 仅观察到初始提交 `dfe3483` | commits API |
-| 初始盘点时当前分支递归树 | 5 个文件；tree 未截断（快照 HEAD：`8784708`） | Git tree API，recursive=true |
+| 初始盘点时当前分支递归 tree | 5 个条目（4 个文件 + docs 目录）；tree 未截断（快照 HEAD：`8784708`） | Git tree API，recursive=true |
 | Actions workflow | 当前分支树中没有 `.github/workflows/**`；未发现可执行 workflow | 递归 tree |
-| CI 状态 | 当前最新提交 `be2fc45c` 的 combined statuses 为空，PR workflow runs 为空；仓库没有 `.github/workflows/**` | commit status / workflow runs / recursive tree |
+| CI 状态 | 当前审查基线提交 `161eb8bc` 的 combined statuses 为空，PR workflow runs 为空；仓库没有 `.github/workflows/**` | commit status / workflow runs / recursive tree |
 | Release / Tag | 本轮未发现仓库内应用版本或发布证据；需在实现阶段继续按需复核 | 当前提交树及仓库基线 |
 
 ## 3. 初始盘点时的分支文件清单
 
-该清单对应初始盘点快照 HEAD `87847085664af55262fdb0468ef9741143bd2c5f`。本报告、差距矩阵加入仓库后，当前分支树已扩展为 7 个文件；见项目台账的最新状态。
+该清单对应初始盘点快照 HEAD `87847085664af55262fdb0468ef9741143bd2c5f`。本报告、差距矩阵加入仓库后，当前分支递归 tree 已扩展为 7 个条目（6 个文件 + docs 目录）；见项目台账的最新状态。
 
 | 路径 | 用途 / 观察 |
 |---|---|
 | `.gitignore` | 通用 Node.js / Next.js / TypeScript / pnpm 缓存与环境文件忽略规则；不是工程已建立的证据 |
-| `ARCHITECTURE.md` | 完整架构规范，912 行；远端回读与上传源文件逐字符一致 |
+| `ARCHITECTURE.md` | 初次迁入时为 912 行并与上传源文件逐字符一致；后续已按用户确认补充数据库设计规范 |
 | `docs/PROJECT_LEDGER.md` | 唯一项目工作台账 |
 | `docs/ENGINEERING_GOVERNANCE.md` | 文档先行、单一工作包、质量、安全、测试和 Git 治理规则 |
 
@@ -77,5 +77,5 @@
 
 - PR #1：Open / Ready for review，目标分支为 `main`，工作分支为 `docs/architecture-baseline-and-ledger`。
 - 截至本次复核，PR 没有 review submission，也没有 inline review thread；因此状态仍为待审查，不能视为已批准或关闭。
-- 最新分支提交 `be2fc45c0385b00e4e09fbba22c0568adf0903b8` 的 combined status 为空，PR 事件 workflow runs 为空；仓库无 Actions workflow，故没有 CI 通过证据。
-- 本轮数据库设计决策已写入架构第五章，并同步到差距矩阵 GAP-003 与项目台账；没有增加应用代码或运行配置。
+- 最新分支提交（审查快照更新前）`161eb8bcf1301698c9d3e1533ed72051b9ca3981` 的 combined status 为空，PR 事件 workflow runs 为空；仓库无 Actions workflow，故没有 CI 通过证据。
+- 本轮数据库设计决策已写入架构第五章，并同步到差距矩阵 GAP-003 与项目台账；没有增加应用代码或运行配置。当前 PR 可合并性复核为 true，但尚无正式 review submission，仍未批准。

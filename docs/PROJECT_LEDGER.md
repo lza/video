@@ -31,7 +31,7 @@
 - [x] 仓库现状盘点已形成 `docs/BASELINE_INVENTORY.md`，包含递归 tree、分支、提交、PR、分支保护与 CI 证据。
 - [x] 架构要求差距清单已形成 `docs/ARCHITECTURE_GAP_MATRIX.md`，覆盖架构域、仓库证据、状态、依赖、风险和验收条件。
 - [x] 已基于差距矩阵提出 WP-01 至 WP-10 的依赖顺序；当前仍只有 WP-00 一个开放工作包。
-- [x] 文档内部一致性检查完成；技术栈与架构第六节一致，初始盘点快照与当前文件数量已区分，未核实外部环境仍保留为待核实。
+- [x] 文档内部一致性检查完成；技术栈与架构第六节一致，初始盘点快照与当前文件数量已区分（递归 tree 条目与实际 blob 文件数分别说明），未核实外部环境仍保留为待核实。
 
 交付物：
 - `ARCHITECTURE.md`
@@ -57,7 +57,7 @@
 | 项目 | 状态 | 证据 / 说明 |
 |---|---|---|
 | 仓库创建与默认分支 | 已完成 | GitHub 仓库 `lza/video`，默认分支 `main` |
-| 初始仓库内容盘点 | 已完成 | `docs/BASELINE_INVENTORY.md`；main 递归 tree 仅 `.gitignore`；初始盘点时当前分支 7 个文件；PR #1 已打开且 Ready for review；无 workflow、无状态检查；两分支均未保护 |
+| 初始仓库内容盘点 | 已完成 | `docs/BASELINE_INVENTORY.md`；main 递归 tree 仅 `.gitignore`；初始盘点快照递归 tree 为 5 个条目（4 个文件 + docs 目录）；当前分支递归 tree 为 7 个条目（6 个文件 + docs 目录）；PR #1 已打开且 Ready for review；无 workflow、无状态检查；两分支均未保护 |
 | 架构文档迁入 | 已完成 | `ARCHITECTURE.md`；提交 `7b33be9c807cf5c79584f2367d724890c95aa70a`；远端回读与本地源文件逐字符一致（64918 字符 / 912 行；blob `968eeb2d44d9bbaa6f862a40926a8d58b481106c`） |
 | 项目台账 | 已完成 | 本文件已持续更新，记录技术栈、WP-00 证据和后续依赖顺序 |
 | 工程治理规则 | 已完成 | `docs/ENGINEERING_GOVERNANCE.md` 已入库并回读核对 |
@@ -104,7 +104,7 @@
 
 ## WP-00 盘点结论与 CI 限制
 
-- 初始盘点快照的当前分支递归 tree 为 5 个文件；加入盘点报告和差距矩阵后当前分支为 7 个文件。main 仍只有初始提交中的 `.gitignore`。
+- 初始盘点快照递归 tree 有 5 个条目（4 个文件 + docs 目录）；加入盘点报告和差距矩阵后，当前递归 tree 有 7 个条目（6 个文件 + docs 目录）。main 仍只有初始提交中的 `.gitignore`。
 - 当前没有 `.github/workflows/**`；已创建 PR #1（Open / Ready for review，`https://github.com/lza/video/pull/1`）；无 commit status、无 workflow runs。
 - 分支保护：main 与当前工作分支均为 `protected=false`。
 - 因仓库尚无 CI workflow，本次文档盘点提交没有可运行的 CI；这属于已记录的基线缺口，不得表述为 CI 通过。WP-01 必须建立基础 CI 质量门禁。
