@@ -90,7 +90,7 @@
 |---|---|---|---|
 | GAP-002 | 已建立 drizzle-zod / Zod 契约草案；金额字符串和 UUIDv7 schema 待 CI 类型验证 | 进行中 | 所有数据库插入/读取契约由 Drizzle schema 派生；敏感字段使用安全投影；严格类型检查通过 |
 | GAP-003 | 已建立 PostgreSQL / Drizzle schema、逻辑引用字段、核心索引和连接池草案；尚未完成真实 PG 验证 | 进行中 | 空库 migration 成功；UUIDv7 并发唯一性；NUMERIC(19,4) 契约；无物理 FK；PgBouncer 兼容；索引与 EXPLAIN/并发测试有证据 |
-| GAP-004 | 已设计 Asset 防删、审计 append-only、审计身份注册触发器及季度分区草案 | 进行中 | 分区/DEFAULT 路由、全局审计 ID、同事务回滚、不可变触发器和空库重复部署测试通过 |
+| GAP-004 | 已设计 Asset 防删、审计 append-only、审计身份注册触发器及 UTC 动态分区维护函数 | 进行中 | 当前季度 + 未来两季度自动预建、DEFAULT 路由、全局审计 ID、同事务回滚、不可变触发器和空库重复部署测试通过 |
 | GAP-019 | 已增加 PostgreSQL 16 集成测试草案；尚未运行 | 进行中 | CI 从空数据库执行 migration；集成测试验证数据库实际结果；事务测试完成后回滚 |
 | GAP-020 | CI 草案增加 PostgreSQL 16 service、Drizzle migration history 检查和 DB 测试 | 进行中 | PR Quality gates 全绿，lockfile 冻结安装和 migration snapshot 检查通过 |
 

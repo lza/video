@@ -43,16 +43,67 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE TABLE "asset_audit_logs_default" PARTITION OF "asset_audit_logs" DEFAULT;
 
 --> statement-breakpoint
-CREATE TABLE "asset_audit_logs_y2027q1" PARTITION OF "asset_audit_logs"
-  FOR VALUES FROM ('2027-01-01 00:00:00+00') TO ('2027-04-01 00:00:00+00');
+CREATE OR REPLACE FUNCTION ensure_asset_audit_log_partitions(
+  p_reference timestamptz DEFAULT now(),
+  p_quarters integer DEFAULT 3
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $
+DECLARE
+  v_start timestamptz;
+  v_end timestamptz;
+  v_partition_name text;
+  v_year integer;
+  v_quarter integer;
+  v_index integer;
+BEGIN
+  IF p_quarters < 1 OR p_quarters > 8 THEN
+    RAISE EXCEPTION 'p_quarters must be between 1 and 8';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(900002);
+  v_start := date_trunc('quarter', p_reference AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+
+  FOR v_index IN 1..p_quarters LOOP
+    v_end := ((v_start AT TIME ZONE 'UTC') + interval '3 months') AT TIME ZONE 'UTC';
+    v_year := extract(year FROM (v_start AT TIME ZONE 'UTC'))::integer;
+    v_quarter := extract(quarter FROM (v_start AT TIME ZONE 'UTC'))::integer;
+    v_partition_name := format('asset_audit_logs_y%sq%s', v_year, v_quarter);
+
+    IF to_regclass(v_partition_name) IS NULL THEN
+      IF EXISTS (
+        SELECT 1
+        FROM asset_audit_logs_default
+        WHERE created_at >= v_start AND created_at < v_end
+      ) THEN
+        RAISE EXCEPTION
+          'DEFAULT audit partition contains rows for %, reconcile rows before attaching partition',
+          v_partition_name;
+      END IF;
+
+      EXECUTE format(
+        'CREATE TABLE %I PARTITION OF asset_audit_logs FOR VALUES FROM (%L) TO (%L)',
+        v_partition_name,
+        v_start,
+        v_end
+      );
+    ELSIF NOT EXISTS (
+      SELECT 1
+      FROM pg_inherits
+      WHERE inhrelid = to_regclass(v_partition_name)
+        AND inhparent = 'asset_audit_logs'::regclass
+    ) THEN
+      RAISE EXCEPTION 'Relation % exists but is not attached to asset_audit_logs', v_partition_name;
+    END IF;
+
+    v_start := v_end;
+  END LOOP;
+END;
+$;
 
 --> statement-breakpoint
-CREATE TABLE "asset_audit_logs_y2027q2" PARTITION OF "asset_audit_logs"
-  FOR VALUES FROM ('2027-04-01 00:00:00+00') TO ('2027-07-01 00:00:00+00');
-
---> statement-breakpoint
-CREATE TABLE "asset_audit_logs_y2027q3" PARTITION OF "asset_audit_logs"
-  FOR VALUES FROM ('2027-07-01 00:00:00+00') TO ('2027-10-01 00:00:00+00');
+SELECT ensure_asset_audit_log_partitions(now(), 3);
 
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION register_asset_audit_log_identity()

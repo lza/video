@@ -5,6 +5,7 @@ import {
   insertSegmentSchema,
   insertSubtitleSchema,
   moneyDecimalSchema,
+  SAFE_ASSET_COLUMNS,
   uuidV7Schema,
 } from "./validation";
 
@@ -61,5 +62,17 @@ describe("database identifier and decimal contracts", () => {
         embeddedStreamIndex: 3,
       }).success,
     ).toBe(false);
+
+    expect(
+      insertSubtitleSchema.safeParse({
+        assetId,
+        sourceType: "EMBEDDED",
+        sourceVideoResourceId: id,
+        embeddedStreamIndex: 3,
+      }).success,
+    ).toBe(true);
+
+    expect("clientRequestId" in SAFE_ASSET_COLUMNS).toBe(false);
+    expect("failureReason" in SAFE_ASSET_COLUMNS).toBe(false);
   });
 });

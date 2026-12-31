@@ -318,7 +318,7 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 
 Asset、Subtitle、TrackArtifact、LogicalResource 与 StorageMapping 之间的引用完整性由应用层维护，不建立数据库物理外键；所有创建、读取、更新、发布和清理操作都必须验证引用关系。不得依赖对象存储目录扫描重建资源关系。
 
-**审计日志全局 ID 与分区主键（WP-02 用户确认方案 B）**：`asset_audit_logs` 按 `created_at` 季度 RANGE 分区，分区父表主键为 `(id, created_at)`；新增非分区 `asset_audit_log_identity(id PRIMARY KEY)` 登记表，通过 `BEFORE INSERT` 触发器在同一事务内登记审计 ID，以唯一约束保证跨分区全局 ID 唯一。审计 ID 登记与审计行插入任一失败时整体回滚；identity 登记与审计行均不可 UPDATE/DELETE。不建立两表间物理外键。季度分区保留 DEFAULT 兜底，运维需在季度开始前预建后续分区。
+**审计日志全局 ID 与分区主键（WP-02 用户确认方案 B）**：`asset_audit_logs` 按 `created_at` 季度 RANGE 分区，分区父表主键为 `(id, created_at)`；新增非分区 `asset_audit_log_identity(id PRIMARY KEY)` 登记表，通过 `BEFORE INSERT` 触发器在同一事务内登记审计 ID，以唯一约束保证跨分区全局 ID 唯一。审计 ID 登记与审计行插入任一失败时整体回滚；identity 登记与审计行均不可 UPDATE/DELETE。不建立两表间物理外键。季度分区保留 DEFAULT 兜底；数据库函数 `ensure_asset_audit_log_partitions(now(), 3)` 使用事务咨询锁 `900002` 幂等创建当前季度及未来两个季度，由 nightly-audit 每日调用。若 DEFAULT 已含待挂载季度的数据，函数拒绝创建并显式报错，必须先迁移/核对 DEFAULT 数据。
 
 PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接数并关闭不兼容的 prepared statements。所有有效期写入和核销统一使用数据库服务端时钟。敏感密钥字段必须通过 `SAFE_ASSET_COLUMNS` 等最小投影隔离。审计记录只允许追加；Outbox 与业务状态变更在同一数据库事务中提交，外部 HTTP/对象存储操作在事务外执行。
 

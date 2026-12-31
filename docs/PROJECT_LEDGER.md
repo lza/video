@@ -231,3 +231,6 @@
 
 - 第三轮 CI run `53001438726`：Node/pnpm 依赖安装、Drizzle schema snapshot 生成及 baseline 自定义 SQL patch 均通过；当前失败点是受控的 artifact-drift gate，因为 lockfile 与 migration/snapshot 尚未提交。Artifact ID `18343973950` 已包含 lockfile、baseline SQL、snapshot 和 journal。
 - 复核生成的 SQL 后发现两个辅助时间列复用了 `created_at` helper，分别应为 `registered_at` 与 `archived_at`；已修正 Drizzle schema，并补充列名回归测试后重新生成 snapshot。
+
+- 进一步逐项对照架构第五章后，补齐 SegmentTrack 的产物校验状态/时间/失败原因、TrackArtifact 的归档映射/可复用校验信息、Subtitle 的内嵌来源视频 SOURCE ID，以及 Asset metadata 与 SAFE_ASSET_COLUMNS 安全投影；数据库设计文档同步记录。
+- 分区维护改为 UTC 动态函数 `ensure_asset_audit_log_partitions(now(), 3)`，使用 advisory lock `900002`，当前季度 + 未来两个季度幂等预建；DEFAULT 中存在待挂载区间数据时明确报错。集成测试改用数据库当前季度计算，避免 CI 时区/年份硬编码。

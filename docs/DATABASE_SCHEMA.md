@@ -19,16 +19,17 @@
 
 | 表 | 职责 / 关键逻辑引用 |
 |---|---|
-| `media_assets` | Asset 主体、状态、幂等请求 ID、源文件元数据、进度与失败信息 |
+| `media_assets` | Asset 主体、状态、幂等请求 ID、源文件元数据、业务 metadata、进度与失败信息 |
 | `source_resources` | 上传源资源身份及源文件元数据；`asset_id` 为逻辑引用 |
 | `logical_resources` | 资源稳定身份与资源类型；可选引用 `source_resource_id` |
 | `storage_mappings` | 逻辑资源到物理 Object Key 的映射，区分 SOURCE/REVIEW/ARCHIVE/PUBLIC/VISUAL |
 | `logical_tracks` | 视频/音频逻辑轨道身份、源流索引和元数据 |
 | `segments` | 分片任务、时间范围、状态、尝试次数和失败信息 |
+| `segment_tracks` | 分片与逻辑轨道关联、产物 Object Key/大小/SHA-256、校验状态、校验时间和失败信息 |
 | `segment_tracks` | 单分片与逻辑轨道的处理结果 |
-| `track_artifacts` | 完整轨道合并产物、分片顺序和完整性信息 |
+| `track_artifacts` | 完整轨道合并产物、分片顺序、合并状态、归档 StorageMapping 逻辑引用、校验状态/时间、可复用标记和失败信息 |
 | `packaging_plans` / `packaging_executions` | P0/P1 封装输入、输出配置、执行状态和恢复信息 |
-| `subtitles` | 独立字幕身份、来源类型、语言、默认标记和处理状态 |
+| `subtitles` | 独立字幕身份、来源类型、上传 SOURCE ID 或内嵌来源视频 SOURCE ID + 原始流索引/编码、语言、用户默认标记和处理状态 |
 | `visual_tasks` | VISUAL 任务状态及结果逻辑资源 ID |
 | `playback_tickets` | 一次性播放票据摘要、状态和过期时间 |
 | `mobile_handoff_tickets` | 受限扫码投递票据摘要、认领资产和过期时间 |
@@ -50,7 +51,7 @@ PostgreSQL 16 要求分区父表上的 PRIMARY KEY / UNIQUE 约束包含分区�
 - identity 表禁止 UPDATE / DELETE，避免释放已使用 ID 后再次复用；审计行禁止 UPDATE / DELETE。
 - 不创建 identity 与审计分区表之间的物理外键。
 
-初始化创建当前季度、后续两个季度以及 DEFAULT 兜底分区。DEFAULT 分区保证未来分区未按时创建时写入不会因缺失分区而失败；运维必须在新季度开始前建立正式季度分区，并在迁移 DEFAULT 中可能存在的数据后再挂载新分区。Drizzle schema 描述字段与复合主键；分区和触发器属于 SQL migration 扩展，必须由 PostgreSQL catalog integration tests 验证。
+初始化创建当前季度、后续两个季度以及 DEFAULT 兜底分区。数据库函数 `ensure_asset_audit_log_partitions(now(), 3)` 以 UTC 季度边界创建当前季度及未来两个季度，使用事务咨询锁 `900002` 保证并发调用幂等；nightly-audit 应每日调用。DEFAULT 分区保证未来分区未按时创建时写入不会因缺失分区而失败；若 DEFAULT 已含目标季度的数据，函数会拒绝挂载并报错，必须先完成数据迁移/核对。Drizzle schema 描述字段与复合主键；分区和触发器属于 SQL migration 扩展，必须由 PostgreSQL catalog integration tests 验证。
 
 ## 4. 连接与事务边界
 
@@ -58,6 +59,7 @@ PostgreSQL 16 要求分区父表上的 PRIMARY KEY / UNIQUE 约束包含分区�
 - PgBouncer 使用 transaction pooling；应用池每个 client 的 `max: 1`，关闭 prepared statements（`prepare: false`）。
 - `DATABASE_POOL_URL` 为写连接；可选 `DATABASE_READ_POOL_URL` 为只读连接，未配置时回退写连接。
 - `DATABASE_MIGRATION_URL` 必须指向 PostgreSQL 直连地址，不经过 transaction pool；迁移使用单连接、串行执行。
+- `SAFE_ASSET_COLUMNS` 与对应 Zod safe projection 显式排除幂等请求 ID、文件指纹、内部失败阶段/原因和扩展 metadata；API 不得直接序列化完整 Asset row。
 - 数据库事务只包含 PostgreSQL 读写。外部 HTTP / 对象存储副作用必须由事务外工作流执行，并通过 Outbox 保证可靠触发。
 - 迁移遵循 Expand & Contract；DDL 锁等待上限 3 秒。失败必须中止，不得无限等待锁或在 CI 中连到生产库。
 

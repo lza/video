@@ -75,12 +75,16 @@ export const selectSegmentSchema = createSelectSchema(segments, {
 });
 export const insertSegmentTrackSchema = createInsertSchema(segmentTracks, {
   id: uuidV7Schema.optional(),
+  byteSize: z.number().int().nonnegative().nullable().optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).nullable().optional(),
 });
 export const selectSegmentTrackSchema = createSelectSchema(segmentTracks, {
   id: uuidV7Schema,
 });
 export const insertTrackArtifactSchema = createInsertSchema(trackArtifacts, {
   id: uuidV7Schema.optional(),
+  byteSize: z.number().int().nonnegative().nullable().optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/).nullable().optional(),
 });
 export const selectTrackArtifactSchema = createSelectSchema(trackArtifacts, {
   id: uuidV7Schema,
@@ -102,8 +106,15 @@ export const insertSubtitleSchema = createInsertSchema(subtitles, {
 }).refine(
   (value) =>
     value.sourceType === "UPLOAD"
-      ? value.sourceResourceId !== null && value.sourceResourceId !== undefined
-      : value.embeddedStreamIndex !== null && value.embeddedStreamIndex !== undefined,
+      ? value.sourceResourceId !== null &&
+        value.sourceResourceId !== undefined &&
+        (value.sourceVideoResourceId === null || value.sourceVideoResourceId === undefined) &&
+        (value.embeddedStreamIndex === null || value.embeddedStreamIndex === undefined)
+      : (value.sourceResourceId === null || value.sourceResourceId === undefined) &&
+        value.sourceVideoResourceId !== null &&
+        value.sourceVideoResourceId !== undefined &&
+        value.embeddedStreamIndex !== null &&
+        value.embeddedStreamIndex !== undefined,
   {
     message: "Subtitle source reference must match sourceType",
     path: ["sourceType"],
@@ -160,20 +171,29 @@ export const selectAssetAuditLogSchema = createSelectSchema(assetAuditLogs, {
 
 export const SAFE_ASSET_COLUMNS = {
   id: mediaAssets.id,
-  clientRequestId: mediaAssets.clientRequestId,
   status: mediaAssets.status,
   originalFilename: mediaAssets.originalFilename,
   mimeType: mediaAssets.mimeType,
   byteSize: mediaAssets.byteSize,
-  sourceSha256: mediaAssets.sourceSha256,
   durationMs: mediaAssets.durationMs,
   progressPercent: mediaAssets.progressPercent,
-  failureStage: mediaAssets.failureStage,
-  failureReason: mediaAssets.failureReason,
   createdAt: mediaAssets.createdAt,
   updatedAt: mediaAssets.updatedAt,
   publishedAt: mediaAssets.publishedAt,
 } as const;
+
+export const selectSafeAssetSchema = selectMediaAssetSchema.pick({
+  id: true,
+  status: true,
+  originalFilename: true,
+  mimeType: true,
+  byteSize: true,
+  durationMs: true,
+  progressPercent: true,
+  createdAt: true,
+  updatedAt: true,
+  publishedAt: true,
+});
 
 export const moneyDecimalSchema = z
   .string()
