@@ -49,7 +49,7 @@ CREATE OR REPLACE FUNCTION ensure_asset_audit_log_partitions(
 )
 RETURNS void
 LANGUAGE plpgsql
-AS $
+AS $function$
 DECLARE
   v_start timestamptz;
   v_end timestamptz;
@@ -100,7 +100,7 @@ BEGIN
     v_start := v_end;
   END LOOP;
 END;
-$;
+$function$;
 
 --> statement-breakpoint
 SELECT ensure_asset_audit_log_partitions(now(), 3);

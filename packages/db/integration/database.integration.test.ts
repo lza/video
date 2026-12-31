@@ -66,6 +66,7 @@ describe("PostgreSQL 16 persistence invariants", () => {
     const assetId = uuidv7();
     await expect(
       sql.begin(async (tx) => {
+        await tx`SET LOCAL TIME ZONE 'UTC'`;
         await tx`SELECT ensure_asset_audit_log_partitions(now(), 3)`;
         await tx`SELECT ensure_asset_audit_log_partitions(now(), 3)`;
 
@@ -113,6 +114,7 @@ describe("PostgreSQL 16 persistence invariants", () => {
     const assetId = uuidv7();
     await expect(
       sql.begin(async (tx) => {
+        await tx`SET LOCAL TIME ZONE 'UTC'`;
         const route = await tx<{ current_event_at: Date; next_event_at: Date }[]>`SELECT
           date_trunc('quarter', now()) + interval '1 month' AS current_event_at,
           date_trunc('quarter', now()) + interval '4 months' AS next_event_at`;
