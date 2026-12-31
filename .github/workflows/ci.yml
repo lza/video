@@ -28,7 +28,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Install pinned pnpm
-        run: npm install --global pnpm@12.31.0
+        run: npm install --global --allow-scripts=pnpm pnpm@12.31.0
       - name: Verify runtime versions
         run: |
           test "$(node --version)" = "v26.15.0"
