@@ -945,3 +945,10 @@ P1 发布成功前，必须确认：
 - 没有不支持的图像字幕被误提取、OCR 或发布，也没有在无字幕输入时自动生成字幕。
 
 任一项失败，Asset 不得更新为 `PUBLISHED`。
+
+## 工程运行时版本基线（WP-01）
+
+- Node.js 固定为 `26.15.0`；pnpm 固定为 `12.31.0`，由根 `package.json` 的 `packageManager` 字段和运行时校验脚本共同约束。
+- 所有容器构建阶段及运行阶段统一使用官方镜像标签 `node:26.15.0-bookworm-slim`。不得继续使用 `node:20.18.1-bookworm-slim` 或其他 Node 20 镜像。
+- GitHub Actions 的 PR 质量门禁运行于 `node:26.15.0-bookworm-slim` 容器，并在安装依赖前断言 Node.js 与 pnpm 的精确版本。
+- 根目录唯一 `pnpm-lock.yaml`；CI 使用冻结锁文件安装。此工程基线不提前引入 WP-02 的 Drizzle schema、迁移或数据库运行时实现。
