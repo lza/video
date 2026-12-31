@@ -58,7 +58,7 @@
 
 1. 仓库仍处于文档基线阶段，没有可运行的应用代码或工程配置；不得将 `.gitignore` 中出现 Next.js / pnpm 忽略项误判为已初始化工程。
 2. 当前分支已纳入架构文档、项目台账和工程治理规则；`main` 仍保持初始提交，未被本轮改动。
-3. 当前没有 GitHub Actions workflow 或 commit status checks；PR #1 已建立并处于 Open / Ready for review，尚无正式 review submission 或 inline review thread。因此不存在可宣称通过的 CI 证据，且 WP-00 仍待审查关闭。
+3. 当前没有 GitHub Actions workflow 或 commit status checks；PR #1 已于 2026-12-31 合并（Squash Merge，`82a2b651e348f010c79018038a7f3003e52a17d2`）。用户明确批准仅对纯文档 WP-00 采用一次性 CI 例外；该例外不代表 CI 通过，WP-01 必须建立正式 CI 门禁。
 4. 两个分支均未启用分支保护。该事实记录为治理风险，不在 WP-00 未经授权擅自更改仓库设置。
 5. 架构文档范围覆盖上传、预检、媒体探测与转码、分布式任务、封装、双桶存储、REST API、PostgreSQL、DRM、字幕、Analytics、可观测性、供应链、基础设施、运维和 SLO。实施必须按依赖关系形成完整工作包，不能只搭一个 Next.js 页面就视为架构落地。
 6. 架构中包含 Docker Compose 本地沙盒、AWS 首期部署、腾讯云二期映射、对象存储和 Serverless Worker 等基础设施要求；它们是后续实现范围，不是本轮仓库中已有能力。
