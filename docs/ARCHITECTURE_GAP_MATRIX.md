@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|
 | GAP-001 | Monorepo 工程根基：TypeScript、pnpm workspace、Next.js、Tailwind、shadcn/ui、共享包 | 无 `package.json`、lockfile、workspace、tsconfig、Next 配置、apps/packages 目录 | 已决策 / 未实现证据 | 全部工程工作的前置；根配置错误会污染所有包 | 可重复安装；workspace 解析正确；严格类型检查、lint、format、build 门禁可运行；应用与包边界明确 |
 | GAP-002 | 数据契约与运行时校验：Zod、drizzle-zod、DTO 与安全投影 | 无 Zod schema、DTO、drizzle-zod 派生 schema 或 SAFE_ASSET_COLUMNS 实现 | 已决策 / 未实现证据 | 依赖数据库模型和共享包边界；字段投影错误可能泄露密钥 | DB schema、输入输出契约与 DTO 派生关系明确；所有外部输入运行时校验；敏感字段不可被 API 投影 |
-| GAP-003 | PostgreSQL 16 + Drizzle + PgBouncer 事务连接池 | 无 drizzle config、schema、迁移、连接池代码、PgBouncer 配置或 SQL | 已决策 / 未实现证据 | 影响 API、任务、审计、并发和数据完整性 | 空库初始化成功；迁移快照校验；事务池约束、超时、锁、读写边界和连接关闭均有测试 |
+| GAP-003 | PostgreSQL 16 + Drizzle + PgBouncer 事务连接池；UUIDv7 主键、NUMERIC(19,4) 金额、逻辑外键及高频复合索引 | 无 drizzle config、schema、迁移、连接池代码、PgBouncer 配置或 SQL；数据库设计规范已在 ARCHITECTURE.md 第五章明确 | 已决策 / 未实现证据 | 影响 API、任务、审计、并发和数据完整性；UUIDv7 并不保证零页分裂，索引成本需实测 | 空库初始化成功；UUIDv7 生成与时钟回拨/并发行为测试；金额精度与字符串序列化测试；逻辑引用并发完整性测试；复合索引 EXPLAIN (ANALYZE, BUFFERS) 与写入压测；事务池约束、超时、锁、读写边界和连接关闭均有测试 |
 | GAP-004 | 数据库内核保护：触发器、分区、不可篡改审计及资产删除防护 | 无 DDL、trigger、partition、数据库测试 | 已决策 / 未实现证据 | 需先确定 schema 与业务状态不变量；触发器错误可能破坏数据 | DDL 可重复部署；非法删除/更新被拒绝；审计与分区维护行为通过真实 PostgreSQL 测试 |
 | GAP-005 | 环境变量、密钥环、加解密、敏感日志脱敏与安全运行时 | 无 env schema、crypto、logger、密钥管理或测试 | 已决策 / 未实现证据 | 依赖共享包和密钥生命周期；密钥泄露为高风险 | Fail-fast 环境校验；密钥版本/互异性校验；加解密闭环；日志脱敏测试；无默认生产密钥 |
 | GAP-006 | REST API 契约、Route Handlers、统一中间件、健康探针、Ticket 与限流 | 无 Next.js app、Route Handlers、API schema 或 API 测试 | 已决策 / 未实现证据 | 依赖 DB、契约、安全底座；24 个 API 必须保持契约一致 | 架构列出的全部 API 有契约与业务结果测试；Liveness/Deep Health 分离；认证、限流、幂等和错误码一致 |
@@ -38,7 +38,7 @@
 ## 依赖顺序建议（WP-00 关闭后执行）
 
 1. **WP-01 — Monorepo 工程基线与质量门禁**：pnpm workspace、TypeScript 严格配置、Next.js 应用骨架、Tailwind/shadcn/ui、共享包边界、脚本与基础 CI。先形成可安装、可检查、可构建的空工程。
-2. **WP-02 — PostgreSQL / Drizzle 持久化内核**：PostgreSQL 16、Drizzle、drizzle-zod 接入、schema、初始迁移、PgBouncer、触发器、分区与数据库集成测试。
+2. **WP-02 — PostgreSQL / Drizzle 持久化内核**：PostgreSQL 16、Drizzle、drizzle-zod 接入、UUIDv7 主键生成规范、NUMERIC(19,4) 金额契约、逻辑外键与数据库约束、按真实查询设计联合复合索引、schema、初始迁移、PgBouncer、触发器、分区、并发/索引性能验证与数据库集成测试。
 3. **WP-03 — 共享契约与安全运行时**：Zod API DTO、SAFE_ASSET_COLUMNS、环境校验、密钥环、加解密、日志脱敏、路径与遥测共享能力。
 4. **WP-04 — 后端 API 与业务状态控制面**：REST API、Route Handlers、统一中间件、Asset 状态机、Ticket、限流、健康探针、Outbox 和补偿。
 5. **WP-05 — 对象存储与基础设施边界**：双桶、S3 客户端、CDN、CORS、生命周期、IAM、Compose 本地依赖及环境验证。
