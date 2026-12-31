@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import process from "node:process";
 import {
   EXPECTED_NODE_VERSION,
   EXPECTED_PNPM_VERSION,

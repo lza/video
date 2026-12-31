@@ -4,7 +4,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Enterprise Video Platform",
-  description: "Enterprise video upload, processing, review, and delivery platform.",
+  description:
+    "Enterprise video upload, processing, review, and delivery platform.",
 };
 
 export default function RootLayout({
