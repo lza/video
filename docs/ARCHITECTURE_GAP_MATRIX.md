@@ -1,0 +1,51 @@
+# 架构实现差距矩阵
+
+> 基线日期：2026-12-31。状态描述的是当前 Git 仓库中可核验的实现证据，不代表架构设计未定义。初始盘点快照（HEAD `8784708`）的递归 Git tree 有 5 个条目（4 个文件 + docs 目录）；加入本报告和差距矩阵后，当前分支递归 tree 为 7 个条目（6 个文件 + docs 目录）。两个报告均为文档，不包含应用实现，因此没有源码/配置证据的能力仍标记为“未实现证据”，不虚构实现状态。
+
+## 状态定义
+
+- **已决策**：架构文档或用户明确确定了目标方案。
+- **未实现证据**：仓库中未发现对应源码、配置、迁移或测试。
+- **待核实**：必须在对应工作包中检查实际外部环境或补足设计细节。
+- **阻塞**：前置工作包未完成，当前不得实现。
+
+## 差距矩阵
+
+| ID | 架构域 / 目标能力 | 当前仓库证据与差距 | 状态 | 依赖 / 风险 | 后续验收条件 |
+|---|---|---|---|---|---|
+| GAP-001 | Monorepo 工程根基：TypeScript、pnpm workspace、Next.js、Tailwind、shadcn/ui、共享包 | 无 `package.json`、lockfile、workspace、tsconfig、Next 配置、apps/packages 目录 | 已决策 / 未实现证据 | 全部工程工作的前置；根配置错误会污染所有包 | 可重复安装；workspace 解析正确；严格类型检查、lint、format、build 门禁可运行；应用与包边界明确 |
+| GAP-002 | 数据契约与运行时校验：Zod、drizzle-zod、DTO 与安全投影 | 无 Zod schema、DTO、drizzle-zod 派生 schema 或 SAFE_ASSET_COLUMNS 实现 | 已决策 / 未实现证据 | 依赖数据库模型和共享包边界；字段投影错误可能泄露密钥 | DB schema、输入输出契约与 DTO 派生关系明确；所有外部输入运行时校验；敏感字段不可被 API 投影 |
+| GAP-003 | PostgreSQL 16 + Drizzle + PgBouncer 事务连接池；UUIDv7 主键、NUMERIC(19,4) 金额、逻辑外键及高频复合索引 | 无 drizzle config、schema、迁移、连接池代码、PgBouncer 配置或 SQL；数据库设计规范已在 ARCHITECTURE.md 第五章明确 | 已决策 / 未实现证据 | 影响 API、任务、审计、并发和数据完整性；UUIDv7 并不保证零页分裂，索引成本需实测 | 空库初始化成功；UUIDv7 生成与时钟回拨/并发行为测试；金额精度与字符串序列化测试；逻辑引用并发完整性测试；复合索引 EXPLAIN (ANALYZE, BUFFERS) 与写入压测；事务池约束、超时、锁、读写边界和连接关闭均有测试 |
+| GAP-004 | 数据库内核保护：触发器、分区、不可篡改审计及资产删除防护 | 无 DDL、trigger、partition、数据库测试 | 已决策 / 未实现证据 | 需先确定 schema 与业务状态不变量；触发器错误可能破坏数据 | DDL 可重复部署；非法删除/更新被拒绝；审计与分区维护行为通过真实 PostgreSQL 测试 |
+| GAP-005 | 环境变量、密钥环、加解密、敏感日志脱敏与安全运行时 | 无 env schema、crypto、logger、密钥管理或测试 | 已决策 / 未实现证据 | 依赖共享包和密钥生命周期；密钥泄露为高风险 | Fail-fast 环境校验；密钥版本/互异性校验；加解密闭环；日志脱敏测试；无默认生产密钥 |
+| GAP-006 | REST API 契约、Route Handlers、统一中间件、健康探针、Ticket 与限流 | 无 Next.js app、Route Handlers、API schema 或 API 测试 | 已决策 / 未实现证据 | 依赖 DB、契约、安全底座；24 个 API 必须保持契约一致 | 架构列出的全部 API 有契约与业务结果测试；Liveness/Deep Health 分离；认证、限流、幂等和错误码一致 |
+| GAP-007 | 上传前端、Uppy、Web Worker 预检/指纹、队列与断点续传 | 无前端页面、Uppy 依赖、Worker 或浏览器测试 | 已决策 / 未实现证据 | 依赖 API、存储、Asset 状态机；浏览器内存与弱网行为风险高 | Worker 隔离、指纹、防重入、并发退避、断点恢复、跨标签页互斥和失败提示通过浏览器测试 |
+| GAP-008 | 对象存储双桶、S3 兼容客户端、CDN、CORS、白名单、生命周期和 IAM | 无 infra、S3 client、bucket setup、IAM policy 或对象存储测试 | 已决策 / 未实现证据 | 依赖资源路径与生命周期规范；错误生命周期可能误删 SOURCE / REVIEW / ARCHIVE / VISUAL | 私有/公开边界、路径白名单、CORS、生命周期、权限、复制和清理规则按资源类别验证；禁止桶匿名公开 |
+| GAP-009 | 媒体探测、输入准入、标准化、时间轴映射与音画同步 | 无媒体 Worker、FFmpeg 配置、探测器、标准化实现或媒体样本测试 | 已决策 / 未实现证据 | 依赖存储、任务模型、输入兼容矩阵；时间戳漂移和不兼容输入为核心风险 | 准入矩阵、标准化规则、时间戳映射和 A/V 同步有确定性样本及边界测试 |
+| GAP-010 | 分布式转码 Fan-out/Fan-in、分片恢复、编码轨道和资源清理 | 无 Worker、任务编排、分片元数据、恢复脚本或故障注入测试 | 已决策 / 未实现证据 | 依赖 DB、队列/Outbox、存储；重试、并发和阶段化清理风险高 | 四级恢复粒度、分片元数据、幂等重试、最终失败级联终止和阶段化清理通过故障注入 |
+| GAP-011 | PackagingPlan、CMAF、HLS/DASH、清单、Shaka 播放和 ClearKey DRM | 无封装器、清单生成、播放器、DRM handler 或互操作测试 | 已决策 / 未实现证据 | 依赖编码轨道、密钥管理、存储发布；清单与媒体时间轴一致性关键 | 多码率/多轨封装正确；HLS/DASH 清单验证；播放器解密、回退与发布资源完整性测试 |
+| GAP-012 | REVIEW、P0/P1 发布、发布原子顺序与双桶资源生命周期 | 无审校工作台、发布流程、Ticket 核销、发布状态或清理实现 | 已决策 / 未实现证据 | 依赖 API、DB、存储、Packaging；失败时不可产生部分发布或误删源资源 | 发布前校验、原子状态迁移、失败补偿、公开白名单和逐类清理满足架构不变量 |
+| GAP-013 | VISUAL 视觉资源并行生成与独立持久化生命周期 | 无 poster、thumbnail、VTT sprite 生成器或 VISUAL 任务状态 | 已决策 / 未实现证据 | 依赖 Asset/Master 阶段与存储用途隔离；不可混入主转码完成状态 | 视觉任务并行、独立状态、失败隔离和清理边界通过测试 |
+| GAP-014 | 字幕轨道、格式转换、时间轴映射、加密、发布和失败级联 | 无 Subtitle 模型、处理器、WebVTT 转换或播放清单集成 | 已决策 / 未实现证据 | 依赖媒体时间轴、封装、发布；字幕不得因局部失败破坏其他资源 | 字幕来源、语言、轨道、默认标记、时间同步、清理与 P1 发布验收均有测试 |
+| GAP-015 | Data Analytics Module 与可追溯分析建议 | 无独立分析模块、分析记录、结果 schema 或配置建议流 | 已决策 / 未实现证据 | 依赖媒体处理数据和权限边界；分析不能直接越权改业务配置 | 执行隔离、输入数据来源、分析记录可追溯；建议与正式业务配置写入边界符合架构 |
+| GAP-016 | 前端列表、审校工作台、播放器 UX、通知与可访问性 | 无页面、组件、查询状态或浏览器交互测试 | 已决策 / 未实现证据 | 依赖 API、上传、审核发布和播放器能力 | 页面状态、游标分页、取消请求、SSE 校准、通知、半屏适配和错误恢复可验收 |
+| GAP-017 | 可观测性：OpenTelemetry、W3C traceparent、指标、日志与脱敏 | 无 telemetry、OTLP exporter、collector 配置或 SLO 仪表盘 | 已决策 / 未实现证据 | 横跨所有异步边界；需与密钥和个人信息保护一致 | 跨请求/队列/Worker trace 连通；敏感信息脱敏；SLO 指标可计算和告警 |
+| GAP-018 | 基础设施：Docker Compose 沙盒、AWS S3/CloudFront、Serverless Worker、腾讯云映射 | 无 Dockerfile、Compose、IAM、部署配置或环境映射 | 已决策 / 待核实 / 未实现证据 | 依赖运行时和服务边界；云账号、区域、配额、密钥未核实 | 本地沙盒可重复启动；首期部署按最小权限运行；二期映射有可验证兼容性，不推断云资源已存在 |
+| GAP-019 | 自动化测试：单元、集成、E2E、真实 PostgreSQL、对象存储和故障注入 | 无测试目录、测试框架配置、fixtures 或 CI test job | 未实现证据 | 所有实现工作包必须带相应测试；测试环境不能误连生产 | 每个 API/状态迁移/资源清理/恢复流程有业务结果断言；CI 可重复执行 |
+| GAP-020 | CI/CD、类型检查、Drizzle migration check、依赖审计、许可证、Multi-Arch、Trivy | 无 `.github/workflows/**`、package scripts 或供应链策略文件 | 未实现证据 | WP-01 必须建立最低质量门禁；生产镜像与部署验证需按架构阶段执行 | PR workflow 可重复运行；typecheck、lint、test、migration check、audit、许可证及镜像扫描按阶段生效 |
+| GAP-021 | 工程文档、RUNBOOK、灾备、备份演练、成本熔断与上线准入 | 除架构/治理/台账外，无 README、RUNBOOK、GO_LIVE_CHECKLIST、DR 演练脚本 | 已决策 / 未实现证据 | 依赖实际服务、部署和监控；不能编造运行手册参数 | 文档与真实部署配置一致；备份恢复、灾备演练、成本保护和上线准入有实际证据 |
+
+## 依赖顺序建议（WP-00 关闭后执行）
+
+1. **WP-01 — Monorepo 工程基线与质量门禁**：pnpm workspace、TypeScript 严格配置、Next.js 应用骨架、Tailwind/shadcn/ui、共享包边界、脚本与基础 CI。先形成可安装、可检查、可构建的空工程。
+2. **WP-02 — PostgreSQL / Drizzle 持久化内核**：PostgreSQL 16、Drizzle、drizzle-zod 接入、UUIDv7 主键生成规范、NUMERIC(19,4) 金额契约、逻辑外键与数据库约束、按真实查询设计联合复合索引、schema、初始迁移、PgBouncer、触发器、分区、并发/索引性能验证与数据库集成测试。
+3. **WP-03 — 共享契约与安全运行时**：Zod API DTO、SAFE_ASSET_COLUMNS、环境校验、密钥环、加解密、日志脱敏、路径与遥测共享能力。
+4. **WP-04 — 后端 API 与业务状态控制面**：REST API、Route Handlers、统一中间件、Asset 状态机、Ticket、限流、健康探针、Outbox 和补偿。
+5. **WP-05 — 对象存储与基础设施边界**：双桶、S3 客户端、CDN、CORS、生命周期、IAM、Compose 本地依赖及环境验证。
+6. **WP-06 — 上传与浏览器准入链路**：Uppy、Worker 预检/指纹、队列、弱网、断点续传与上传 UX。
+7. **WP-07 — 媒体处理与分布式转码链路**：探测、准入、标准化、时间轴、编码、Fan-out/Fan-in、恢复和阶段化清理。
+8. **WP-08 — 封装、播放器、审校发布、视觉资源与字幕闭环**：PackagingPlan、CMAF/HLS/DASH、DRM、Shaka、P0/P1、VISUAL、Subtitle 和发布原子性。
+9. **WP-09 — Data Analytics Module**：独立分析执行、记录、可追溯建议及业务配置使用边界。
+10. **WP-10 — 生产化运维与最终验收**：OTel/SLO、供应链、Multi-Arch、部署、DR/备份演练、成本治理、RUNBOOK 和 GO_LIVE_CHECKLIST。
+
+以上顺序是基于当前架构依赖的初步建议；各工作包启动前仍需文档先行细化验收条件。不得在 WP-00 关闭前启动 WP-01。
