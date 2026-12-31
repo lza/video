@@ -18,7 +18,7 @@
 | 默认分支 | `main` | repository metadata |
 | `main` HEAD | `dfe3483b787377b828e2b1268d21f1b1375e74ad` | branches API |
 | 当前工作分支 | `docs/architecture-baseline-and-ledger` | branches API |
-| 当前分支 HEAD（本次审查快照更新前） | `161eb8bcf1301698c9d3e1533ed72051b9ca3981` | branches API / commit API |
+| 当前分支 HEAD（本次文件数量与审查快照核对前） | `52d76982304f611d8144e277a79ce2fb78895177` | branches API / commit API |
 | 分支保护 | `main` 与当前工作分支均未保护 | branches API 的 `protected=false` |
 | Pull Requests | PR #1 `docs: establish architecture baseline and complete WP-00 inventory`，Open / Ready for review；尚无 review submission 或 inline review thread | PR search + reviews / review threads API |
 | main 提交历史 | 仅观察到初始提交 `dfe3483` | commits API |
