@@ -104,8 +104,8 @@
 
 ## WP-00 盘点结论与 CI 限制（最终合并关闭记录）
 
-- 初始盘点快照递归 tree 有 5 个条目（4 个文件 + docs 目录）；加入盘点报告和差距矩阵后，当前递归 tree 有 7 个条目（6 个文件 + docs 目录）。main 仍只有初始提交中的 `.gitignore`。
-- 当前没有 `.github/workflows/**`；已创建 PR #1（Open / Ready for review，`https://github.com/lza/video/pull/1`）；无 commit status、无 workflow runs。
+- 初始盘点快照递归 tree 有 5 个条目（4 个文件 + docs 目录）；加入盘点报告和差距矩阵后，盘点分支递归 tree 有 7 个条目（6 个文件 + docs 目录）。当前 main 已包含 PR #1、PR #2 的全部文档。
+- 当前没有 `.github/workflows/**`；PR #1、PR #2 均已合并；main 当前没有 commit status checks 或 workflow runs。
 - 分支保护：main 与当前工作分支均为 `protected=false`。
 - 因仓库尚无 CI workflow，本次文档盘点提交没有可运行的 CI；用户明确批准对纯文档 WP-00 采用一次性 CI 例外，PR #1 据此合并。此例外不构成 CI 通过，也不得推广至后续工作包。WP-01 必须建立基础 CI 质量门禁。
 - 本次未执行本地构建、测试或数据库验证；没有应用源码与工程配置可供执行。
