@@ -179,3 +179,16 @@
 - PR #4 最终冻结安装 CI：run `52997699224`，结论 success。该 run 对应 PR head `fcb0c69cb8cabb672810a64f96038618535e372e`；其后只进行了 squash merge，未改动代码内容。
 - main 仍为 `protected=false`，rulesets 查询为空。当前 GitHub 连接仅提供规则读取能力，没有 branch protection/ruleset 写入动作。管理员需在 GitHub Settings → Branches / Rulesets 中保护 `main`，要求 PR 合并并要求 `Quality gates` 检查通过；完成前 WP-01 保持“实现已合并、治理验收待完成”，不得启动 WP-02。
 - 临时分支 `bootstrap/wp01-lockfile` 未合并，仅用于早期锁文件工作流触发验证。当前连接没有删除分支动作，后续可由仓库管理员在 GitHub Branches 页面清理。
+
+
+## WP-01 最终治理验收与关闭（2027-01-01）
+
+- 用户已完成 GitHub `main` Ruleset 配置；通过 GitHub API 实际回读验证，而非仅凭用户口头确认。
+- Ruleset：ID `30985442`，名称 `main`，target `branch`，enforcement `active`，条件为默认分支（`~DEFAULT_BRANCH`）。
+- 规则包括：禁止删除、禁止 non-fast-forward/强制改写历史、必须通过 Pull Request、必须通过 required status check `Quality gates`。绕过角色列表为空。
+- GitHub branches API 回读 `main.protected=true`；专用 branch-protection REST endpoint 因当前 GitHub App 权限返回 403，但 Rulesets API 已返回完整且 active 的规则内容。
+- Required status check 的 strict/up-to-date 参数当前为 `false`：要求该检查成功，但未强制分支必须先同步到最新 main。此项不影响当前 CI required check 的有效性；如未来希望强制最新基线，可单独调整。
+- PR #4 实现已合并（Squash Merge）；PR #5 文档收尾已合并（Squash Merge）。PR #5 的 CI run `52998044345` 为 success。main HEAD 经回读为 `1e4b9b14be753e06eb78d50adbd8292448b2c105`。
+- WP-01 所有验收条件现已完成：工程骨架、Node/pnpm 固定版本、Node 26 Bookworm slim Dockerfile、冻结锁文件、PR Actions 质量门禁、测试/安全检查、文档台账及 main 保护规则均有仓库或 GitHub 实证。
+- **WP-01 状态：完成并关闭。** 下一工作包为 WP-02：PostgreSQL 数据模型、Drizzle ORM / drizzle-zod 基线与迁移体系。WP-02 启动前仍须按文档先行流程审查 ARCHITECTURE 对应章节、源码基线和验收范围。
+- 临时分支 `bootstrap/wp01-lockfile` 是未合并的早期验证分支；不影响 WP-01 验收，后续可由仓库管理员清理。

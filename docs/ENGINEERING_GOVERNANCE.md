@@ -71,3 +71,11 @@
 - 当前没有数据库/API/对象存储/转码业务实现，故 WP-01 只执行工程级单元测试与构建。PostgreSQL 集成、API 集成、Playwright E2E、对象存储和媒体故障注入测试，须随引入这些能力的工作包接入，不得虚报覆盖率。
 - 生产镜像的多架构构建、SBOM、Trivy 和部署验证保留在生产化工作包；普通 PR CI 不发布 OCI 镜像。
 - 生产依赖许可证先生成清单供审查；在法律/业务许可策略明确前，不自创许可证白名单并错误阻断依赖。
+
+
+## 9. main 分支保护与 required checks（WP-01）
+
+- GitHub main Ruleset 必须处于 active，匹配默认分支，要求 Pull Request 与 `Quality gates` required status check。
+- 禁止删除与 non-fast-forward 更新；bypass actors 默认留空。若未来确需紧急绕过，必须另行记录授权、原因和补救审查。
+- required check 名称必须与 Actions job name 完全一致；修改 workflow job name 时，同一工作包必须同步更新 Ruleset 并验证实际阻断效果。
+- 当前 Ruleset 的 strict required status check policy 为 false：检查仍为 required，但不会额外要求 head 先与最新 base 同步。若后续启用 strict，应评估合并队列/频繁更新带来的重跑成本。

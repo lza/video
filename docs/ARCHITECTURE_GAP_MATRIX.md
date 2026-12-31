@@ -73,3 +73,12 @@
 - PR #4 已 Squash Merge，main HEAD 为 `90da2f1a6f4fda4d713c1ecbdf71092c13373203`；根级锁文件、Node 26 Dockerfile、npm/pnpm 配置和 Actions PR CI 均已进入 main。
 - 最终冻结安装 PR CI run `52997699224` 通过，包含 format、lint、typecheck、unit coverage、dependency audit、license inventory 和 Next build。
 - main 当前仍未启用分支保护（`protected=false`），无可见 rulesets；必须要求 `Quality gates` 为 main 的 required check。该治理项完成前，GAP-020/WP-01 不完全关闭。
+
+
+## WP-01 最终验收（2027-01-01）
+
+- GAP-001：Monorepo 工程骨架、Node.js 26.15.0、pnpm 12.31.0、Next.js/Tailwind/shadcn/ui 基线已合并到 main，PR #4 CI 成功。
+- GAP-019：Vitest 工程级单元测试和当前工程工具 100% coverage gate 已通过；业务 API、数据库、对象存储、转码和 E2E 覆盖仍按各业务工作包接入，不在本 GAP 内虚报完成。
+- GAP-020：PR Actions 质量门禁已运行通过；冻结锁文件安装、Prettier、ESLint、TypeScript、单元测试、依赖漏洞审计、许可证清单和 Next.js build 均有 CI 证据。
+- main Ruleset ID `30985442` 已启用（`active`），匹配默认分支；要求 PR 和 `Quality gates` required status check，禁止删除及 non-fast-forward，bypass actors 为空。branches API 回读 `protected=true`。
+- WP-01 所有验收完成，**GAP-001 与 GAP-020 的 WP-01 范围关闭**；GAP-019 仅关闭工程测试框架部分，其余业务测试由对应工作包承接。
