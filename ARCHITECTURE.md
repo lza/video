@@ -318,6 +318,8 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 
 Asset、Subtitle、TrackArtifact、LogicalResource 与 StorageMapping 之间的引用完整性由应用层维护，不建立数据库物理外键；所有创建、读取、更新、发布和清理操作都必须验证引用关系。不得依赖对象存储目录扫描重建资源关系。
 
+**审计日志全局 ID 与分区主键（WP-02 用户确认方案 B）**：`asset_audit_logs` 按 `created_at` 季度 RANGE 分区，分区父表主键为 `(id, created_at)`；新增非分区 `asset_audit_log_identity(id PRIMARY KEY)` 登记表，通过 `BEFORE INSERT` 触发器在同一事务内登记审计 ID，以唯一约束保证跨分区全局 ID 唯一。审计 ID 登记与审计行插入任一失败时整体回滚；identity 登记与审计行均不可 UPDATE/DELETE。不建立两表间物理外键。季度分区保留 DEFAULT 兜底，运维需在季度开始前预建后续分区。
+
 PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接数并关闭不兼容的 prepared statements。所有有效期写入和核销统一使用数据库服务端时钟。敏感密钥字段必须通过 `SAFE_ASSET_COLUMNS` 等最小投影隔离。审计记录只允许追加；Outbox 与业务状态变更在同一数据库事务中提交，外部 HTTP/对象存储操作在事务外执行。
 
 ### 2. 主键、金额、逻辑引用与索引规范（用户确认）
@@ -367,7 +369,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | **后端 API 与运维治理**  | **Next.js Route Handlers + Transactional Outbox + 分层限流桶**                                                      | 一次性 Ticket、多版本密钥环、受控重跑、2 分钟自愈扫表（`/api/cron/sweeper`）、健康看板（`/api/system/health`）及夜间巡检（`/api/cron/nightly-audit`）。 |
 | **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发，事务咨询锁（`900001`/`900002`）防定时任务重叠，内核触发器锁死核心资产删除与审计篡改，按季度分区冷热治理。                     |
 | **存储、CDN 与跨云兼容** | **兼容 S3 协议的对象存储 + CDN + VPC 内网 Endpoint**（首期 **AWS S3 + CloudFront**，二期兼容 **腾讯云 COS + CDN**） | 虚拟主机风格 + 严格超时预算熔断（连接 3s / 读取 10s）+ VPC 免费内网通道 + 声明式双桶初始化、FinOps 成本标签与最小权限 IAM 策略模板。                    |
-| **Serverless 转码容器**  | **Multi-Arch Docker (`amd64`/`arm64`, `node:20.18.1-bookworm-slim` + `tini` + `USER node`)**                        | 原生 `glibc` 满血多线程 + ARM64 降本 30%+，静态锁定 FFmpeg 7.1+ & Shaka Packager v3.2+（SHA-256 校验），非特权运行与优雅退出。                          |
+| **Serverless 转码容器**  | **Multi-Arch Docker (`amd64`/`arm64`, `node:26.15.0-bookworm-slim` + `tini` + `USER node`)**                        | 原生 `glibc` 满血多线程 + ARM64 降本 30%+，静态锁定 FFmpeg 7.1+ & Shaka Packager v3.2+（SHA-256 校验），非特权运行与优雅退出。                          |
 | **本地沙盒与可观测性**   | **Docker Compose 四件套 + OpenTelemetry (`OTLP/HTTP`) + 全套脱敏管道**                                              | 内置 PostgreSQL 16 + PgBouncer + MinIO + Jaeger 本地沙盒；跨异步边界 W3C `traceparent` 追踪、`safeLogger` 正则凭证脱敏。                                |
 
 ---

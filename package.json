@@ -15,7 +15,12 @@
     "security:audit": "pnpm audit --audit-level=high",
     "security:licenses": "pnpm licenses list --prod",
     "test": "vitest run --coverage",
-    "typecheck": "pnpm --recursive --if-present typecheck"
+    "typecheck": "pnpm --recursive --if-present typecheck",
+    "db:generate": "pnpm --filter @video/db db:generate && node scripts/patch-drizzle-baseline.mjs",
+    "db:check": "pnpm --filter @video/db db:check",
+    "db:migrate": "pnpm --filter @video/db db:migrate",
+    "test:db": "pnpm --filter @video/db test",
+    "test:db:integration": "pnpm --filter @video/db test:integration"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

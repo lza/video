@@ -24,6 +24,24 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: node:26.15.0-bookworm-slim
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: video_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d video_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_POOL_URL: postgresql://postgres:postgres@postgres:5432/video_test
+      DATABASE_READ_POOL_URL: postgresql://postgres:postgres@postgres:5432/video_test
+      DATABASE_MIGRATION_URL: postgresql://postgres:postgres@postgres:5432/video_test
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -33,7 +51,22 @@ jobs:
         run: |
           test "$(node --version)" = "v26.15.0"
           test "$(pnpm --version)" = "12.31.0"
-      - name: Install workspace dependencies
+      - name: Resolve workspace dependencies
+        run: pnpm install --no-frozen-lockfile --strict-peer-dependencies
+      - name: Generate Drizzle baseline and custom kernel DDL
+        run: pnpm db:generate
+      - name: Upload lockfile and generated migration snapshot when bootstrap is needed
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wp02-generated-lockfile-and-migrations
+          path: |
+            pnpm-lock.yaml
+            packages/db/drizzle/**
+          if-no-files-found: warn
+      - name: Require committed lockfile and migration snapshots
+        run: git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+      - name: Install workspace dependencies with frozen lockfile
         run: pnpm install --frozen-lockfile --strict-peer-dependencies
       - name: Check runtime contract
         run: pnpm check:runtime
@@ -43,6 +76,14 @@ jobs:
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
+      - name: Check Drizzle migration history
+        run: pnpm db:check
+      - name: Apply baseline migration to empty PostgreSQL
+        run: pnpm db:migrate
+      - name: Database package unit tests
+        run: pnpm test:db
+      - name: PostgreSQL integration tests
+        run: pnpm test:db:integration
       - name: Unit tests and coverage
         run: pnpm test
       - name: Dependency vulnerability audit

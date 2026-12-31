@@ -192,3 +192,29 @@
 - WP-01 所有验收条件现已完成：工程骨架、Node/pnpm 固定版本、Node 26 Bookworm slim Dockerfile、冻结锁文件、PR Actions 质量门禁、测试/安全检查、文档台账及 main 保护规则均有仓库或 GitHub 实证。
 - **WP-01 状态：完成并关闭。** 下一工作包为 WP-02：PostgreSQL 数据模型、Drizzle ORM / drizzle-zod 基线与迁移体系。WP-02 启动前仍须按文档先行流程审查 ARCHITECTURE 对应章节、源码基线和验收范围。
 - 临时分支 `bootstrap/wp01-lockfile` 是未合并的早期验证分支；不影响 WP-01 验收，后续可由仓库管理员清理。
+
+
+## WP-02 最新执行状态（2027-01-01）
+
+**当前唯一开放工作包：WP-02 — PostgreSQL 16 数据模型、Drizzle ORM / drizzle-zod 基线与迁移体系。** WP-01 已完成并关闭；WP-03 及后续工作包不得提前启动。
+
+### 已确认的数据库决策
+
+- PostgreSQL 16；Drizzle ORM 0.45.4 + Drizzle Kit 0.31.11；drizzle-zod 0.8.3 + Zod 4.6.7；Postgres.js 3.4.12；UUID 14.0.3（UUIDv7）。依赖版本按 2027-01-01 npm registry 检索结果精确锁定，最终以 CI 冻结安装为准。
+- 业务实体 UUIDv7 由服务端生成；金额契约为 NUMERIC(19,4) 十进制字符串；业务关系不建立物理 FOREIGN KEY。
+- PgBouncer transaction pooling 客户端 max:1 / prepare:false；迁移使用 DATABASE_MIGRATION_URL 直连 PostgreSQL。
+- 用户已确认审计分区方案 B：asset_audit_logs 按 created_at 季度分区，复合主键 (id, created_at)；非分区 asset_audit_log_identity 以 id 主键登记全局唯一 ID；BEFORE INSERT trigger 同事务写入；身份登记与审计行不可变，不建物理外键。
+
+### WP-02 已完成的工作
+
+- 已复核 main HEAD：`22466fb40253b0f68ab938e2fe6ea746af8c5881`；WP-01 完成状态和 main ruleset 与最近台账一致。
+- 已审查架构第五章数据库实体、UUIDv7、金额、逻辑引用、候选索引；审查第十章触发器/分区 DDL；审查当前 packages/db、根 CI、TypeScript 和测试配置。
+- 已建立 WP-02 分支 `feat/wp02-postgres-drizzle-baseline`，当前仍是未提交工作区（GitHub blobs 已创建但尚未形成 commit/tree/PR）。
+- 已编写初版 Drizzle schema、drizzle-zod 校验、连接池边界、空库 baseline SQL 草案、PostgreSQL 集成测试和数据库设计文档；这些内容尚未通过 CI，不能标记为已验收。
+- 已发现并修正架构技术栈表中遗留的 Node 20 容器标签，统一至 Node 26.15.0 Bookworm slim。
+
+### 当前阻塞与下一步
+
+- 需要通过 Node 26.15.0 + pnpm 12.31.0 的 GitHub Actions 真实安装生成根锁文件，并通过 Drizzle Kit 生成官方 migration snapshot；不得手工伪造 pnpm-lock 或 snapshot。
+- 当前 GitHub 连接没有 workflow_dispatch 写入动作，需通过 PR CI 的受控 artifact 生成步骤获取 lockfile / snapshot，再将其作为受控提交纳入最终工作包。
+- 需继续完成 SQL migration 的分区/触发器补丁、schema/SQL 一致性、事务回滚测试、PostgreSQL 16 空库迁移和集成测试；CI 未通过前 WP-02 保持进行中。
