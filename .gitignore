@@ -46,11 +46,3 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
-
-# nested workspace outputs
-**/node_modules/
-**/.next/
-**/coverage/
-**/out/
-**/build/
-.pnpm-store/

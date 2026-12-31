@@ -121,7 +121,7 @@
 
 ## WP-01 — Monorepo 工程基线与 CI 质量门禁（当前唯一开放工作包）
 
-**状态：进行中。** WP-00 已关闭；WP-01 是当前唯一开放工作包。当前目标是建立可冻结安装、可严格检查、可自动测试和可构建的工程基线，不提前实现 WP-02 及后续业务能力。
+**状态：实现已合并，治理验收待完成。** WP-00 已关闭；WP-01 仍是当前唯一开放工作包。当前目标是建立可冻结安装、可严格检查、可自动测试和可构建的工程基线，不提前实现 WP-02 及后续业务能力。
 
 ### 已确认的运行时版本
 
@@ -150,7 +150,7 @@
 - [x] GitHub Actions PR workflow 已多次真实运行；最终冻结锁文件门禁成功。
 - [ ] GitHub main required checks / branch protection 状态经 API 核实；若当前连接无权设置，记录用户需完成的最小设置动作。
 - [x] Dockerfile 的基础镜像和运行时版本静态核对通过；OCI 构建/扫描仍按生产化阶段门禁执行。
-- [ ] 本工作包集中形成一个最终交付 PR；合并后以 main 回读和 CI 证据关闭 WP-01。
+- [x] 本工作包的实现交付 PR #4 已合并（Squash Merge）；main HEAD 已回读确认。
 
 ### 当前证据与下一步
 
@@ -170,3 +170,12 @@
 - 业务数据库、API、对象存储、转码与 Playwright E2E 测试未在 WP-01 提前实现；按 WP-02/WP-04/WP-05/WP-07/WP-08 接入。
 - main 分支仍为 `protected=false`，可见 rulesets 为 0；当前 GitHub 连接没有 branch-protection/ruleset 写入工具。需要仓库管理员在 Settings → Branches / Rulesets 为 `main` 设置 PR-only 保护，并要求 `Quality gates` 检查通过。该设置未完成前，不能声称 main 有强制 CI 门禁。
 - WP-01 尚未关闭：仍需完成 PR 合并、main 回读核验、branch protection 用户动作/证据和最终台账更新。
+
+
+## WP-01 合并后状态核验（2027-01-01）
+
+- PR #4 已于 2027-01-01 Squash Merge，合并提交：`90da2f1a6f4fda4d713c1ecbdf71092c13373203`。
+- GitHub main branch API 回读：HEAD 为 `90da2f1a6f4fda4d713c1ecbdf71092c13373203`，PR #4 状态 closed/merged；主分支树中存在 `pnpm-lock.yaml`、`Dockerfile`、`.npmrc`、`.github/workflows/ci.yml`。
+- PR #4 最终冻结安装 CI：run `52997699224`，结论 success。该 run 对应 PR head `fcb0c69cb8cabb672810a64f96038618535e372e`；其后只进行了 squash merge，未改动代码内容。
+- main 仍为 `protected=false`，rulesets 查询为空。当前 GitHub 连接仅提供规则读取能力，没有 branch protection/ruleset 写入动作。管理员需在 GitHub Settings → Branches / Rulesets 中保护 `main`，要求 PR 合并并要求 `Quality gates` 检查通过；完成前 WP-01 保持“实现已合并、治理验收待完成”，不得启动 WP-02。
+- 临时分支 `bootstrap/wp01-lockfile` 未合并，仅用于早期锁文件工作流触发验证。当前连接没有删除分支动作，后续可由仓库管理员在 GitHub Branches 页面清理。

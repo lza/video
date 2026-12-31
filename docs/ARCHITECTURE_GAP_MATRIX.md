@@ -66,3 +66,10 @@
 - Dockerfile 所有阶段和 CI 容器均使用 `node:26.15.0-bookworm-slim`；旧 Node 20.18.1 镜像标签已不再用于构建/运行。
 - GAP-019 的业务集成与 E2E 测试仍按各业务工作包分阶段接入；当前 100% 覆盖率只代表已建立的工程工具单元测试。
 - GAP-020 的基础 PR CI 已通过；main branch protection 尚未启用（`protected=false`），须在仓库设置中要求 `Quality gates` 检查，完成前不得将门禁治理标记为关闭。
+
+
+## WP-01 合并后核验（2027-01-01）
+
+- PR #4 已 Squash Merge，main HEAD 为 `90da2f1a6f4fda4d713c1ecbdf71092c13373203`；根级锁文件、Node 26 Dockerfile、npm/pnpm 配置和 Actions PR CI 均已进入 main。
+- 最终冻结安装 PR CI run `52997699224` 通过，包含 format、lint、typecheck、unit coverage、dependency audit、license inventory 和 Next build。
+- main 当前仍未启用分支保护（`protected=false`），无可见 rulesets；必须要求 `Quality gates` 为 main 的 required check。该治理项完成前，GAP-020/WP-01 不完全关闭。

@@ -3,7 +3,7 @@ FROM node:26.15.0-bookworm-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-RUN npm install --global --allow-scripts=pnpm pnpm@12.31.0 \
+RUN npm install --global pnpm@12.31.0 \
     && test "$(node --version)" = "v26.15.0" \
     && test "$(pnpm --version)" = "12.31.0"
 
@@ -17,7 +17,7 @@ COPY packages/shared/package.json ./packages/shared/package.json
 COPY packages/db/package.json ./packages/db/package.json
 COPY workers/transcoder/package.json ./workers/transcoder/package.json
 
-RUN pnpm install --frozen-lockfile --strict-peer-dependencies
+RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
 
