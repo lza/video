@@ -218,3 +218,11 @@
 - 需要通过 Node 26.15.0 + pnpm 12.31.0 的 GitHub Actions 真实安装生成根锁文件，并通过 Drizzle Kit 生成官方 migration snapshot；不得手工伪造 pnpm-lock 或 snapshot。
 - 当前 GitHub 连接没有 workflow_dispatch 写入动作，需通过 PR CI 的受控 artifact 生成步骤获取 lockfile / snapshot，再将其作为受控提交纳入最终工作包。
 - 需继续完成 SQL migration 的分区/触发器补丁、schema/SQL 一致性、事务回滚测试、PostgreSQL 16 空库迁移和集成测试；CI 未通过前 WP-02 保持进行中。
+
+
+### WP-02 首轮 CI 反馈（run 53000851592）
+
+- Node 26.15.0 / pnpm 12.31.0 版本检查通过，PostgreSQL 16.16 CI service 正常启动。
+- 首轮依赖安装失败：pnpm 12 已移除旧的 `onlyBuiltDependencies` 配置，必须改用 `allowBuilds` 显式授权构建脚本；失败对象仅为 esbuild（多个版本）。
+- 已确认现有工作区只允许 esbuild 构建，因此将旧列表迁移为 `allowBuilds: esbuild: true`，不扩大第三方构建脚本的信任范围。
+- 失败步骤仍成功上传了 CI 解析出的 `pnpm-lock.yaml` artifact（Artifact ID `18344526755`）；Drizzle generation 因安装步骤失败未执行。后续 CI 在修复 build approval 后继续生成 baseline snapshot。
