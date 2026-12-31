@@ -73,9 +73,17 @@
 - **边界：** 本报告不推断云账号、数据库实例、密钥、对象存储桶、域名或外部服务已经存在；这些均需在相应工作包中以实际环境证据核实。
 
 
-## 7. 当前 PR 审查快照
+## 7. 历史 PR 审查快照（已由本节最终合并记录 supersede）
 
 - PR #1：Open / Ready for review，目标分支为 `main`，工作分支为 `docs/architecture-baseline-and-ledger`。
 - 截至本次复核，PR 没有 review submission，也没有 inline review thread；因此状态仍为待审查，不能视为已批准或关闭。
 - 最新分支提交（审查快照更新前）`161eb8bcf1301698c9d3e1533ed72051b9ca3981` 的 combined status 为空，PR 事件 workflow runs 为空；仓库无 Actions workflow，故没有 CI 通过证据。
 - 本轮数据库设计决策已写入架构第五章，并同步到差距矩阵 GAP-003 与项目台账；没有增加应用代码或运行配置。当前 PR 可合并性复核为 true，但尚无正式 review submission，仍未批准。
+
+
+## 8. WP-00 最终合并核验（2026-12-31）
+
+- PR #1 已合并：Squash Merge，提交 `82a2b651e348f010c79018038a7f3003e52a17d2`。
+- PR #2 已合并：Merge Commit，提交 `2a9769b734c38bb403540c7539c98316096fb06d`；`main` HEAD 已核实指向该提交。
+- PR #1 与 PR #2 均为纯文档 WP-00 收尾变更，分别依据用户明确授权采用 CI 例外。仓库当时无 workflow、status checks、workflow runs；不得将其描述为 CI 通过。
+- WP-00 已完成并关闭。WP-01 尚未启动，须先完成文档先行设计并建立正式 CI 门禁。
