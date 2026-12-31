@@ -22,12 +22,14 @@
 | 分支保护 | `main` 与当前工作分支均未保护 | branches API 的 `protected=false` |
 | Pull Requests | 当前查询结果为空；无开放或历史 PR 记录 | pulls API，state=all |
 | main 提交历史 | 仅观察到初始提交 `dfe3483` | commits API |
-| 当前分支递归树 | 5 个文件；tree 未截断 | Git tree API，recursive=true |
+| 初始盘点时当前分支递归树 | 5 个文件；tree 未截断（快照 HEAD：`8784708`） | Git tree API，recursive=true |
 | Actions workflow | 当前分支树中没有 `.github/workflows/**`；未发现可执行 workflow | 递归 tree |
 | CI 状态 | 当前最新提交的 combined statuses 为空，push workflow runs 为空 | commit status / workflow runs |
 | Release / Tag | 本轮未发现仓库内应用版本或发布证据；需在实现阶段继续按需复核 | 当前提交树及仓库基线 |
 
-## 3. 当前分支文件清单
+## 3. 初始盘点时的分支文件清单
+
+该清单对应初始盘点快照 HEAD `87847085664af55262fdb0468ef9741143bd2c5f`。本报告、差距矩阵加入仓库后，当前分支树已扩展为 7 个文件；见项目台账的最新状态。
 
 | 路径 | 用途 / 观察 |
 |---|---|
