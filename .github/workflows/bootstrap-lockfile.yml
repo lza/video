@@ -1,0 +1,32 @@
+name: Bootstrap lockfile
+
+on:
+  push:
+    branches:
+      - bootstrap/wp01-lockfile
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    container:
+      image: node:26.15.0-bookworm-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@12.31.0
+      - name: Generate lockfile
+        run: |
+          test "$(node --version)" = "v26.15.0"
+          test "$(pnpm --version)" = "12.31.0"
+          pnpm install --lockfile-only --ignore-scripts
+      - name: Upload generated lockfile
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wp01-pnpm-lockfile
+          path: pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 1

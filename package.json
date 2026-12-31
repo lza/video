@@ -1,0 +1,28 @@
+{
+  "name": "enterprise-video-platform",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=26.15.0 <27",
+    "pnpm": ">=12.31.0 <13"
+  },
+  "scripts": {
+    "build": "pnpm --filter @video/web build",
+    "check:runtime": "node scripts/check-runtime.mjs",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "security:audit": "pnpm audit --audit-level=high",
+    "security:licenses": "pnpm licenses list --prod",
+    "test": "vitest run --coverage",
+    "typecheck": "pnpm --recursive --if-present typecheck"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.17.0",
+    "eslint-config-next": "16.5.3",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
