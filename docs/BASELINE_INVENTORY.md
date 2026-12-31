@@ -18,13 +18,13 @@
 | 默认分支 | `main` | repository metadata |
 | `main` HEAD | `dfe3483b787377b828e2b1268d21f1b1375e74ad` | branches API |
 | 当前工作分支 | `docs/architecture-baseline-and-ledger` | branches API |
-| 当前分支 HEAD（本次数据库规范同步后） | `f520a6268ee1dad4d4bcb0c965e4a95a6f9f6e25` | branches API / commit API |
+| 当前分支 HEAD（本次数据库规范同步后） | `be2fc45c0385b00e4e09fbba22c0568adf0903b8` | branches API / commit API |
 | 分支保护 | `main` 与当前工作分支均未保护 | branches API 的 `protected=false` |
-| Pull Requests | PR #1 `docs: establish architecture baseline and complete WP-00 inventory`，Open / Draft；尚无 review submission 或 inline review thread | PR search + reviews / review threads API |
+| Pull Requests | PR #1 `docs: establish architecture baseline and complete WP-00 inventory`，Open / Ready for review；尚无 review submission 或 inline review thread | PR search + reviews / review threads API |
 | main 提交历史 | 仅观察到初始提交 `dfe3483` | commits API |
 | 初始盘点时当前分支递归树 | 5 个文件；tree 未截断（快照 HEAD：`8784708`） | Git tree API，recursive=true |
 | Actions workflow | 当前分支树中没有 `.github/workflows/**`；未发现可执行 workflow | 递归 tree |
-| CI 状态 | 当前最新提交 `f520a626` 的 combined statuses 为空，PR workflow runs 为空；仓库没有 `.github/workflows/**` | commit status / workflow runs / recursive tree |
+| CI 状态 | 当前最新提交 `be2fc45c` 的 combined statuses 为空，PR workflow runs 为空；仓库没有 `.github/workflows/**` | commit status / workflow runs / recursive tree |
 | Release / Tag | 本轮未发现仓库内应用版本或发布证据；需在实现阶段继续按需复核 | 当前提交树及仓库基线 |
 
 ## 3. 初始盘点时的分支文件清单
@@ -75,7 +75,7 @@
 
 ## 7. 当前 PR 审查快照
 
-- PR #1：Open / Draft，目标分支为 `main`，工作分支为 `docs/architecture-baseline-and-ledger`。
+- PR #1：Open / Ready for review，目标分支为 `main`，工作分支为 `docs/architecture-baseline-and-ledger`。
 - 截至本次复核，PR 没有 review submission，也没有 inline review thread；因此状态仍为待审查，不能视为已批准或关闭。
-- 最新分支提交 `f520a6268ee1dad4d4bcb0c965e4a95a6f9f6e25` 的 combined status 为空，PR 事件 workflow runs 为空；仓库无 Actions workflow，故没有 CI 通过证据。
+- 最新分支提交 `be2fc45c0385b00e4e09fbba22c0568adf0903b8` 的 combined status 为空，PR 事件 workflow runs 为空；仓库无 Actions workflow，故没有 CI 通过证据。
 - 本轮数据库设计决策已写入架构第五章，并同步到差距矩阵 GAP-003 与项目台账；没有增加应用代码或运行配置。
