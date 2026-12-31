@@ -117,3 +117,44 @@
 - PR #2：已合并，Merge Commit，提交 `2a9769b734c38bb403540c7539c98316096fb06d`；`main` HEAD 已核实指向该提交。
 - PR #1 与 PR #2 均为纯文档 WP-00 收尾变更，分别依据用户明确授权采用 CI 例外；仓库当时没有 workflow、status checks 或 workflow runs，**两次均不构成 CI 通过证据**。
 - WP-00 的交付与合并已完成并关闭。WP-01 是下一工作包，但尚未启动；必须先完成 WP-01 文档先行设计，且建立正式 CI 门禁。不得把 WP-00 的纯文档例外扩展到代码/配置实现 PR。
+
+
+## WP-01 — Monorepo 工程基线与 CI 质量门禁（当前唯一开放工作包）
+
+**状态：进行中。** WP-00 已关闭；WP-01 是当前唯一开放工作包。当前目标是建立可冻结安装、可严格检查、可自动测试和可构建的工程基线，不提前实现 WP-02 及后续业务能力。
+
+### 已确认的运行时版本
+
+- Node.js：`26.15.0`。
+- pnpm：`12.31.0`。
+- 所有 Docker 构建/运行阶段：`node:26.15.0-bookworm-slim`；禁止保留 `node:20.18.1-bookworm-slim`。
+- 单一根级 `pnpm-lock.yaml`；禁止子包锁文件。
+
+### 工作包范围
+
+1. 建立 pnpm workspace 与 TypeScript 严格配置，初始化 `apps/web`、`packages/shared`、`packages/db`、`workers/transcoder` 边界。
+2. 初始化 Next.js + Tailwind CSS + shadcn/ui 配置；只提供工程占位页，不实现业务流程。
+3. 建立 Vitest 单元测试与覆盖率门禁、ESLint、Prettier、类型检查和 Next build。
+4. 建立 GitHub Actions PR 质量门禁：精确 Node/pnpm 版本、冻结锁文件安装、format、lint、typecheck、unit coverage、dependency audit、license inventory、Next build。
+5. 建立 Node 26.15.0 Bookworm slim 多阶段 Dockerfile；普通 PR CI 不构建/发布 OCI 镜像。
+6. 更新本台账、架构、治理规则、基线盘点和差距矩阵，明确后续测试能力按实现工作包接入。
+
+### WP-01 验收条件
+
+- [ ] 根级 `pnpm-lock.yaml` 由 pnpm 12.31.0 生成并提交；CI 必须使用 `pnpm install --frozen-lockfile`。
+- [ ] 所有工程运行时、Actions 容器和 Dockerfile 精确使用 Node.js 26.15.0；仓库无 Node 20.18.1 镜像残留。
+- [ ] pnpm workspace 可解析；严格 TypeScript、ESLint、Prettier 和 Vitest 可运行。
+- [ ] 工程级单元测试覆盖率门禁通过；不把尚不存在的业务测试层标记为完成。
+- [ ] Next.js production build 通过。
+- [ ] 依赖漏洞审计通过；生产依赖许可证清单可生成，待后续许可政策定稿后转为明确 allow/deny gate。
+- [ ] GitHub Actions PR workflow 至少获得一次真实成功运行；失败先修复当前 WP-01。
+- [ ] GitHub main required checks / branch protection 状态经 API 核实；若当前连接无权设置，记录用户需完成的最小设置动作。
+- [ ] Dockerfile 的基础镜像和运行时版本静态核对；OCI 构建/扫描仍按生产化阶段门禁执行。
+- [ ] 本工作包集中形成一个最终交付 PR；合并后以 main 回读和 CI 证据关闭 WP-01。
+
+### 当前证据与下一步
+
+- WP-01 启动复核：`main` HEAD `2b56aa19051503bf1ab8fc899c159db0206573cb`；开放 PR 为 0；Actions runs/artifacts 均为 0；main `protected=false`，rulesets 查询为空。
+- 当前执行环境无 pnpm 且无法访问 npm registry；不能在本地伪造锁文件或声称安装/测试通过。锁文件必须由 Node.js 26.15.0 + pnpm 12.31.0 的真实 GitHub Actions 运行生成，再作为受控维护提交纳入最终交付。
+- 曾创建未合并的临时分支 `bootstrap/wp01-lockfile` 试验 Actions push 触发；GitHub 未产生 workflow run。该分支不属于最终交付，后续以正式 WP-01 分支和 PR 运行 CI。
+- 下一步：建立正式 WP-01 PR workflow，通过 PR 事件触发真实 Actions 运行并生成锁文件 artifact；下载、核验后纳入冻结锁文件提交，再修复 CI 失败并核验 branch protection。

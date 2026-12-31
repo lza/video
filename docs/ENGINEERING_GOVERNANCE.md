@@ -59,3 +59,15 @@
 2. 在台账登记具体章节、冲突语句、影响面和所需证据；
 3. 提出最小澄清问题；
 4. 仅在用户确认后更新架构文档，再恢复实现。
+
+
+## 8. 工具链与 CI 版本锁定（WP-01）
+
+- Node.js 精确版本为 `26.15.0`，pnpm 精确版本为 `12.31.0`；根 `package.json` 的 `packageManager`、`engines`、运行时校验脚本、GitHub Actions 容器和 Dockerfile 必须保持一致。
+- 容器统一采用 `node:26.15.0-bookworm-slim`，禁止残留 Node 20 镜像或运行时声明。
+- Actions 外部 action 必须固定到完整 commit SHA，不使用可变 major tag；workflow 权限默认 `contents: read`，PR CI 不使用 `pull_request_target` 执行不可信代码。
+- PR CI 仅触发一次；不同时对同一 PR 的合并结果重复执行一套等价 push 流水线。并发组取消同一 PR 的过期运行。
+- CI 不自动提交源码、锁文件或格式化结果。锁文件必须由受控维护提交；冻结安装失败即阻断。
+- 当前没有数据库/API/对象存储/转码业务实现，故 WP-01 只执行工程级单元测试与构建。PostgreSQL 集成、API 集成、Playwright E2E、对象存储和媒体故障注入测试，须随引入这些能力的工作包接入，不得虚报覆盖率。
+- 生产镜像的多架构构建、SBOM、Trivy 和部署验证保留在生产化工作包；普通 PR CI 不发布 OCI 镜像。
+- 生产依赖许可证先生成清单供审查；在法律/业务许可策略明确前，不自创许可证白名单并错误阻断依赖。

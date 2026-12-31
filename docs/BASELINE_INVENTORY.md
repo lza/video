@@ -87,3 +87,18 @@
 - PR #2 已合并：Merge Commit，提交 `2a9769b734c38bb403540c7539c98316096fb06d`；`main` HEAD 已核实指向该提交。
 - PR #1 与 PR #2 均为纯文档 WP-00 收尾变更，分别依据用户明确授权采用 CI 例外。仓库当时无 workflow、status checks、workflow runs；不得将其描述为 CI 通过。
 - WP-00 已完成并关闭。WP-01 尚未启动，须先完成文档先行设计并建立正式 CI 门禁。
+
+
+## 9. WP-01 启动前的远端复核（2027-01-01）
+
+| 项目 | 当前可核验结果 | 证据 |
+|---|---|---|
+| `main` HEAD | `2b56aa19051503bf1ab8fc899c159db0206573cb` | GitHub branches API |
+| 开放 PR | 0 | GitHub pulls API，state=open |
+| main 分支保护 | 未启用，`protected=false` | GitHub branches API |
+| Rulesets | 0 个可见规则集 | GitHub rulesets API |
+| Actions runs | 0 | GitHub Actions runs API |
+| Actions artifacts | 0 | GitHub Actions artifacts API |
+| 应用源码 / 工程配置 | WP-01 正式交付前尚未存在 | 递归 Git tree |
+
+本节是 WP-01 开始前的最新快照；历史章节保留原始盘点时点，不应把旧 PR 编号、旧 HEAD 或旧目录计数当作当前状态。

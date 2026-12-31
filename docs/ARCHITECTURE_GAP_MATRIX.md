@@ -49,3 +49,11 @@
 10. **WP-10 — 生产化运维与最终验收**：OTel/SLO、供应链、Multi-Arch、部署、DR/备份演练、成本治理、RUNBOOK 和 GO_LIVE_CHECKLIST。
 
 以上顺序是基于当前架构依赖的初步建议；各工作包启动前仍需文档先行细化验收条件。不得在 WP-00 关闭前启动 WP-01。
+
+
+## WP-01 执行状态更新（2027-01-01）
+
+- GAP-001：Monorepo 工程骨架、Node.js 26.15.0 / pnpm 12.31.0 版本约束、Next.js / Tailwind / shadcn/ui 基础配置纳入 WP-01；必须以 PR CI 通过和冻结锁文件回读作为完成证据。
+- GAP-019：WP-01 仅建立 Vitest 单元测试框架及工程工具自身的 100% 覆盖率门禁；业务 API、数据库、E2E 与媒体处理测试尚无被测实现，明确分流到对应工作包。
+- GAP-020：PR CI、依赖安全审计、许可证清单、类型检查、lint、格式、单元测试和 Next.js build 纳入 WP-01；PostgreSQL migration check 随 WP-02 引入；多架构镜像、SBOM、Trivy 与部署门禁在生产化阶段启用。
+- `main` 当前没有分支保护（GitHub branches API 返回 `protected=false`），rulesets 查询为空；PR required checks 和规则集仍须在 WP-01 验收时核验并配置。未配置前不得声称 main 已受 CI 保护。

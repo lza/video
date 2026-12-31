@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality gates
+    runs-on: ubuntu-latest
+    container:
+      image: node:26.15.0-bookworm-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@12.31.0
+      - name: Verify runtime versions
+        run: |
+          test "$(node --version)" = "v26.15.0"
+          test "$(pnpm --version)" = "12.31.0"
+      - name: Install workspace dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Check runtime contract
+        run: pnpm check:runtime
+      - name: Check formatting
+        run: pnpm format:check
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests and coverage
+        run: pnpm test
+      - name: Dependency vulnerability audit
+        run: pnpm security:audit
+      - name: Production license inventory
+        run: pnpm security:licenses
+      - name: Build Next.js application
+        run: pnpm build
+      - name: Upload generated lockfile for maintainer-controlled commit
+        if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wp01-pnpm-lockfile
+          path: pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 1
