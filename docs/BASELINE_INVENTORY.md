@@ -1,0 +1,71 @@
+# WP-00 仓库基线盘点报告
+
+> 盘点基准：2026-12-31。仓库：`lza/video`。本报告仅记录可从 GitHub 当前分支、提交、树和文件直接核验的事实；未检查到实现文件不等于其设计不存在，均按“仓库中无实现证据”记录。
+
+## 1. 盘点范围与方法
+
+- 对比默认分支 `main` 与工作分支 `docs/architecture-baseline-and-ledger` 的递归 Git tree。
+- 检查仓库元数据、默认分支、分支列表、PR 列表、提交历史、分支保护状态。
+- 读取 `.gitignore`、`ARCHITECTURE.md`、`docs/PROJECT_LEDGER.md`、`docs/ENGINEERING_GOVERNANCE.md`。
+- 检查 GitHub Actions workflow 文件是否存在，并检查当前分支最新提交的状态与 workflow runs。
+- 本轮没有运行本地构建、单元测试、集成测试、数据库测试或端到端测试；仓库中也没有可供运行的应用工程配置。
+
+## 2. 仓库与 Git 现状
+
+| 项目 | 可核验结果 | 证据 |
+|---|---|---|
+| 仓库 | `lza/video`，公开仓库，未归档 | GitHub repository metadata |
+| 默认分支 | `main` | repository metadata |
+| `main` HEAD | `dfe3483b787377b828e2b1268d21f1b1375e74ad` | branches API |
+| 当前工作分支 | `docs/architecture-baseline-and-ledger` | branches API |
+| 当前分支 HEAD | `87847085664af55262fdb0468ef9741143bd2c5f` | branches API |
+| 分支保护 | `main` 与当前工作分支均未保护 | branches API 的 `protected=false` |
+| Pull Requests | 当前查询结果为空；无开放或历史 PR 记录 | pulls API，state=all |
+| main 提交历史 | 仅观察到初始提交 `dfe3483` | commits API |
+| 当前分支递归树 | 5 个文件；tree 未截断 | Git tree API，recursive=true |
+| Actions workflow | 当前分支树中没有 `.github/workflows/**`；未发现可执行 workflow | 递归 tree |
+| CI 状态 | 当前最新提交的 combined statuses 为空，push workflow runs 为空 | commit status / workflow runs |
+| Release / Tag | 本轮未发现仓库内应用版本或发布证据；需在实现阶段继续按需复核 | 当前提交树及仓库基线 |
+
+## 3. 当前分支文件清单
+
+| 路径 | 用途 / 观察 |
+|---|---|
+| `.gitignore` | 通用 Node.js / Next.js / TypeScript / pnpm 缓存与环境文件忽略规则；不是工程已建立的证据 |
+| `ARCHITECTURE.md` | 完整架构规范，912 行；远端回读与上传源文件逐字符一致 |
+| `docs/PROJECT_LEDGER.md` | 唯一项目工作台账 |
+| `docs/ENGINEERING_GOVERNANCE.md` | 文档先行、单一工作包、质量、安全、测试和 Git 治理规则 |
+
+递归树中未发现以下工程文件或目录：`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`tsconfig.json`、`next.config.*`、`apps/**`、`packages/**`、`drizzle.config.*`、Drizzle schema/migrations、SQL DDL、`tests/**`、`infra/**`、`.github/workflows/**`、Dockerfile、Compose 文件、README、RUNBOOK、GO_LIVE_CHECKLIST。
+
+## 4. 技术栈决策核对
+
+用户明确指定：TypeScript 全栈、pnpm + Monorepo、Next.js、Zod、Drizzle、drizzle-zod、PostgreSQL、Tailwind CSS、shadcn/ui。
+
+该决策与 `ARCHITECTURE.md` 第六节“全栈技术栈选型最终定稿矩阵”一致；该节明确写有：
+- TypeScript 全栈 + pnpm Workspace (Monorepo)；
+- Zod + drizzle-zod；
+- Next.js + Tailwind CSS + shadcn/ui；
+- PostgreSQL 16 + PgBouncer（Transaction 模式）+ Drizzle ORM。
+
+用户输入中的“shadui”按架构文档既有的正式名称统一为 `shadcn/ui`，不另引入第二套 UI 组件方案。
+
+需注意：技术选型已确定不代表依赖已安装、配置已建立或实现已存在。当前仓库没有 package manifest、lockfile 或应用源码，所有上述技术均属于“已决策、未实现”。
+
+## 5. 主要发现与风险
+
+1. 仓库仍处于文档基线阶段，没有可运行的应用代码或工程配置；不得将 `.gitignore` 中出现 Next.js / pnpm 忽略项误判为已初始化工程。
+2. 当前分支已纳入架构文档、项目台账和工程治理规则；`main` 仍保持初始提交，未被本轮改动。
+3. 当前没有 GitHub Actions workflow、状态检查或 PR；因此不存在可宣称通过的 CI 证据。
+4. 两个分支均未启用分支保护。该事实记录为治理风险，不在 WP-00 未经授权擅自更改仓库设置。
+5. 架构文档范围覆盖上传、预检、媒体探测与转码、分布式任务、封装、双桶存储、REST API、PostgreSQL、DRM、字幕、Analytics、可观测性、供应链、基础设施、运维和 SLO。实施必须按依赖关系形成完整工作包，不能只搭一个 Next.js 页面就视为架构落地。
+6. 架构中包含 Docker Compose 本地沙盒、AWS 首期部署、腾讯云二期映射、对象存储和 Serverless Worker 等基础设施要求；它们是后续实现范围，不是本轮仓库中已有能力。
+
+## 6. WP-00 结论
+
+- **仓库状态：** 文档基线已建立，应用工程尚未初始化。
+- **架构状态：** 技术栈与主要产品/工程规范已在 `ARCHITECTURE.md` 明确。
+- **CI 状态：** 未配置；当前无 workflow run 和 status check。
+- **代码状态：** 未发现可供审查或复用的应用源码、数据库实现、测试或部署配置。
+- **实现准入：** WP-00 完成并经审查前，不启动代码实现。下一工作包必须先补齐 Monorepo 工程基线设计和验收标准，再实施工程初始化。
+- **边界：** 本报告不推断云账号、数据库实例、密钥、对象存储桶、域名或外部服务已经存在；这些均需在相应工作包中以实际环境证据核实。
