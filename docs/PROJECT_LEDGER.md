@@ -141,20 +141,32 @@
 
 ### WP-01 验收条件
 
-- [ ] 根级 `pnpm-lock.yaml` 由 pnpm 12.31.0 生成并提交；CI 必须使用 `pnpm install --frozen-lockfile`。
-- [ ] 所有工程运行时、Actions 容器和 Dockerfile 精确使用 Node.js 26.15.0；仓库无 Node 20.18.1 镜像残留。
-- [ ] pnpm workspace 可解析；严格 TypeScript、ESLint、Prettier 和 Vitest 可运行。
-- [ ] 工程级单元测试覆盖率门禁通过；不把尚不存在的业务测试层标记为完成。
-- [ ] Next.js production build 通过。
-- [ ] 依赖漏洞审计通过；生产依赖许可证清单可生成，待后续许可政策定稿后转为明确 allow/deny gate。
-- [ ] GitHub Actions PR workflow 至少获得一次真实成功运行；失败先修复当前 WP-01。
+- [x] 根级 `pnpm-lock.yaml` 已由 pnpm 12.31.0 生成并提交；CI 使用 `pnpm install --frozen-lockfile --strict-peer-dependencies`。
+- [x] 所有工程运行时、Actions 容器和 Dockerfile 精确使用 Node.js 26.15.0；Dockerfile 与 CI 容器均已回读确认无 Node 20 镜像标签。
+- [x] pnpm workspace 可解析；严格 TypeScript、ESLint、Prettier 和 Vitest 已在 Actions 运行通过。
+- [x] 工程级单元测试覆盖率门禁通过；该 100% 仅覆盖当前工程工具函数，不代表业务测试层已完成。
+- [x] Next.js production build 已在 Node.js 26.15.0 容器内通过。
+- [x] 依赖漏洞审计通过；生产依赖许可证清单成功生成，待许可政策定稿后转为明确 allow/deny gate。
+- [x] GitHub Actions PR workflow 已多次真实运行；最终冻结锁文件门禁成功。
 - [ ] GitHub main required checks / branch protection 状态经 API 核实；若当前连接无权设置，记录用户需完成的最小设置动作。
-- [ ] Dockerfile 的基础镜像和运行时版本静态核对；OCI 构建/扫描仍按生产化阶段门禁执行。
+- [x] Dockerfile 的基础镜像和运行时版本静态核对通过；OCI 构建/扫描仍按生产化阶段门禁执行。
 - [ ] 本工作包集中形成一个最终交付 PR；合并后以 main 回读和 CI 证据关闭 WP-01。
 
 ### 当前证据与下一步
 
-- WP-01 启动复核：`main` HEAD `2b56aa19051503bf1ab8fc899c159db0206573cb`；开放 PR 为 0；Actions runs/artifacts 均为 0；main `protected=false`，rulesets 查询为空。
+- WP-01 启动复核：`main` HEAD `2b56aa19051503bf1ab8fc899c159db0206573cb`；开放 PR 为 0；Actions runs/artifacts 均为 0；main `protected=false`，rulesets 查询为空。该条是启动时快照。
 - 当前执行环境无 pnpm 且无法访问 npm registry；不能在本地伪造锁文件或声称安装/测试通过。锁文件必须由 Node.js 26.15.0 + pnpm 12.31.0 的真实 GitHub Actions 运行生成，再作为受控维护提交纳入最终交付。
-- 曾创建未合并的临时分支 `bootstrap/wp01-lockfile` 试验 Actions push 触发；GitHub 未产生 workflow run。该分支不属于最终交付，后续以正式 WP-01 分支和 PR 运行 CI。
-- 下一步：建立正式 WP-01 PR workflow，通过 PR 事件触发真实 Actions 运行并生成锁文件 artifact；下载、核验后纳入冻结锁文件提交，再修复 CI 失败并核验 branch protection。
+- 曾创建未合并的临时分支 `bootstrap/wp01-lockfile` 试验 Actions push 触发；该分支后来产生过一次成功的锁文件生成运行，但其产物未用于最终交付。该分支仅为临时试验，不属于最终 PR，尚待清理。
+- 最新交付：PR #4（`feat/wp01-monorepo-ci`），当前 head `965f4b2792b216739c91d0c5e378c1c42f83ced9`；pnpm 12.31.0 生成的 `pnpm-lock.yaml` 已提交，Git blob SHA `282d8bcc65180533d4fe3b6ff7272ec4272080fe`，文件 94,824 bytes。
+
+
+## WP-01 PR #4 最新验收记录（2027-01-01）
+
+- PR：[#4 feat(wp01): establish Node 26 monorepo and CI baseline](https://github.com/lza/video/pull/4)，状态 Open，未合并。
+- 当前 head：`965f4b2792b216739c91d0c5e378c1c42f83ced9`。
+- 最新正式 CI：run `52997337201`，结论 `success`；检查项全部通过：Node/pnpm 精确版本、冻结锁文件安装、runtime contract、Prettier、ESLint、TypeScript、Vitest + 100% 当前工程工具覆盖率、pnpm audit high、生产依赖许可证清单、Next.js production build。
+- 冻结安装命令：`pnpm install --frozen-lockfile --strict-peer-dependencies`。本次 run 使用 Node.js `26.15.0` 容器和 pnpm `12.31.0`；精确版本断言通过。
+- Dockerfile 三阶段（base/deps/builder/runner）均使用 `node:26.15.0-bookworm-slim`；CI job container 同样使用该标签。Dockerfile 与 CI workflow 均无 `node:20.18.1-bookworm-slim` 残留。
+- 业务数据库、API、对象存储、转码与 Playwright E2E 测试未在 WP-01 提前实现；按 WP-02/WP-04/WP-05/WP-07/WP-08 接入。
+- main 分支仍为 `protected=false`，可见 rulesets 为 0；当前 GitHub 连接没有 branch-protection/ruleset 写入工具。需要仓库管理员在 Settings → Branches / Rulesets 为 `main` 设置 PR-only 保护，并要求 `Quality gates` 检查通过。该设置未完成前，不能声称 main 有强制 CI 门禁。
+- WP-01 尚未关闭：仍需完成 PR 合并、main 回读核验、branch protection 用户动作/证据和最终台账更新。

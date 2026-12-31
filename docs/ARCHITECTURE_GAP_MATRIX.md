@@ -57,3 +57,12 @@
 - GAP-019：WP-01 仅建立 Vitest 单元测试框架及工程工具自身的 100% 覆盖率门禁；业务 API、数据库、E2E 与媒体处理测试尚无被测实现，明确分流到对应工作包。
 - GAP-020：PR CI、依赖安全审计、许可证清单、类型检查、lint、格式、单元测试和 Next.js build 纳入 WP-01；PostgreSQL migration check 随 WP-02 引入；多架构镜像、SBOM、Trivy 与部署门禁在生产化阶段启用。
 - `main` 当前没有分支保护（GitHub branches API 返回 `protected=false`），rulesets 查询为空；PR required checks 和规则集仍须在 WP-01 验收时核验并配置。未配置前不得声称 main 已受 CI 保护。
+
+
+## WP-01 最新 CI 实证（2027-01-01）
+
+- PR #4 的正式冻结锁文件 CI run `52997337201` 已成功：Node.js 26.15.0、pnpm 12.31.0、冻结安装、Prettier、ESLint、TypeScript、Vitest 覆盖率、依赖漏洞审计、生产许可证清单及 Next.js production build 全部通过。
+- 根级 `pnpm-lock.yaml` 已提交；锁文件由 pnpm 12.31.0 在 GitHub Actions 的 Node.js 26.15.0 容器内生成，不是手工编辑或机器人自动提交。
+- Dockerfile 所有阶段和 CI 容器均使用 `node:26.15.0-bookworm-slim`；旧 Node 20.18.1 镜像标签已不再用于构建/运行。
+- GAP-019 的业务集成与 E2E 测试仍按各业务工作包分阶段接入；当前 100% 覆盖率只代表已建立的工程工具单元测试。
+- GAP-020 的基础 PR CI 已通过；main branch protection 尚未启用（`protected=false`），须在仓库设置中要求 `Quality gates` 检查，完成前不得将门禁治理标记为关闭。
