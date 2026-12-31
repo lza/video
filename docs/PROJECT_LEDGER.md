@@ -226,3 +226,5 @@
 - 首轮依赖安装失败：pnpm 12 已移除旧的 `onlyBuiltDependencies` 配置，必须改用 `allowBuilds` 显式授权构建脚本；失败对象仅为 esbuild（多个版本）。
 - 已确认现有工作区只允许 esbuild 构建，因此将旧列表迁移为 `allowBuilds: esbuild: true`，不扩大第三方构建脚本的信任范围。
 - 失败步骤仍成功上传了 CI 解析出的 `pnpm-lock.yaml` artifact（Artifact ID `18344526755`）；Drizzle generation 因安装步骤失败未执行。后续 CI 在修复 build approval 后继续生成 baseline snapshot。
+
+- 第二轮 CI run `53001226964`：pnpm 12 build approval 已修复，依赖安装通过；Drizzle Kit schema evaluation 发现 schema 中实际使用了 `index()` 但 import 被误删。已定位为源码导入错误，修复后重跑 migration generation。
