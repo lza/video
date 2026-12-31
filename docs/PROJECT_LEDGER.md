@@ -228,3 +228,6 @@
 - 失败步骤仍成功上传了 CI 解析出的 `pnpm-lock.yaml` artifact（Artifact ID `18344526755`）；Drizzle generation 因安装步骤失败未执行。后续 CI 在修复 build approval 后继续生成 baseline snapshot。
 
 - 第二轮 CI run `53001226964`：pnpm 12 build approval 已修复，依赖安装通过；Drizzle Kit schema evaluation 发现 schema 中实际使用了 `index()` 但 import 被误删。已定位为源码导入错误，修复后重跑 migration generation。
+
+- 第三轮 CI run `53001438726`：Node/pnpm 依赖安装、Drizzle schema snapshot 生成及 baseline 自定义 SQL patch 均通过；当前失败点是受控的 artifact-drift gate，因为 lockfile 与 migration/snapshot 尚未提交。Artifact ID `18343973950` 已包含 lockfile、baseline SQL、snapshot 和 journal。
+- 复核生成的 SQL 后发现两个辅助时间列复用了 `created_at` helper，分别应为 `registered_at` 与 `archived_at`；已修正 Drizzle schema，并补充列名回归测试后重新生成 snapshot。

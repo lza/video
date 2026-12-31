@@ -31,6 +31,19 @@ describe("PostgreSQL 16 persistence invariants", () => {
     for (const table of expectedTables) {
       expect(names.has(table), `missing table ${table}`).toBe(true);
     }
+
+    const identityColumns = await sql<{ column_name: string }[]>`SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name = 'asset_audit_log_identity'`;
+    expect(identityColumns.map((row) => row.column_name)).toContain("registered_at");
+    expect(identityColumns.map((row) => row.column_name)).not.toContain("created_at");
+
+    const archiveColumns = await sql<{ column_name: string }[]>`SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name = 'outbox_history_archive'`;
+    expect(archiveColumns.map((row) => row.column_name)).toContain("archived_at");
   });
 
   it("routes audit rows and registers global IDs in the same transaction", async () => {

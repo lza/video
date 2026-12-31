@@ -18,8 +18,8 @@ import {
 import { sql } from "drizzle-orm";
 
 const id = () => uuid("id").primaryKey().$defaultFn(uuidv7);
-const createdAt = () =>
-  timestamp("created_at", { withTimezone: true, mode: "date" })
+const createdAt = (name = "created_at") =>
+  timestamp(name, { withTimezone: true, mode: "date" })
     .notNull()
     .defaultNow();
 const updatedAt = () =>
@@ -444,7 +444,7 @@ export const outboxHistoryArchive = pgTable(
       withTimezone: true,
       mode: "date",
     }).notNull(),
-    archivedAt: createdAt(),
+    archivedAt: createdAt("archived_at"),
   },
   (table) => [index("outbox_history_archive_aggregate_idx").on(table.aggregateId)],
 );
@@ -453,7 +453,7 @@ export const outboxHistoryArchive = pgTable(
 // table's composite key includes created_at; this table enforces global id uniqueness.
 export const assetAuditLogIdentity = pgTable("asset_audit_log_identity", {
   id: uuid("id").primaryKey(),
-  registeredAt: createdAt(),
+  registeredAt: createdAt("registered_at"),
 });
 
 export const assetAuditLogs = pgTable(
