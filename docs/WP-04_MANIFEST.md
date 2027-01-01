@@ -223,7 +223,7 @@
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 
 
-## 2027-01-01 — Completion versus Manual Abort race — pending CI
+## 2027-01-01 — Completion versus Manual Abort race — verified
 
 - Added a deterministic PostgreSQL integration race at the boundary after the completion request has successfully listed provider parts but before it claims ACTIVE → COMPLETING. Manual Abort is allowed to win ACTIVE → ABORTING, abort the provider multipart upload and commit UploadSession/Asset as ABORTED.
 - After the barrier releases, the stale completion request must fail its conditional ACTIVE → COMPLETING update with 409; it must not call multipart completion, create START_MASTER, or overwrite the ABORTED terminal state. The test asserts the HTTP outcomes, both persisted DB states and zero Outbox events.
@@ -236,8 +236,11 @@
 - Test hardening: the race assertion now checks the exact provider multipart upload associated with the tested UploadSession, avoiding contamination from completed uploads created by earlier cases in the shared in-memory StoragePort fixture.
 
 
-## 2027-01-01 — Sweeper expired CONSUMED Handoff retention gap — pending CI
+## 2027-01-01 — Sweeper expired CONSUMED Handoff retention gap — verified
 
 - Source-to-test reconciliation found that the Sweeper deleted expired `ACTIVE` and `REVOKED` Handoff tickets while intentionally preserving `CLAIMED`, but omitted expired `CONSUMED` tickets. A consumed ticket is already terminal and no longer participates in upload coordination, so retaining it indefinitely was an unbounded database-retention gap.
 - Expanded the expired-ticket deletion predicate to include `CONSUMED`. Extended the PostgreSQL Sweeper integration case to assert expired ACTIVE/REVOKED/CONSUMED rows are deleted while an expired CLAIMED row remains. This is a static/CI DB test; it does not assert real runtime scheduling or cloud Lifecycle behavior.
 - Current implementation and test changes are pending the Shared CI run for this commit. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+- Shared CI run `53157879342` for head `586bdb5ece1ca517cf632fbddd0c945729f5abc7` passed all quality gates, verifying the exact-provider-upload abort assertion. The subsequent Handoff retention correction is independently verified by run `53158452459` below.
+- Shared CI run `53158452459` for head `05de1c8e557060028f9abec745f98f15d03068a8` passed all quality gates. Web API/upload PostgreSQL integration: 70/70 across 11 files; the updated Sweeper lifecycle test passed with expired ACTIVE/REVOKED/CONSUMED deleted and expired CLAIMED retained. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
