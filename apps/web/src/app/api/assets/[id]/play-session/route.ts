@@ -10,14 +10,14 @@ export const dynamic = "force-dynamic";
 export const POST = withApiHandler(async (_request, context) => {
   const assetId = context.url.pathname.split("/").at(-2);
   if (assetId === undefined) throw new ApiError(400, "VALIDATION_ERROR", "Missing Asset ID");
-  const assets = await readSql<{ status: string }[]>\`
+  const assets = await readSql<{ status: string }[]>`
     SELECT status FROM media_assets WHERE id = ${assetId}::uuid LIMIT 1
-  \`;
+  `;
   if (assets[0] === undefined) throw new ApiError(404, "NOT_FOUND", "Asset not found");
   if (assets[0].status !== "REVIEW_READY") {
     throw new ApiError(409, "CONFLICT", "Asset is not available for review playback");
   }
-  const manifests = await readSql<{ object_key: string }[]>\`
+  const manifests = await readSql<{ object_key: string }[]>`
     SELECT sm.object_key
     FROM storage_mappings sm
     JOIN logical_resources lr ON lr.id = sm.logical_resource_id
@@ -26,7 +26,7 @@ export const POST = withApiHandler(async (_request, context) => {
       AND sm.purpose = 'REVIEW'
       AND sm.validation = 'VALID'
     LIMIT 1
-  \`;
+  `;
   if (manifests[0] === undefined) throw new ApiError(404, "NOT_FOUND", "Review manifest not found");
 
   const grant = await storagePort.createReviewDirectoryGrant({
@@ -39,10 +39,10 @@ export const POST = withApiHandler(async (_request, context) => {
   });
   const issued = issueOpaqueToken();
   const expiresAt = new Date(Date.now() + 30_000);
-  await writeSql\`
+  await writeSql`
     INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
     VALUES (${uuidv7()}::uuid, ${assetId}::uuid, ${issued.digest}, ${expiresAt})
-  \`;
+  `;
   return NextResponse.json({
     manifestUrl: grant.manifestUrl,
     directoryGrant: {
