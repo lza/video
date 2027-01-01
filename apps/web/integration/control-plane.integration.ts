@@ -90,13 +90,16 @@ function post(
   });
 }
 
-async function createAsset(status: string) {
+async function createAsset(
+  status: string,
+  filename = "control-plane.mp4",
+) {
   const id = uuidv7();
   await writeSql`
     INSERT INTO media_assets
       (id, client_request_id, original_filename, mime_type, byte_size, status)
     VALUES
-      (${id}::uuid, ${uuidv7()}::uuid, 'control-plane.mp4', 'video/mp4', 2048, ${status}::asset_status)
+      (${id}::uuid, ${uuidv7()}::uuid, ${filename}, 'video/mp4', 2048, ${status}::asset_status)
   `;
   return id;
 }
@@ -157,6 +160,29 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(invalidCursor.status).toBe(400);
 
+    const prefix = `cursor-${uuidv7()}`;
+    const pageAssetA = await createAsset("UPLOADING", `${prefix}-a.mp4`);
+    const pageAssetB = await createAsset("UPLOADING", `${prefix}-b.mp4`);
+    const firstPage = await listAssets(
+      new NextRequest(
+        `http://localhost/api/assets?query=${prefix}&limit=1`,
+      ),
+    );
+    const firstBody = await firstPage.json();
+    expect(firstBody.items).toHaveLength(1);
+    expect(firstBody.nextCursor).toEqual(expect.any(String));
+    const secondPage = await listAssets(
+      new NextRequest(
+        `http://localhost/api/assets?query=${prefix}&limit=1&cursor=${encodeURIComponent(firstBody.nextCursor)}`,
+      ),
+    );
+    const secondBody = await secondPage.json();
+    expect(secondBody.items).toHaveLength(1);
+    expect(secondBody.nextCursor).toBeNull();
+    expect(
+      new Set([firstBody.items[0].id, secondBody.items[0].id]),
+    ).toEqual(new Set([pageAssetA, pageAssetB]));
+
     const counted = await assetCounts(
       new NextRequest("http://localhost/api/assets/counts"),
     );
@@ -182,6 +208,36 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(new TextDecoder().decode(first.value)).toContain(": connected");
     controller.abort();
     await reader!.cancel();
+  });
+
+  it("streams Asset updates after an invalid Last-Event-ID fallback", async () => {
+    const assetId = await createAsset("UPLOADING");
+    const response = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", {
+        headers: {
+          "x-forwarded-for": "198.51.100.78",
+          "last-event-id": "not-a-timestamp",
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    const connected = await reader.read();
+    expect(new TextDecoder().decode(connected.value)).toContain(": connected");
+
+    let found = false;
+    for (let index = 0; index < 100 && !found; index += 1) {
+      const next = await Promise.race([
+        reader.read(),
+        new Promise<null>((resolve) =>
+          setTimeout(() => resolve(null), 3_000),
+        ),
+      ]);
+      if (next === null || next.done) break;
+      found = new TextDecoder().decode(next.value).includes(assetId);
+    }
+    expect(found).toBe(true);
+    await reader.cancel();
   });
 
   it("releases SSE resources on consumer cancel and permits reconnect", async () => {
@@ -440,6 +496,42 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(raceState[0]?.view_count).toBe(1);
 
+    const expiredLinkResponse = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    const expiredLink = await expiredLinkResponse.json();
+    await writeSql`
+      UPDATE asset_share_links
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${expiredLink.shareLinkId}::uuid
+    `;
+    expect(
+      (
+        await playShare(
+          post(`http://localhost/api/share/${expiredLink.token}/play`),
+        )
+      ).status,
+    ).toBe(404);
+
+    const missingManifestAsset = await createAsset("PUBLISHED");
+    const missingManifestLink = await createShareLink(
+      post(`http://localhost/api/assets/${missingManifestAsset}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    const missingManifest = await missingManifestLink.json();
+    expect(
+      (
+        await playShare(
+          post(`http://localhost/api/share/${missingManifest.token}/play`),
+        )
+      ).status,
+    ).toBe(404);
+
     const secondLink = await createShareLink(
       post(`http://localhost/api/assets/${assetId}/share`, {
         maxViews: 2,
@@ -472,6 +564,23 @@ describe("WP-04 remaining control-plane routes", () => {
       new NextRequest(`http://localhost/api/handoff/${uuidv7()}/status`),
     );
     expect(missing.status).toBe(404);
+
+    const expiredHandoff = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    const expiredTicket = await expiredHandoff.json();
+    await writeSql`
+      UPDATE mobile_handoff_tickets
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${expiredTicket.ticketId}::uuid
+    `;
+    const expired = await handoffStatus(
+      new NextRequest(
+        `http://localhost/api/handoff/${expiredTicket.token}/status`,
+      ),
+    );
+    expect(expired.status).toBe(200);
+    expect((await expired.json()).status).toBe("EXPIRED");
   });
 
   it("reports degraded health when the injected StoragePort is unavailable", async () => {

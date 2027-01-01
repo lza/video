@@ -182,3 +182,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 最新 SSE ceiling 验收：300 个同 IP stream 返回 200，第 301 个返回 429；取消 300 个 stream 后同 IP reconnect 成功。Shared CI run `53108243097` success，Web PostgreSQL integration 29 tests 全部通过。
+
+
+- 新增 DB-backed 边界测试：Assets cursor 分页第二页、Handoff ticket EXPIRED、ShareLink expired 与 missing PUBLIC manifest、SSE 从 invalid Last-Event-ID fallback 后实际推送 Asset event；本轮 Shared CI 待运行。

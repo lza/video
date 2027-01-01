@@ -408,3 +408,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 最新 WP-04 Shared CI：run `53108243097`，head `d0d3ff00a4c58edb9facb7cca8d06880a296f43f`，结论 success。Web PostgreSQL integration 29 tests 全部通过；SSE 300 connection ceiling、overflow rejection、cancel/reconnect 已验证。
+
+
+- 基线 Shared CI run `53108243097`（head `d0d3ff00`）success。继续补齐 Assets cursor pagination success、Handoff EXPIRED、ShareLink expired / manifest missing、SSE Asset event stream 分支；当前测试扩展提交 Shared CI 待运行。
