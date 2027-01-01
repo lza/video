@@ -18,6 +18,7 @@ import {
   subtitles,
   trackArtifacts,
   visualTasks,
+  uploadSessions,
 } from "./schema";
 
 export const uuidV7Schema = z
@@ -154,6 +155,15 @@ export const insertVisualTaskSchema = createInsertSchema(visualTasks, {
 export const selectVisualTaskSchema = createSelectSchema(visualTasks, {
   id: uuidV7Schema,
 });
+export const insertUploadSessionSchema = createInsertSchema(uploadSessions, {
+  id: uuidV7Schema.optional(),
+  partSizeBytes: z.number().int().positive(),
+  expectedByteSize: z.number().int().positive().max(20_000_000_000),
+  expectedPartCount: z.number().int().positive(),
+});
+export const selectUploadSessionSchema = createSelectSchema(uploadSessions, {
+  id: uuidV7Schema,
+});
 export const insertPlaybackTicketSchema = createInsertSchema(playbackTickets, {
   id: uuidV7Schema.optional(),
 });
@@ -174,7 +184,13 @@ export const selectMobileHandoffTicketSchema = createSelectSchema(
 );
 export const insertAssetShareLinkSchema = createInsertSchema(assetShareLinks, {
   id: uuidV7Schema.optional(),
-});
+}).refine(
+  (value) =>
+    value.maxViews > 0 &&
+    value.viewCount >= 0 &&
+    value.viewCount <= value.maxViews,
+  { message: "Share view count must be within the configured maximum" },
+);
 export const selectAssetShareLinkSchema = createSelectSchema(assetShareLinks, {
   id: uuidV7Schema,
 });
