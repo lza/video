@@ -34,6 +34,7 @@ describe("PostgreSQL 16 persistence invariants", () => {
       "playback_tickets",
       "mobile_handoff_tickets",
       "asset_share_links",
+      "upload_sessions",
       "outbox_events",
       "outbox_history_archive",
     ];
@@ -50,6 +51,30 @@ describe("PostgreSQL 16 persistence invariants", () => {
     const extensions = await sql<{ extname: string }[]>`SELECT extname
       FROM pg_extension WHERE extname = 'pg_trgm'`;
     expect(extensions.map((row) => row.extname)).toContain("pg_trgm");
+
+    const uploadColumns = await sql<{ column_name: string }[]>`SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'upload_sessions'`;
+    expect(uploadColumns.map((row) => row.column_name)).toContain("provider_upload_id");
+    expect(uploadColumns.map((row) => row.column_name)).toContain("expires_at");
+
+    const shareColumns = await sql<{ column_name: string }[]>`SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'asset_share_links'`;
+    expect(shareColumns.map((row) => row.column_name)).toContain("max_views");
+    expect(shareColumns.map((row) => row.column_name)).toContain("view_count");
+
+    const playbackColumns = await sql<{ column_name: string }[]>`SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'playback_tickets'`;
+    expect(playbackColumns.map((row) => row.column_name)).not.toContain("status");
+    expect(playbackColumns.map((row) => row.column_name)).not.toContain("consumed_at");
+
+    const outboxColumns = await sql<{ column_name: string }[]>`SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'outbox_events'`;
+    expect(outboxColumns.map((row) => row.column_name)).toContain("lease_token");
+    expect(outboxColumns.map((row) => row.column_name)).toContain("lease_expires_at");
 
     const archiveColumns = await sql<
       { column_name: string }[]
