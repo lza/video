@@ -90,10 +90,7 @@ function post(
   });
 }
 
-async function createAsset(
-  status: string,
-  filename = "control-plane.mp4",
-) {
+async function createAsset(status: string, filename = "control-plane.mp4") {
   const id = uuidv7();
   await writeSql`
     INSERT INTO media_assets
@@ -174,9 +171,7 @@ describe("WP-04 remaining control-plane routes", () => {
       WHERE id = ${pageAssetB}::uuid
     `;
     const firstPage = await listAssets(
-      new NextRequest(
-        `http://localhost/api/assets?query=${prefix}&limit=1`,
-      ),
+      new NextRequest(`http://localhost/api/assets?query=${prefix}&limit=1`),
     );
     const firstBody = await firstPage.json();
     expect(firstBody.items).toHaveLength(1);
@@ -189,9 +184,9 @@ describe("WP-04 remaining control-plane routes", () => {
     const secondBody = await secondPage.json();
     expect(secondBody.items).toHaveLength(1);
     expect(secondBody.nextCursor).toBeNull();
-    expect(
-      new Set([firstBody.items[0].id, secondBody.items[0].id]),
-    ).toEqual(new Set([pageAssetA, pageAssetB]));
+    expect(new Set([firstBody.items[0].id, secondBody.items[0].id])).toEqual(
+      new Set([pageAssetA, pageAssetB]),
+    );
 
     const counted = await assetCounts(
       new NextRequest("http://localhost/api/assets/counts"),
@@ -244,9 +239,7 @@ describe("WP-04 remaining control-plane routes", () => {
     for (let index = 0; index < 100 && !found; index += 1) {
       const next = await Promise.race([
         reader.read(),
-        new Promise<null>((resolve) =>
-          setTimeout(() => resolve(null), 3_000),
-        ),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
       ]);
       if (next === null || next.done) break;
       found = new TextDecoder().decode(next.value).includes(assetId);
