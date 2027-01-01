@@ -35,6 +35,7 @@ class TestStoragePort implements StoragePort {
   failCompleteMultipart = false;
   failHeadObject = false;
   failAbortMultipart = false;
+  beforeListParts: (() => Promise<void>) | undefined = undefined;
 
   async createMultipart(input: {
     readonly bucketPurpose:
@@ -75,6 +76,9 @@ class TestStoragePort implements StoragePort {
     readonly uploadId: string;
   }) {
     if (this.failListParts) throw new Error("List parts failed");
+    if (this.beforeListParts !== undefined) {
+      await this.beforeListParts();
+    }
     const upload = this.uploads.get(input.uploadId);
     if (upload === undefined || upload.aborted) throw new Error("NoSuchUpload");
     return [{ partNumber: 1, etag: "etag-1", byteSize: 1024 }];
@@ -342,6 +346,56 @@ describe("WP-04 upload and handoff API integration", () => {
     `;
     expect(events).toHaveLength(1);
     expect(events[0]?.payload["jobId"]).toBe(persistedJobId);
+  });
+  it("allows only one concurrent completion claim", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "concurrent-complete.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    const initialized = await initializedResponse.json();
+
+    let arrivals = 0;
+    let releaseGate: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    storage.beforeListParts = async () => {
+      arrivals += 1;
+      if (arrivals === 2) releaseGate?.();
+      await gate;
+    };
+    const completionBody = {
+      uploadSessionId: initialized.uploadSessionId,
+      parts: [{ partNumber: 1, etag: "etag-1" }],
+    };
+    const responses = await Promise.all([
+      completeUpload(
+        post("http://localhost/api/uploads/complete", completionBody),
+      ),
+      completeUpload(
+        post("http://localhost/api/uploads/complete", completionBody),
+      ),
+    ]);
+    storage.beforeListParts = undefined;
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200,
+      409,
+    ]);
+    const events = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id = ${initialized.assetId}::uuid
+        AND event_type = 'START_MASTER'
+    `;
+    expect(events[0]?.count).toBe(1);
   });
   it("maps upload provider failures and resumes COMPLETING sessions safely", async () => {
     const clientRequestId = uuidv7();
