@@ -34,6 +34,7 @@ class TestStoragePort implements StoragePort {
   failListParts = false;
   failCompleteMultipart = false;
   failHeadObject = false;
+  headObjectByteSizeOverride: number | undefined = undefined;
   failAbortMultipart = false;
   beforeListParts: (() => Promise<void>) | undefined = undefined;
 
@@ -128,7 +129,10 @@ class TestStoragePort implements StoragePort {
     );
     return {
       exists: upload?.completed ?? false,
-      byteSize: upload?.completed === true ? 1024 : null,
+      byteSize:
+        upload?.completed === true
+          ? (this.headObjectByteSizeOverride ?? 1024)
+          : null,
       etag: upload?.completed === true ? "completed-etag" : null,
     };
   }
@@ -395,6 +399,60 @@ describe("WP-04 upload and handoff API integration", () => {
         AND event_type = 'START_MASTER'
     `;
     expect(events[0]?.count).toBe(1);
+  });
+  it("rejects a COMPLETING object with the wrong size", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "wrong-size.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    const initialized = await initializedResponse.json();
+    const rows = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const upload = storage.uploads.get(rows[0]!.provider_upload_id);
+    if (upload === undefined) {
+      throw new Error("Expected provider multipart upload to exist");
+    }
+    upload.completed = true;
+    await writeSql`
+      UPDATE upload_sessions SET status = 'COMPLETING', updated_at = now()
+      WHERE id = ${initialized.uploadSessionId}::uuid AND status = 'ACTIVE'
+    `;
+    storage.headObjectByteSizeOverride = 512;
+
+    const response = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    storage.headObjectByteSizeOverride = undefined;
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe(
+      "DEPENDENCY_UNAVAILABLE",
+    );
+    const state = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(state[0]).toEqual({
+      session_status: "COMPLETING",
+      asset_status: "UPLOADING",
+    });
   });
   it("maps upload provider failures and resumes COMPLETING sessions safely", async () => {
     const clientRequestId = uuidv7();
