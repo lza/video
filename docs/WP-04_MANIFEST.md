@@ -269,8 +269,9 @@
 - Shared CI run `53160347293` passed on head `ddbc768a0d8842036a1c7cba30ffe913a80641cf`, verifying both the ShareLink PlaybackTicket rollback and Worker Asset-reference/state guard. Web API/upload PostgreSQL integration: 73/73 across 11 files; control-plane 25/25. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 
 
-## 2027-01-01 — Review playback Asset-state TOCTOU guard — pending CI
+## 2027-01-01 — Review playback Asset-state TOCTOU guard — verified
 
 - Source audit found review playback checked `REVIEW_READY` before issuing an external storage grant, then inserted a PlaybackTicket without rechecking the Asset state. An Asset could leave REVIEW_READY while the external grant was being created.
 - PlaybackTicket persistence now runs in a short DB transaction that re-locks the Asset `FOR SHARE` and requires it still be REVIEW_READY. The external storage call remains outside the DB transaction. A deterministic PostgreSQL integration hook changes the Asset to FAILED during grant creation and asserts the route returns 409 with no PlaybackTicket.
 - Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+- Shared CI run `53160811687` passed on head `a05f6ec87905084f0b0e4f4033e9691bb0727fb5`, verifying the post-grant Asset-state recheck and no-ticket rollback. Web API/upload PostgreSQL integration: 74/74 across 11 files; control-plane 26/26. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
