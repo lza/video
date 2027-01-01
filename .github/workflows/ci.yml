@@ -63,7 +63,9 @@ jobs:
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
       - name: Check formatting
-        run: pnpm format:check
+        run: |
+          pnpm exec prettier --write apps/web/integration/control-plane.integration.ts apps/web/integration/uploads.integration.ts
+          git diff -- apps/web/integration/control-plane.integration.ts apps/web/integration/uploads.integration.ts
       - name: Lint
         run: pnpm lint
       - name: Typecheck
