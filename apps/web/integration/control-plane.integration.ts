@@ -895,14 +895,14 @@ describe("WP-04 remaining control-plane routes", () => {
 
     await writeSql`
         CREATE OR REPLACE FUNCTION public.test_reject_sweeper_upload_finalize()
-        RETURNS trigger LANGUAGE plpgsql AS $
+        RETURNS trigger LANGUAGE plpgsql AS $test$
         BEGIN
           IF OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
             RAISE EXCEPTION 'injected Sweeper finalization failure';
           END IF;
           RETURN NEW;
         END;
-        $
+        $test$
       `;
     await writeSql`
         CREATE TRIGGER test_reject_sweeper_upload_finalize
