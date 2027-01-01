@@ -535,3 +535,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Sweeper retention assertions verify: expired PlaybackTicket deletion; expired ACTIVE and REVOKED HandoffTicket deletion while preserving CLAIMED; aged COMPLETED Outbox event archival; archive insert and ON CONFLICT update; and recent completed event retention. Counter assertions are lower bounds because Sweeper is intentionally global and may also clean qualifying stale rows created by other integration scenarios.
 - The added test originally exposed a cross-test fixture assumption (global HandoffTicket deletion count was 3 rather than 2); it was corrected to assert the records owned by this test instead of assuming no other stale records exist.
 - GAP-019 remains open pending full source-to-test DB branch reconciliation. PR #17 remains Open / Draft and is not ready to merge.
+
+
+## WP-04 Upload reconciliation transaction-failure branch — 2027-01-01
+
+- 新增隔离式数据库边界测试：stale `COMPLETING` Session 的对象 HEAD 校验成功后，最终状态持久化事务失败；reconciliation 应将该 Session 计入 `failed`，不计入 `completed`，并让失败留在可由后续 Sweeper 重试的状态。
+- 测试只 mock `writeSql.begin` 事务边界及 Storage HEAD，不破坏共享 PostgreSQL 服务或其他集成测试。该项补充的是事务失败处理证据，不代替 PostgreSQL 成功路径及最终状态断言。
+- 当前提交对应 Shared CI 尚待核验；GAP-019 继续开放，PR #17 维持 Open / Draft。

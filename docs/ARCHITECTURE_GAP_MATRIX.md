@@ -238,7 +238,3 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Outbox advisory-lock contention 与 empty-claim 分支已由 Shared CI run `53121994795` 全绿验证，Web integration 39 tests 全部通过。
 - 本轮增加 Sweeper 历史生命周期集成断言：删除过期 PlaybackTicket；删除过期 ACTIVE/REVOKED HandoffTicket 但保留 CLAIMED；归档超过 7 天的 COMPLETED Outbox event，覆盖 archive 新增与 `ON CONFLICT` 更新两条路径，同时保留未达到保留期限的事件。该组测试待当前提交 CI。
-
-
-- Sweeper retention branches passed in Shared CI run `53122989371`; Web API/PostgreSQL integration is 40/40 across 6 files.
-- The test validates expired PlaybackTicket deletion; expired ACTIVE/REVOKED HandoffTicket deletion with CLAIMED preservation; old COMPLETED Outbox archive insert and conflict-update; and recent event retention. Global counters use lower-bound assertions to avoid coupling to stale fixtures from other tests.
