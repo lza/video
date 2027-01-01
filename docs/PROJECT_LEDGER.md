@@ -598,3 +598,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53128906046` for this head passed. Web API/upload integration: 45/45 tests across 10 files; Shared contracts: 48/48; DB unit: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Format, lint, typecheck, Drizzle migration/baseline, empty PostgreSQL, security audit, license inventory and Next.js build all passed.
 - GAP-019 remains open: this closes the identified concurrent-finalization fake-job-id branch, but does not by itself prove every remaining database state branch. Continue source-to-test reconciliation before WP-04 acceptance.
 - PR #17 remains Open / Draft; no merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
+
+
+## WP-04 Concurrent upload claim serialization — verified 2027-01-01
+
+- Commit `74d39fa7c12f82795a8b49cb13e2d50df5f32097` adds a PostgreSQL integration race test for two completion requests that both read ACTIVE and reach the multipart-list boundary before either attempts the ACTIVE→COMPLETING claim.
+- Exactly one request wins the atomic claim and completes; the losing request receives 409 CONFLICT. The persisted Outbox contains exactly one `START_MASTER` event for the Asset.
+- Shared CI run `53129516094` for this head passed all gates. Web API/upload integration: 46/46 tests across 10 files; Shared contracts: 48/48; DB unit: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Formatting, lint, typecheck, Drizzle migration/baseline, empty PostgreSQL, security audit, license inventory and Next.js build passed.
+- GAP-019 remains open until the remaining upload, handoff and Sweeper DB state branches are reconciled. PR #17 remains Open / Draft; no merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
