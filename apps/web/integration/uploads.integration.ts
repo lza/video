@@ -402,53 +402,51 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(events[0]?.count).toBe(1);
   });
 
-  it(
-    "rolls back completion when the Asset is no longer UPLOADING",
-    async () => {
-      const clientRequestId = uuidv7();
-      const initializedResponse = await initializeUpload(
-        post(
-          "http://localhost/api/uploads/init",
-          {
-            clientRequestId,
-            originalFilename: "asset-state-conflict.mp4",
-            mimeType: "video/mp4",
-            byteSize: 1024,
-          },
-          { "idempotency-key": clientRequestId },
-        ),
-      );
-      expect(initializedResponse.status).toBe(201);
-      const initialized = await initializedResponse.json();
-      const rows = await readSql<{ provider_upload_id: string }[]>`
+  it("rolls back completion when the Asset is no longer UPLOADING", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "asset-state-conflict.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const rows = await readSql<{ provider_upload_id: string }[]>`
         SELECT provider_upload_id FROM upload_sessions
         WHERE id = ${initialized.uploadSessionId}::uuid
       `;
-      const upload = storage.uploads.get(rows[0]!.provider_upload_id);
-      if (upload === undefined) {
-        throw new Error("Expected provider multipart upload to exist");
-      }
-      upload.completed = true;
-      await writeSql`
+    const upload = storage.uploads.get(rows[0]!.provider_upload_id);
+    if (upload === undefined) {
+      throw new Error("Expected provider multipart upload to exist");
+    }
+    upload.completed = true;
+    await writeSql`
         UPDATE upload_sessions SET status = 'COMPLETING', updated_at = now()
         WHERE id = ${initialized.uploadSessionId}::uuid AND status = 'ACTIVE'
       `;
-      await writeSql`
+    await writeSql`
         UPDATE media_assets SET status = 'TRANSCODING'
         WHERE id = ${initialized.assetId}::uuid
       `;
 
-      const response = await completeUpload(
-        post("http://localhost/api/uploads/complete", {
-          uploadSessionId: initialized.uploadSessionId,
-          parts: [{ partNumber: 1, etag: "etag-1" }],
-        }),
-      );
-      expect(response.status).toBe(409);
-      expect((await response.json()).error.code).toBe("CONFLICT");
-      const state = await readSql<
-        { session_status: string; asset_status: string; event_count: number }[]
-      >`
+    const response = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("CONFLICT");
+    const state = await readSql<
+      { session_status: string; asset_status: string; event_count: number }[]
+    >`
         SELECT s.status AS session_status, a.status AS asset_status,
           (SELECT count(*)::int FROM outbox_events
            WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
@@ -456,13 +454,12 @@ describe("WP-04 upload and handoff API integration", () => {
         JOIN media_assets a ON a.id = s.asset_id
         WHERE s.id = ${initialized.uploadSessionId}::uuid
       `;
-      expect(state[0]).toEqual({
-        session_status: "COMPLETING",
-        asset_status: "TRANSCODING",
-        event_count: 0,
-      });
-    },
-  );
+    expect(state[0]).toEqual({
+      session_status: "COMPLETING",
+      asset_status: "TRANSCODING",
+      event_count: 0,
+    });
+  });
 
   it("rejects a COMPLETING object with the wrong size", async () => {
     const clientRequestId = uuidv7();
@@ -856,48 +853,46 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(sessions[0]?.count).toBe(1);
   });
 
-  it(
-    "consumes a claimed Handoff ticket atomically with upload completion",
-    async () => {
-      const handoffResponse = await createHandoff(
-        post("http://localhost/api/handoff/create", {}),
-      );
-      expect(handoffResponse.status).toBe(201);
-      const handoff = await handoffResponse.json();
-      const clientRequestId = uuidv7();
-      const initializedResponse = await initializeUpload(
-        post(
-          "http://localhost/api/uploads/init",
-          {
-            clientRequestId,
-            originalFilename: "handoff-consumed.mp4",
-            mimeType: "video/mp4",
-            byteSize: 1024,
-            handoffToken: handoff.token,
-          },
-          { "idempotency-key": clientRequestId },
-        ),
-      );
-      expect(initializedResponse.status).toBe(201);
-      const initialized = await initializedResponse.json();
-
-      const completed = await completeUpload(
-        post("http://localhost/api/uploads/complete", {
-          uploadSessionId: initialized.uploadSessionId,
-          parts: [{ partNumber: 1, etag: "etag-1" }],
-        }),
-      );
-      expect(completed.status).toBe(200);
-      expect((await completed.json()).status).toBe("TRANSCODING");
-
-      const persisted = await readSql<
+  it("consumes a claimed Handoff ticket atomically with upload completion", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
         {
-          ticket_status: string;
-          session_status: string;
-          asset_status: string;
-          event_count: number;
-        }[]
-      >`
+          clientRequestId,
+          originalFilename: "handoff-consumed.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+
+    const completed = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(completed.status).toBe(200);
+    expect((await completed.json()).status).toBe("TRANSCODING");
+
+    const persisted = await readSql<
+      {
+        ticket_status: string;
+        session_status: string;
+        asset_status: string;
+        event_count: number;
+      }[]
+    >`
         SELECT h.status AS ticket_status, s.status AS session_status,
           a.status AS asset_status,
           (SELECT count(*)::int FROM outbox_events
@@ -907,19 +902,18 @@ describe("WP-04 upload and handoff API integration", () => {
         JOIN media_assets a ON a.id = s.asset_id
         WHERE h.id = ${handoff.ticketId}::uuid
       `;
-      expect(persisted[0]).toEqual({
-        ticket_status: "CONSUMED",
-        session_status: "COMPLETED",
-        asset_status: "TRANSCODING",
-        event_count: 1,
-      });
-      const status = await handoffStatus(
-        new NextRequest(`http://localhost/api/handoff/${handoff.token}/status`),
-      );
-      expect(status.status).toBe(200);
-      expect((await status.json()).status).toBe("CONSUMED");
-    },
-  );
+    expect(persisted[0]).toEqual({
+      ticket_status: "CONSUMED",
+      session_status: "COMPLETED",
+      asset_status: "TRANSCODING",
+      event_count: 1,
+    });
+    const status = await handoffStatus(
+      new NextRequest(`http://localhost/api/handoff/${handoff.token}/status`),
+    );
+    expect(status.status).toBe(200);
+    expect((await status.json()).status).toBe("CONSUMED");
+  });
 
   it("validates handoff, claims on upload initialization and revokes on abort", async () => {
     const handoffResponse = await createHandoff(
