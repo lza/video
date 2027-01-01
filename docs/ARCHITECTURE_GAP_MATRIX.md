@@ -333,3 +333,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Archive URL issuance now revalidates Asset lifecycle and the same validated ARCHIVE mapping after external signing, under short row locks. A deterministic test changes the Asset to PUBLISHED during signing and asserts no signed URL is returned.
 - Pending current-head CI. GAP-019 remains open.
+
+
+### WP-04 Review playback and Archive URL post-I/O rechecks — CI verified
+
+- Review playback re-locks and revalidates REVIEW_READY after external grant creation; deterministic test changes the Asset to FAILED during grant creation and confirms no PlaybackTicket. Archive URL re-locks the Asset and the same validated ARCHIVE mapping after signing; deterministic test changes the Asset to PUBLISHED during signing and confirms no signed URL is returned.
+- Shared CI run `53161223435` passed on head `8187566e4f3d7e7b9505d2f29f0c72f6865552b0`; Web API/upload PostgreSQL integration 74/74 across 11 files, control-plane 26/26. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.

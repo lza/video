@@ -852,7 +852,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53160811687` passed on head `a05f6ec87905084f0b0e4f4033e9691bb0727fb5`. Web API/upload PostgreSQL integration 74/74 across 11 files; control-plane 26/26. Deterministic hook moved Asset to FAILED during external grant creation; route returned 409 and persisted no PlaybackTicket. GAP-019 remains open.
 
 
-## WP-04 Archive URL Asset-state recheck — pending CI
+## WP-04 Archive URL Asset-state recheck — verified
 
 - After external archive URL signing, the route re-locks the Asset FOR SHARE, rejects PUBLISHED state, and confirms the same validated ARCHIVE mapping remains available before returning the URL. The external signing call stays outside the DB transaction. PostgreSQL integration changes Asset to PUBLISHED during signing and expects 409.
 - Current-head CI is pending; GAP-019 remains open.
+
+- Shared CI run `53161223435` passed on head `8187566e4f3d7e7b9505d2f29f0c72f6865552b0`. Review playback rechecks REVIEW_READY after external grant creation; archive URL rechecks non-PUBLISHED Asset state and the same validated mapping after external signing. Web API/upload PostgreSQL integration 74/74 across 11 files; control-plane 26/26. GAP-019 remains open.
