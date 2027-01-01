@@ -867,7 +867,8 @@ describe("WP-04 remaining control-plane routes", () => {
     const reconcileFailed = await runSweeper(
       post("http://localhost/api/cron/sweeper"),
     );
-    expect((await reconcileFailed.json()).completingUploadFailures).toBe(1);
+    const reconcileFailedBody = await reconcileFailed.json();
+    expect(reconcileFailedBody.completingUploadFailures).toBe(1);
     const stillCompleting = await readSql<{ status: string }[]>`
       SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
     `;
@@ -879,7 +880,8 @@ describe("WP-04 remaining control-plane routes", () => {
     const mismatch = await runSweeper(
       post("http://localhost/api/cron/sweeper"),
     );
-    expect((await mismatch.json()).completingUploadsReconciled).toBe(0);
+    const mismatchBody = await mismatch.json();
+    expect(mismatchBody.completingUploadsReconciled).toBe(0);
     const mismatchState = await readSql<{ status: string }[]>`
       SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
     `;
@@ -889,7 +891,8 @@ describe("WP-04 remaining control-plane routes", () => {
     const reconciled = await runSweeper(
       post("http://localhost/api/cron/sweeper"),
     );
-    expect((await reconciled.json()).completingUploadsReconciled).toBe(1);
+    const reconciledBody = await reconciled.json();
+    expect(reconciledBody.completingUploadsReconciled).toBe(1);
     const reconciledState = await readSql<{ status: string }[]>`
       SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
     `;
