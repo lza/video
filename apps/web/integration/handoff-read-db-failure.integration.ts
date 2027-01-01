@@ -2,7 +2,9 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@video/db", () => ({
-  readSql: vi.fn().mockRejectedValue(new Error("simulated database read failure")),
+  readSql: vi
+    .fn()
+    .mockRejectedValue(new Error("simulated database read failure")),
 }));
 
 import { readSql } from "@video/db";
