@@ -507,3 +507,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Web PostgreSQL/API integration now has 37 passing tests across 6 files: control-plane 17, uploads 6, review-playback 5, outbox 7, system-health DB failure 1, and SSE polling DB failure 1.
 - The system-health DB failure case verifies that a failed database probe is handled through the degraded health response rather than leaking an unhandled exception. Outbox dispatcher lease and failure paths and SSE polling dependency failure are also covered.
 - These are incremental branch proofs only. GAP-019 remains open pending the complete source-to-test DB branch matrix; PR #17 remains Open / Draft.
+
+
+## WP-04 Outbox empty-claim branch — 2027-01-01
+
+- Added a PostgreSQL assertion for pending Outbox work whose `next_attempt_at` is still in the future: claim returns an empty list and the event remains `PENDING` with `attempts = 0`.
+- Shared CI run `53121726608` for head `6f9f7afb2c8429204f9b29dc64c882272423bfc9` passed all quality gates. Web PostgreSQL/API integration reached 38 passing tests across 6 files: control-plane 17, uploads 6, review-playback 5, outbox 8, system-health DB failure 1, SSE polling DB failure 1.
+- Outbox branch evidence now includes empty/not-yet-due claim, expired lease reclaim, stale token fencing, dispatch success/failure/backoff, lease loss, and terminal exhaustion. GAP-019 remains open; no claim of exhaustive DB branch coverage. PR #17 remains Open / Draft.
