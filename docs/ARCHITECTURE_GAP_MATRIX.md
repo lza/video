@@ -101,10 +101,10 @@ WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHIT
 
 | GAP | WP-03 当前基线与目标 | 状态 | WP-03 验收条件 |
 |---|---|---|---|
-| GAP-002 | DB 已有 `SAFE_ASSET_COLUMNS` / `selectSafeAssetSchema`；WP-03 增加最小投影回归测试、共享 Asset/Resource/Track DTO、上传/QoE 与 Worker 消息 Zod schema；Route Handler 仍待 WP-04 | 临时验证 run `53083666223` 全绿；正式 PR CI 待通过 | DTO 不含 Object Key、存储凭证、永久签名 URL、内部 metadata；测试验证投影字段白名单；typecheck 与 schema tests 通过 |
-| GAP-005 | `@video/shared` 实现 env parser、IAM Role 凭证省略规则、最多三个活动版本 AES-256-GCM 密钥环、路径生成、safeLogger 脱敏 | 临时验证 run `53083666223` 全绿；正式 PR CI 待通过 | 成对静态凭证约束；production/non-production 防串环境；最多 3 个互异 32-byte keys；vN envelope 加解密与错误测试；路径 traversal 防护；敏感日志字段/签名 URL 脱敏 |
+| GAP-002 | DB 已有 `SAFE_ASSET_COLUMNS` / `selectSafeAssetSchema`；WP-03 增加最小投影回归测试、共享 Asset/Resource/Track DTO、上传/QoE 与 Worker 消息 Zod schema；Route Handler 仍待 WP-04 | 正式 PR #9 Shared CI run `53084097817` 全绿；已合并 | DTO 不含 Object Key、存储凭证、永久签名 URL、内部 metadata；测试验证投影字段白名单；typecheck 与 schema tests 通过 |
+| GAP-005 | `@video/shared` 实现 env parser、IAM Role 凭证省略规则、最多三个活动版本 AES-256-GCM 密钥环、路径生成、safeLogger 脱敏 | 正式 PR #9 Shared CI run `53084097817` 全绿；已合并 | 成对静态凭证约束；production/non-production 防串环境；最多 3 个互异 32-byte keys；vN envelope 加解密与错误测试；路径 traversal 防护；敏感日志字段/签名 URL 脱敏 |
 | GAP-017 | 提供 W3C traceparent 校验、创建与 child-span 传播 primitives；不在未接入实际服务前宣称 OTLP exporter 已运行 | 共享 primitives 已实现；Exporter/Collector 待 runtime 接入 | 合法/非法 traceparent、zero IDs、sampling flags、header extraction 测试；运行时 exporter 生命周期由后续接入工作包验收 |
-| GAP-019 | 增加 shared 单元测试及 DB safe projection 回归测试；临时验证 run `53083666223` 的 shared tests、DB tests 与 100% coverage 均通过 | 临时验证通过；正式 PR CI 待通过 | Shared unit coverage statements/branches/functions/lines 100%；DB tests 与全套 CI 成功 |
-| GAP-020 | 保持 `ubuntu-24.04` hosted runner；CI 新增 shared package test gate；`ubuntu-slim` 仅预留给未来独立轻量 Job | 临时验证全绿；正式 PR CI 待通过 | frozen install、format、lint、typecheck、shared tests、DB tests、integration、coverage、audit、license、Next build 全绿 |
+| GAP-019 | 增加 shared 单元测试及 DB safe projection 回归测试；临时验证 run `53083666223` 的 shared tests、DB tests 与 100% coverage 均通过 | 正式 CI 全绿；已合并 | Shared unit coverage statements/branches/functions/lines 100%；DB tests 与全套 CI 成功 |
+| GAP-020 | 保持 `ubuntu-24.04` hosted runner；CI 新增 shared package test gate；`ubuntu-slim` 仅预留给未来独立轻量 Job | 正式 CI 全绿；已合并 | frozen install、format、lint、typecheck、shared tests、DB tests、integration、coverage、audit、license、Next build 全绿 |
 
-WP-03 是当前唯一开放工作包；WP-04 不得提前启动。工作包状态仅在正式 PR 合并且对应 Shared CI 全绿后更新为完成。
+WP-03 已由正式 PR #9 合并并关闭（merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9`）；正式 Shared CI run `53084097817` success。WP-04 是下一工作包，尚未启动。
