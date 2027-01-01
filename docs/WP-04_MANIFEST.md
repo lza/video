@@ -254,7 +254,8 @@
 - Shared CI run `53159375197` passed on head `885d5cf79e96c103b7e95dd4e3a7125478546b23`. Web API/upload PostgreSQL integration: 71/71 across 11 files (uploads 23/23, control-plane 23/23, Outbox 12/12, Review playback 5/5, and six focused failure suites); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. The new retry/publish/Worker Outbox rollback and recovery assertions passed.
 
 
-## 2027-01-01 — ShareLink view-consumption rollback on PlaybackTicket failure — pending CI
+## 2027-01-01 — ShareLink view-consumption rollback on PlaybackTicket failure — verified
 
 - Added a PostgreSQL failure-injection test for the ShareLink play transaction. When PlaybackTicket insertion fails after the view counter update, the transaction must roll back `view_count` to zero and leave no PlaybackTicket. After removing the trigger, retry must succeed with `view_count = 1` and exactly one PlaybackTicket.
 - Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+- Shared CI run `53159784159` passed on head `af30a25544dd3ac4eef72d6c2c7d850ee380cd10`. Web API/upload PostgreSQL integration: 72/72 across 11 files; control-plane 24/24. The injected PlaybackTicket insert failure rolled back view_count and ticket persistence; retry committed exactly one view and one ticket. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.

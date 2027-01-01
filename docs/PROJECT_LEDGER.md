@@ -828,7 +828,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53159375197` passed on head `885d5cf79e96c103b7e95dd4e3a7125478546b23`. Web API/upload PostgreSQL integration 71/71 across 11 files; control-plane 23/23. The three injected Outbox failures each rolled back the corresponding Asset/Segment transition and recovered after trigger removal. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 18/18 with 100% statements/branches/functions/lines. GAP-019 remains open.
 
 
-## WP-04 ShareLink PlaybackTicket transaction rollback — pending CI
+## WP-04 ShareLink PlaybackTicket transaction rollback — verified
 
 - Added PostgreSQL failure injection after ShareLink view consumption but before PlaybackTicket persistence. The test asserts view_count and PlaybackTicket both roll back, then retry commits exactly one view and one ticket after removing the trigger.
 - Current-head CI is pending; GAP-019 remains open.
+
+- Shared CI run `53159784159` passed on head `af30a25544dd3ac4eef72d6c2c7d850ee380cd10`. Web API/upload PostgreSQL integration 72/72 across 11 files; control-plane 24/24. Failure injection proves view_count and PlaybackTicket roll back together, and retry persists exactly one of each. GAP-019 remains open.
