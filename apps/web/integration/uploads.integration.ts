@@ -957,12 +957,16 @@ describe("WP-04 upload and handoff API integration", () => {
     };
     const makeRequest = () =>
       initializeUpload(
-        post("http://localhost/api/uploads/init", {
-          clientRequestId,
-          originalFilename: "concurrent-idempotent-init.mp4",
-          mimeType: "video/mp4",
-          byteSize: 1024,
-        }, { "idempotency-key": clientRequestId }),
+        post(
+          "http://localhost/api/uploads/init",
+          {
+            clientRequestId,
+            originalFilename: "concurrent-idempotent-init.mp4",
+            mimeType: "video/mp4",
+            byteSize: 1024,
+          },
+          { "idempotency-key": clientRequestId },
+        ),
       );
     const [first, second] = await Promise.all([makeRequest(), makeRequest()]);
     expect(first.status).toBe(201);
@@ -972,10 +976,12 @@ describe("WP-04 upload and handoff API integration", () => {
       second.json(),
     ]);
     expect(secondBody).toEqual(firstBody);
-    const persisted = await readSql<{
-      asset_count: number;
-      session_count: number;
-    }[]>`
+    const persisted = await readSql<
+      {
+        asset_count: number;
+        session_count: number;
+      }[]
+    >`
       SELECT
         (SELECT count(*)::int FROM media_assets WHERE client_request_id = ${clientRequestId}::uuid) AS asset_count,
         (SELECT count(*)::int FROM upload_sessions WHERE asset_id = (SELECT id FROM media_assets WHERE client_request_id = ${clientRequestId}::uuid)) AS session_count
