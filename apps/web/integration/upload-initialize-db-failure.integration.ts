@@ -68,19 +68,16 @@ describe("Upload initialization persistence compensation failures", () => {
     });
   });
 
-  it(
-    "preserves the persistence failure response when provider compensation also fails",
-    async () => {
-      vi.mocked(storagePort.abortMultipart).mockRejectedValueOnce(
-        new Error("simulated provider abort failure"),
-      );
+  it("keeps the persistence error when provider abort also fails", async () => {
+    vi.mocked(storagePort.abortMultipart).mockRejectedValueOnce(
+      new Error("simulated provider abort failure"),
+    );
 
-      const response = await initializeUpload(request());
+    const response = await initializeUpload(request());
 
-      expect(response.status).toBe(409);
-      expect((await response.json()).error.code).toBe("CONFLICT");
-      expect(writeSql.begin).toHaveBeenCalledTimes(1);
-      expect(storagePort.abortMultipart).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("CONFLICT");
+    expect(writeSql.begin).toHaveBeenCalledTimes(1);
+    expect(storagePort.abortMultipart).toHaveBeenCalledTimes(1);
+  });
 });
