@@ -834,3 +834,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Current-head CI is pending; GAP-019 remains open.
 
 - Shared CI run `53159784159` passed on head `af30a25544dd3ac4eef72d6c2c7d850ee380cd10`. Web API/upload PostgreSQL integration 72/72 across 11 files; control-plane 24/24. Failure injection proves view_count and PlaybackTicket roll back together, and retry persists exactly one of each. GAP-019 remains open.
+
+
+## WP-04 Worker callback Asset integrity guard — pending CI
+
+- Worker chunk completion now validates the logical Asset reference and requires Asset status TRANSCODING before advancing a non-duplicate Segment. The Asset row is locked FOR SHARE to prevent concurrent lifecycle changes during the callback transaction; missing Asset returns 404 and non-TRANSCODING returns 409.
+- PostgreSQL integration asserts orphan and FAILED-Asset callbacks leave Segment PENDING and create no START_PACKAGER event. Current-head CI is pending; GAP-019 remains open.

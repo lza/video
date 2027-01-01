@@ -1022,6 +1022,59 @@ describe("WP-04 remaining control-plane routes", () => {
     ).toBe(404);
   });
 
+  it("rejects Worker callbacks for missing or non-TRANSCODING Assets", async () => {
+    const failedAssetId = await createAsset("FAILED");
+    const missingAssetId = uuidv7();
+    const failedJobId = uuidv7();
+    const missingJobId = uuidv7();
+    await writeSql`
+      INSERT INTO segments
+        (id, job_id, asset_id, segment_index, start_ms, end_ms, status)
+      VALUES
+        (${uuidv7()}::uuid, ${failedJobId}::uuid, ${failedAssetId}::uuid,
+         0, 0, 1000, 'PENDING'),
+        (${uuidv7()}::uuid, ${missingJobId}::uuid, ${missingAssetId}::uuid,
+         0, 0, 1000, 'PENDING')
+    `;
+
+    const failedAssetResponse = await chunkComplete(
+      post("http://localhost/api/worker/chunk-complete", {
+        assetId: failedAssetId,
+        jobId: failedJobId,
+        chunkIndex: 0,
+        totalChunks: 1,
+      }),
+    );
+    expect(failedAssetResponse.status).toBe(409);
+    const missingAssetResponse = await chunkComplete(
+      post("http://localhost/api/worker/chunk-complete", {
+        assetId: missingAssetId,
+        jobId: missingJobId,
+        chunkIndex: 0,
+        totalChunks: 1,
+      }),
+    );
+    expect(missingAssetResponse.status).toBe(404);
+
+    const segments = await readSql<
+      { job_id: string; status: string }[]
+    >`
+      SELECT job_id, status FROM segments
+      WHERE job_id = ANY(${[failedJobId, missingJobId]}::uuid[])
+      ORDER BY job_id
+    `;
+    expect(segments).toEqual([
+      { job_id: failedJobId, status: "PENDING" },
+      { job_id: missingJobId, status: "PENDING" },
+    ]);
+    const events = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id = ANY(${[failedAssetId, missingAssetId]}::uuid[])
+        AND event_type = 'START_PACKAGER'
+    `;
+    expect(events[0]?.count).toBe(0);
+  });
+
   it("deletes expired tickets and archives aged completed outbox events", async () => {
     const expiredPlaybackId = uuidv7();
     const retainedPlaybackId = uuidv7();

@@ -13,18 +13,32 @@ export const POST = withApiHandler<
   async (_request, context) => {
     const input = context.body;
     const updated = await writeSql.begin(async (tx) => {
+      const assets = await tx<{ status: string }[]>`
+        SELECT status FROM media_assets
+        WHERE id = ${input.assetId}::uuid
+        FOR SHARE
+      `;
+      if (assets[0] === undefined)
+        throw new ApiError(404, "NOT_FOUND", "Asset not found");
+
       const segment = await tx<{ id: string; status: string }[]>`
-      SELECT id, status FROM segments
-      WHERE asset_id = ${input.assetId}::uuid AND job_id = ${input.jobId}::uuid
-        AND segment_index = ${input.chunkIndex}
-      FOR UPDATE
-    `;
+        SELECT id, status FROM segments
+        WHERE asset_id = ${input.assetId}::uuid AND job_id = ${input.jobId}::uuid
+          AND segment_index = ${input.chunkIndex}
+        FOR UPDATE
+      `;
       if (segment[0] === undefined)
         throw new ApiError(404, "NOT_FOUND", "Segment not found");
       if (segment[0].status === "SUCCEEDED")
         return { duplicate: true, completed: false };
       if (segment[0].status === "FAILED")
         throw new ApiError(409, "CONFLICT", "Segment has failed");
+      if (assets[0].status !== "TRANSCODING")
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Asset is not accepting Worker chunk callbacks",
+        );
       await tx`
       UPDATE segments SET status = 'SUCCEEDED', updated_at = now()
       WHERE id = ${segment[0].id}::uuid

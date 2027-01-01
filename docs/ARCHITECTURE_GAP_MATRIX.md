@@ -303,3 +303,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - PlaybackTicket insert failure after view_count update rolls back both writes; after removing the injected failure, retry consumes one view and persists one ticket.
 - Shared CI run `53159784159` passed on head `af30a25544dd3ac4eef72d6c2c7d850ee380cd10`; Web API/upload PostgreSQL integration 72/72 across 11 files, control-plane 24/24. GAP-019 remains open pending exhaustive source-to-test reconciliation.
+
+
+### WP-04 Worker callback Asset-reference/state validation — pending CI
+
+- Added application-layer logical reference validation for Worker chunk completion: Asset must exist and non-duplicate Segment completion requires TRANSCODING status. PostgreSQL tests cover missing Asset and FAILED Asset, asserting no Segment transition or START_PACKAGER event.
+- Pending current-head CI. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
