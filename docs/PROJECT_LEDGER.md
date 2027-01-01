@@ -499,3 +499,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53120888589` success：Web PostgreSQL/API integration 36 tests 全部通过（control-plane 17、uploads 6、review-playback 5、outbox 7、SSE failure 1）；Outbox 过期 lease 回收、旧 token fencing、dispatch success/failure/backoff/leaseLost 均有数据库状态断言。
 - 当前新增 system health 的数据库依赖失败隔离测试，验证 writeSql 拒绝时响应 503/degraded、database unavailable / storage ok、缓存响应一致且只执行一次数据库探针；对应提交 CI 待验证。
 - GAP-019 仍开放，不宣称 DB branch 100%。PR #17 继续 Open / Draft。
+
+
+## WP-04 health DB and dispatcher failure verification — 2027-01-01
+
+- Shared CI run `53121157355` for head `ca2352ecf0b61d45a16269cf04600c92e33c798a` passed all quality gates, including format, lint, typecheck, Drizzle checks, PostgreSQL integration, Web integration, coverage, security audit, license inventory, and Next build.
+- Web PostgreSQL/API integration now has 37 passing tests across 6 files: control-plane 17, uploads 6, review-playback 5, outbox 7, system-health DB failure 1, and SSE polling DB failure 1.
+- The system-health DB failure case verifies that a failed database probe is handled through the degraded health response rather than leaking an unhandled exception. Outbox dispatcher lease and failure paths and SSE polling dependency failure are also covered.
+- These are incremental branch proofs only. GAP-019 remains open pending the complete source-to-test DB branch matrix; PR #17 remains Open / Draft.
