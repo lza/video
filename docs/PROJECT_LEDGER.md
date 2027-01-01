@@ -621,3 +621,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Commit `995886178166a13486ba6cc3ae1cc67c62df4971` adds two further real-PostgreSQL recovery scenarios: (1) a COMPLETING session whose existing object has the wrong byte size is rejected without advancing the Asset; (2) an empty CompleteMultipart ETag and a post-completion HEAD size mismatch both return 503 while retaining COMPLETING, after which a retry verifies the now-completed object and finalizes successfully.
 - Shared CI run `53130377316` for this head passed all gates. Web API/upload integration: 48/48 tests across 10 files; Shared contracts: 48/48; DB unit: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL, security audit, license inventory and Next.js build passed.
 - GAP-019 remains open until remaining state transitions are reconciled; PR #17 remains Open / Draft. No merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
+
+
+## WP-04 Finalizer / Handoff / Sweeper rollback branches — awaiting CI (2027-01-01)
+
+- Tightened `finalizeCompletedUpload`: when a session is COMPLETING, its Asset must transition from UPLOADING exactly once. A pre-existing non-UPLOADING state now returns 409 and rolls back instead of treating TRANSCODING as an acceptable concurrent result and inserting another START_MASTER event.
+- Added PostgreSQL integration coverage for this inconsistent Asset state, asserting the session remains COMPLETING, the Asset remains unchanged, and no START_MASTER event is inserted.
+- Added PostgreSQL Handoff completion coverage for CLAIMED → CONSUMED, asserting the Handoff Ticket, UploadSession, Asset and unique START_MASTER event reach their expected committed states together.
+- Added Sweeper failure injection with a temporary PostgreSQL trigger: Provider abort succeeds, the final DB transaction fails, and the session/Asset remain ABORTING/UPLOADING; after trigger removal, the next Sweeper run recovers to ABORTED/ABORTED.
+- Source, tests and governance records are one pending coherent change set. CI evidence is not yet available. GAP-019 remains open; PR #17 remains Open / Draft; do not merge or start WP-05. API identity/authentication/authorization/audit remain deferred to future 3A integration.

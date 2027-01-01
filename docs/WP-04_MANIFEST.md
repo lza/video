@@ -49,3 +49,11 @@
 - WP-06 / WP-07 的真实浏览器与媒体故障注入按各自工作包验收，不计入 WP-04 已完成证据。
 
 **GAP-019 当前状态：部分完成，保持开放。PR #17 保持 Open / Draft，不合并。**
+
+
+## 2027-01-01 — Finalizer / Handoff / Sweeper rollback increment
+
+- Added a real PostgreSQL branch test proving that a COMPLETING UploadSession cannot finalize when its Asset is already outside UPLOADING; the transaction rolls back and emits no START_MASTER event. The finalizer now rejects this inconsistent state instead of accepting TRANSCODING and inserting a second worker event.
+- Added a real PostgreSQL Handoff completion test: ACTIVE → CLAIMED at upload initialization → CONSUMED in the same finalization transaction, with COMPLETED UploadSession, TRANSCODING Asset and exactly one START_MASTER event.
+- Added a real PostgreSQL Sweeper failure-injection test using a temporary trigger: Provider abort succeeds, the final database transaction is rejected, UploadSession remains ABORTING and Asset remains UPLOADING; after removing the trigger, a later Sweeper run completes cleanup.
+- These tests are authored but await the PR's Shared CI run. GAP-019 remains open; PR #17 remains Open / Draft; WP-05 is not started.

@@ -398,16 +398,11 @@ async function finalizeCompletedUpload(session: {
       RETURNING id
     `;
     if (changed.length !== 1) {
-      const current = await tx<{ status: string }[]>`
-        SELECT status FROM media_assets WHERE id = ${session.asset_id}::uuid
-      `;
-      if (current[0]?.status !== "TRANSCODING") {
-        throw new ApiError(
-          409,
-          "CONFLICT",
-          "Asset state changed during upload completion",
-        );
-      }
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Asset state changed during upload completion",
+      );
     }
 
     await tx`

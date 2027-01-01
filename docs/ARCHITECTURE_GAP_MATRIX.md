@@ -253,3 +253,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Handoff ACTIVE/EXPIRED/CLAIMED/REVOKED 状态与 claim 约束由 Shared CI run `53124021588` 全绿验证；Sweeper retention 也通过，Web integration 41 tests / 7 files。
 - 本轮新增 Handoff 创建持久化失败隔离测试，验证数据库写入异常映射为 503 / DEPENDENCY_UNAVAILABLE，且不泄漏底层异常。该测试待 CI。
+
+
+### WP-04 Finalizer / Handoff / Sweeper rollback branch increment（2027-01-01）
+
+- 新增 PostgreSQL 真实数据库分支：UploadSession 处于 COMPLETING、Asset 已不再处于 UPLOADING 时，Finalizer 返回 409，事务回滚，Session 保持 COMPLETING，且不产生 START_MASTER；源码同时收紧为 Asset 更新必须恰好命中一行，避免不一致状态下重复发出 worker event。
+- 新增 Handoff CLAIMED → CONSUMED 与 UploadSession COMPLETED、Asset TRANSCODING、唯一 START_MASTER 的同事务数据库断言。
+- 新增 Sweeper Provider abort 成功但最终数据库事务失败的故障注入：通过临时 PostgreSQL trigger 拒绝 ABORTING → ABORTED，验证事务回滚后 Session 仍 ABORTING、Asset 仍 UPLOADING；移除 trigger 后下一轮 Sweeper 成功恢复。
+- 上述测试和源码变更等待 Shared CI 验证；GAP-019 保持开放。
