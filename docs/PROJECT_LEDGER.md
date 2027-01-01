@@ -521,3 +521,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added a PostgreSQL integration branch for Outbox claim advisory-lock contention: when another transaction holds the claim lock, the competing claim path returns without blocking or claiming the same work.
 - Shared CI run `53121994795` for head `2c559c03cf85c19fd408239893ed01865d4a73db` passed all quality gates. Web PostgreSQL/API integration now has 39 passing tests across 6 files: control-plane 17, uploads 6, review-playback 5, outbox 9, system-health DB failure 1, SSE polling DB failure 1.
 - Outbox claim evidence now includes not-yet-due work, advisory-lock contention, expired lease reclaim, stale token fencing, dispatch success/failure/backoff, lease loss, and terminal exhaustion. GAP-019 remains open; PR #17 remains Open / Draft.
+
+
+## WP-04 Sweeper retention branch audit（2027-01-01）
+
+- Shared CI run `53121994795` success：Web PostgreSQL/API integration 39 tests 全部通过；Outbox advisory-lock contention、未到期事件 empty-claim、lease reclaim/fencing、dispatcher success/failure/leaseLost 均已覆盖。
+- 本轮补充 Sweeper 的 PlaybackTicket 过期删除、HandoffTicket ACTIVE/REVOKED 过期删除与 CLAIMED 保留、Outbox COMPLETED 事件 7 天归档（包含 archive insert 与 ON CONFLICT update），并断言近期事件不归档。当前提交待 CI 验证；GAP-019 仍开放。

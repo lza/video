@@ -232,3 +232,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Outbox lease/dispatcher 扩展由 Shared CI run `53120888589` 全绿验证：Web integration 36 tests（control-plane 17、uploads 6、review-playback 5、outbox 7、SSE failure 1）。包含过期 lease reclaim、attempts 递增、旧 token fencing、dispatch success/failure/backoff/leaseLost。
 - 本轮新增独立隔离的 system health 数据库探针失败测试：writeSql 失败时数据库标记 unavailable、storage 保持 ok、返回 503/degraded，并验证缓存命中避免重复探针。该用例待当前提交 CI 验证。
+
+
+### WP-04 Sweeper ticket 与 Outbox archive 生命周期（2027-01-01）
+
+- Outbox advisory-lock contention 与 empty-claim 分支已由 Shared CI run `53121994795` 全绿验证，Web integration 39 tests 全部通过。
+- 本轮增加 Sweeper 历史生命周期集成断言：删除过期 PlaybackTicket；删除过期 ACTIVE/REVOKED HandoffTicket 但保留 CLAIMED；归档超过 7 天的 COMPLETED Outbox event，覆盖 archive 新增与 `ON CONFLICT` 更新两条路径，同时保留未达到保留期限的事件。该组测试待当前提交 CI。

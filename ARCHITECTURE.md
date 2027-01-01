@@ -1138,3 +1138,8 @@ Shared CI run 53120341623 passed all quality gates and 33 Web integration tests,
 ## WP-04 Outbox and health database-failure evidence (2027-01-01)
 
 Shared CI run 53120888589 passed with 36 Web integration tests, including Outbox lease reclamation, stale-token fencing, dispatcher success/failure/backoff, and lease-loss handling. The next increment adds an isolated system-health database-probe failure test asserting a degraded 503 response, independent storage health, and cache reuse without repeating the failed database probe. It awaits CI; GAP-019 remains open.
+
+
+## WP-04 Sweeper retention evidence (2027-01-01)
+
+Shared CI run 53121994795 passed with 39 Web integration tests, including Outbox advisory-lock contention and empty-claim behavior. The next increment adds DB-backed sweeper retention assertions for expired playback tickets, expired ACTIVE/REVOKED handoff tickets while preserving CLAIMED tickets, and completed Outbox events older than seven days, covering both archive insert and conflict-update paths while retaining recent events. It awaits CI; GAP-019 remains open.
