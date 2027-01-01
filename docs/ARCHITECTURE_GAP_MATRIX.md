@@ -97,14 +97,28 @@
 WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHITECTURE.md` 第五章。审计功能整体延期至接入用户系统后统一设计。PR #7 已合并，merge commit `6b2e862dcf1557b47a071446493973360ac1b273`；合并后 CI run `53079380198` success。WP-02 已关闭。
 
 
-## WP-03 执行状态（2027-01-01；本节为当前状态）
+## WP-03 最终验收状态（2027-01-01）
 
 | GAP | WP-03 当前基线与目标 | 状态 | WP-03 验收条件 |
 |---|---|---|---|
-| GAP-002 | DB 已有 `SAFE_ASSET_COLUMNS` / `selectSafeAssetSchema`；WP-03 增加最小投影回归测试、共享 Asset/Resource/Track DTO、上传/QoE 与 Worker 消息 Zod schema；Route Handler 仍待 WP-04 | 临时验证 run `53083666223` 全绿；正式 PR CI 待通过 | DTO 不含 Object Key、存储凭证、永久签名 URL、内部 metadata；测试验证投影字段白名单；typecheck 与 schema tests 通过 |
-| GAP-005 | `@video/shared` 实现 env parser、IAM Role 凭证省略规则、最多三个活动版本 AES-256-GCM 密钥环、路径生成、safeLogger 脱敏 | 临时验证 run `53083666223` 全绿；正式 PR CI 待通过 | 成对静态凭证约束；production/non-production 防串环境；最多 3 个互异 32-byte keys；vN envelope 加解密与错误测试；路径 traversal 防护；敏感日志字段/签名 URL 脱敏 |
-| GAP-017 | 提供 W3C traceparent 校验、创建与 child-span 传播 primitives；不在未接入实际服务前宣称 OTLP exporter 已运行 | 共享 primitives 已实现；Exporter/Collector 待 runtime 接入 | 合法/非法 traceparent、zero IDs、sampling flags、header extraction 测试；运行时 exporter 生命周期由后续接入工作包验收 |
-| GAP-019 | 增加 shared 单元测试及 DB safe projection 回归测试；临时验证 run `53083666223` 的 shared tests、DB tests 与 100% coverage 均通过 | 临时验证通过；正式 PR CI 待通过 | Shared unit coverage statements/branches/functions/lines 100%；DB tests 与全套 CI 成功 |
-| GAP-020 | 保持 `ubuntu-24.04` hosted runner；CI 新增 shared package test gate；`ubuntu-slim` 仅预留给未来独立轻量 Job | 临时验证全绿；正式 PR CI 待通过 | frozen install、format、lint、typecheck、shared tests、DB tests、integration、coverage、audit、license、Next build 全绿 |
+| GAP-002 | WP-03 共享 Asset/Resource/Track DTO、上传/QoE 与 Worker Zod contracts 及 DB safe projection 回归测试已合并；Route Handler 仍归 WP-04 | PR #9 已合并；Shared CI run `53084097817` success | DTO 不含 Object Key、存储凭证、永久签名 URL、内部 metadata；测试验证投影字段白名单；typecheck 与 schema tests 通过 |
+| GAP-005 | `@video/shared` 实现 Fail-Fast env parser、IAM Role 凭证省略规则、最多三个活动版本 AES-256-GCM 密钥环、路径生成、safeLogger 脱敏 | PR #9 已合并；Shared CI run `53084097817` success | 成对静态凭证约束；production/non-production 防串环境；最多 3 个互异 32-byte keys；vN envelope 加解密与错误测试；路径 traversal 防护；敏感日志字段/签名 URL 脱敏 |
+| GAP-017 | 提供 W3C traceparent 校验、创建与 child-span 传播 primitives；不在未接入实际服务前宣称 OTLP exporter 已运行 | WP-03 已完成；Exporter/Collector 待 Web/Worker runtime 接入 | 合法/非法 traceparent、zero IDs、sampling flags、header extraction 测试；运行时 exporter 生命周期由后续接入工作包验收 |
+| GAP-019 | Shared tests、DB unit tests、PostgreSQL integration 与 100% coverage 已由正式 PR CI 验证通过 | WP-03 已完成；API/E2E/媒体测试按后续工作包推进 | Shared unit coverage statements/branches/functions/lines 100%；DB tests 与全套 CI 成功 |
+| GAP-020 | 完整 Quality Gates 使用 `ubuntu-24.04` hosted runner；CI 包含 shared package test gate；`ubuntu-slim` 仅预留给未来独立轻量 Job | PR #9 Shared CI run `53084097817` 全绿；WP-03 已完成 | frozen install、format、lint、typecheck、shared tests、DB tests、integration、coverage、audit、license、Next build 全绿 |
 
-WP-03 是当前唯一开放工作包；WP-04 不得提前启动。工作包状态仅在正式 PR 合并且对应 Shared CI 全绿后更新为完成。
+WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9`；验收 HEAD `96fd440b5b538010d1016c7a6f8e3ffd5516a36d` 的 Shared CI run `53084097817` success，且 merge tree 与验收 HEAD tree 一致。当前唯一开放工作包切换为 WP-04，先完成文档先行设计，尚未开始 Route Handler 实现。
+
+## WP-04 文档先行启动状态（2027-01-01）
+
+**当前唯一开放工作包：WP-04 — 后端 API 与业务状态控制面。状态：文档先行；尚未实现业务代码。**
+
+| 设计域 | 本工作包范围 | 文档先行验收要求 |
+|---|---|---|
+| API inventory / DTO | REST API、Route Handler、请求/响应、Zod schema、错误码与响应 envelope | 逐 endpoint 列明业务目的、输入/输出、依赖；不虚构未定义接口；使用 WP-03 共享 DTO |
+| Asset / Ticket 状态 | Asset 状态机、Ticket 生命周期、过期/消费/撤销、失败和并发语义 | 状态迁移表、合法/非法迁移、终态与并发策略可审查 |
+| Transaction / Outbox | 事务边界、逻辑引用、幂等、Outbox 事件、重试与补偿 | 每个事务标明读写集合、锁策略与事件；禁止事务内外部 HTTP；Outbox 不作为审计日志 |
+| Middleware / operations | 统一 middleware、限流、健康探针、request/trace context | 明确中间件顺序、失败映射、限流边界与探针语义 |
+| Integration tests | API route 与 DB branch 测试 | 所有已实现 API route 和 DB branch 有集成覆盖；每项同时断言 HTTP status 与数据库业务结果 |
+
+明确边界：用户认证/授权和业务审计不在 WP-04；对象存储/CDN/IAM 属于 WP-05；浏览器上传 UX 属于 WP-06；媒体处理与转码属于 WP-07。WP-04 先完成 endpoint inventory、状态机、事务/Outbox 与测试矩阵的文档审查，再开始代码实现。
