@@ -49,6 +49,7 @@
 - PgBouncer 使用 transaction pooling；应用池每个 client 的 `max: 1`，关闭 prepared statements（`prepare: false`）。
 - `DATABASE_POOL_URL` 为写连接；可选 `DATABASE_READ_POOL_URL` 为只读连接，未配置时回退写连接。
 - `DATABASE_MIGRATION_URL` 必须指向 PostgreSQL 直连地址，不经过 transaction pool；迁移使用单连接、串行执行。
+- WP-02 验证应用客户端的 PgBouncer transaction-mode 兼容设置（`max: 1`、`prepare: false`）及直连迁移边界；PgBouncer 代理进程的认证、连接池容量、饱和与故障恢复测试在 WP-05 基础设施验收中执行。
 - `SAFE_ASSET_COLUMNS` 与对应 Zod safe projection 显式排除幂等请求 ID、文件指纹、内部失败阶段/原因和扩展 metadata；API 不得直接序列化完整 Asset row。
 - 数据库事务只包含 PostgreSQL 读写。外部 HTTP / 对象存储副作用必须由事务外工作流执行，并通过 Outbox 保证可靠触发。
 - 迁移遵循 Expand & Contract；DDL 锁等待上限 3 秒。失败必须中止，不得无限等待锁或在 CI 中连到生产库。
@@ -68,7 +69,7 @@
 ## 6. 测试与迁移验收
 
 - 每个数据库集成测试必须在独立事务中执行并回滚；测试文件串行执行，避免共享单连接池相互干扰。
-- CI 使用 PostgreSQL 16 临时 service，从空数据库运行唯一 baseline migration，再运行集成测试。
+- CI 使用 PostgreSQL 16 临时 service，从空数据库运行唯一 baseline migration，再运行集成测试；WP-02 CI 不启动 PgBouncer 代理服务，实际代理部署/连接池运行测试归入 WP-05。
 - 验证无业务物理外键、关键表/索引存在、审计事件表与身份登记表不存在、Asset 物理删除保护、Outbox 及归档结构、`pg_trgm` 扩展、UUIDv7 / NUMERIC 字符串契约。
 - 迁移 SQL 与 Drizzle schema 同步；`drizzle-kit check` 验证 migration snapshot history，PostgreSQL catalog tests 验证 `pg_trgm` 扩展与 Asset 物理删除保护等自定义 DDL。
 - 本地数据库不是 CI 前置；不得在本地自动创建或重置用户数据库。只允许用户显式提供测试数据库 URL。

@@ -100,7 +100,7 @@
 - **精确金额：`NUMERIC(19,4)`**，仅用于金额/费用/计费等货币值；TypeScript/API 使用十进制字符串，禁止通过 JavaScript `number` 做精确金额运算；同时明确币种和舍入规则。
 - **逻辑外键：** 业务实体关系不建立物理 FOREIGN KEY；应用层、事务和必要数据库机制维护引用完整性。仍必须使用 PK、UNIQUE、NOT NULL、CHECK 等适用约束。
 - **联合复合索引：** 从真实高频查询的过滤、排序、游标、逻辑关联和写入成本出发设计；候选索引与验证要求见 ARCHITECTURE.md 第五章及差距矩阵 GAP-003。
-- 以上属于已确认的设计决策，**尚未实现**；统一在 WP-02 实施并通过真实 PostgreSQL 集成测试、并发写入压测和执行计划验证。
+- 以上属于已确认的设计决策，已由 WP-02 按本台账后续执行记录实现；PostgreSQL 16 空库迁移、集成测试和执行计划检查已由正式 PR #7 CI 验证。
 
 ## WP-00 盘点结论与 CI 限制（最终合并关闭记录）
 
@@ -209,14 +209,14 @@
 
 - 已复核 main HEAD：`22466fb40253b0f68ab938e2fe6ea746af8c5881`；WP-01 完成状态和 main ruleset 与最近台账一致。
 - 已审查架构第五章数据库实体、UUIDv7、金额、逻辑引用、候选索引；审查第十章触发器/分区 DDL；审查当前 packages/db、根 CI、TypeScript 和测试配置。
-- 已建立正式 WP-02 PR #7：`https://github.com/lza/video/pull/7`，目标为一次性提交完整数据库 schema、drizzle-zod、baseline migration、测试、文档和 CI 调整；当前仍待本轮集中提交与正式 Shared CI 验收。
-- 已建立 Drizzle schema、drizzle-zod 校验、连接池边界、无审计版 17 表 baseline、PostgreSQL 集成测试和数据库设计文档。临时验证 PR #8 的 CI run `53077212669` 已完整通过，正式 PR #7 仍须重新执行 Shared CI 才能验收。
+- 正式 WP-02 PR #7：`https://github.com/lza/video/pull/7` 已完成集中实现提交；最新 head `acd784172e631910a3016402d05728eb7415ee08` 的正式 Shared CI run `53079123456` 已成功，PR 当前待 squash merge。
+- 已建立 Drizzle schema、drizzle-zod 校验、连接池边界、无审计版 17 表 baseline、PostgreSQL 集成测试和数据库设计文档。临时验证 PR #8 的 CI run `53077212669` 与正式 PR #7 的 CI run `53079123456` 均完整通过；正式验收以 PR #7 run 为准。
 - 已发现并修正架构技术栈表中遗留的 Node 20 容器标签，统一至 Node 26.15.0 Bookworm slim。
 
 ### 当前阻塞与下一步
 
 - 无审计版根锁文件、Drizzle snapshot、journal 与 baseline SQL 已由 Node.js `26.15.0` / pnpm `12.31.0` 的真实 CI 生成，并通过冻结安装与 PostgreSQL 16 空库迁移验证。
-- 当前下一步是将所有实现、迁移产物、测试、审计延期文档和 `ubuntu-24.04` Runner 变更集中提交至 PR #7，再等待该正式提交的 Shared CI；正式 CI 通过前 WP-02 保持进行中。
+- 所有实现、迁移产物、测试、审计延期文档和 `ubuntu-24.04` Runner 变更已集中提交至 PR #7；正式 Shared CI run `53079123456` 已通过。当前下一步为 squash merge PR #7；合并前不启动 WP-03。
 
 
 ### WP-02 首轮 CI 反馈（run 53000851592）
@@ -240,4 +240,4 @@
 - 用户确认完整 Quality Gates 改用 GitHub 托管 `ubuntu-24.04` Runner；移除 Node Job Container 和显式 Git 安装，使用固定 SHA 的 `actions/setup-node` 安装 Node.js `26.15.0`，pnpm 固定 `12.31.0`。PostgreSQL 16 保持独立 service container，Runner 通过 `localhost:5432` 连接；通用 CI 不安装 FFmpeg。
 - 临时验证 PR #8 已关闭且未合并；其最新 CI run `53077212669`（head `6f0677e49a834ef8d2782b9c10699a72c2556498`）结论为 success。完整门禁通过：冻结安装、runtime、format、lint、typecheck、Drizzle history、PostgreSQL 16 空库 migration、DB unit/integration tests、unit coverage、dependency audit、license inventory 和 Next.js build。
 - Artifact `18375884260` 生成的 baseline 包含 17 张业务表；不含审计表/身份登记表；保留 Outbox 与历史归档、`pg_trgm` 扩展和 `media_assets` 物理删除保护。该 artifact 已完成结构核对，且 CI 已在空 PostgreSQL 16 数据库真实执行成功。
-- 正式交付仍以 PR #7 为唯一载体；PR #8 仅为临时验证通道，未合并。PR #7 的最终集中提交及其正式 Shared CI 尚待完成，故 WP-02 仍为进行中，WP-03 不得启动。
+- 正式交付仍以 PR #7 为唯一载体；PR #8 仅为临时验证通道，已关闭且未合并。PR #7 head `acd784172e631910a3016402d05728eb7415ee08` 的正式 Shared CI run `53079123456` 结论为 success，全部 Quality gates 通过；PR #7 已具备合并条件。WP-02 在 PR #7 合并前保持开放，WP-03 不得提前启动。

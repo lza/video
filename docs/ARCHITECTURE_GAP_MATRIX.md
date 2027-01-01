@@ -38,7 +38,7 @@
 ## 依赖顺序建议（WP-00 关闭后执行）
 
 1. **WP-01 — Monorepo 工程基线与质量门禁**：pnpm workspace、TypeScript 严格配置、Next.js 应用骨架、Tailwind/shadcn/ui、共享包边界、脚本与基础 CI。先形成可安装、可检查、可构建的空工程。
-2. **WP-02 — PostgreSQL / Drizzle 持久化内核**：PostgreSQL 16、Drizzle、drizzle-zod 接入、UUIDv7 主键生成规范、NUMERIC(19,4) 金额契约、逻辑外键与数据库约束、按真实查询设计联合复合索引、schema、初始迁移、PgBouncer、触发器、分区、并发/索引性能验证与数据库集成测试。
+2. **WP-02 — PostgreSQL / Drizzle 持久化内核**：PostgreSQL 16、Drizzle、drizzle-zod 接入、UUIDv7 主键生成规范、NUMERIC(19,4) 金额契约、逻辑外键与数据库约束、按真实查询设计联合复合索引、schema、初始迁移、PgBouncer transaction-mode 客户端兼容配置、Asset 物理删除保护触发器、并发/索引性能验证与数据库集成测试。
 3. **WP-03 — 共享契约与安全运行时**：Zod API DTO、SAFE_ASSET_COLUMNS、环境校验、密钥环、加解密、日志脱敏、路径与遥测共享能力。
 4. **WP-04 — 后端 API 与业务状态控制面**：REST API、Route Handlers、统一中间件、Asset 状态机、Ticket、限流、健康探针、Outbox 和补偿。
 5. **WP-05 — 对象存储与基础设施边界**：双桶、S3 客户端、CDN、CORS、生命周期、IAM、Compose 本地依赖及环境验证。
@@ -88,10 +88,10 @@
 
 | GAP | WP-02 当前证据 | 状态 | WP-02 验收条件 |
 |---|---|---|---|
-| GAP-002 | drizzle-zod / Zod 契约、金额字符串和 UUIDv7 schema 已在临时验证 PR #8 的 CI run `53077212669` 通过类型检查；正式 PR #7 待复验 | 进行中 | 所有数据库插入/读取契约由 Drizzle schema 派生；敏感字段使用安全投影；严格类型检查通过 |
-| GAP-003 | 临时验证 PR #8 的 CI run `53077212669` 已通过 PostgreSQL 16 空库 migration、DB 单测与集成测试；正式 PR #7 待复验 | 进行中 | 空库 migration 成功；UUIDv7 并发唯一性；NUMERIC(19,4) 契约；无物理 FK；PgBouncer 兼容；索引与 EXPLAIN/并发测试有证据 |
-| GAP-004 | 已实现 Asset 物理删除保护函数/触发器，并在临时验证 PR #8 的 PostgreSQL 16 集成测试中通过；审计表、身份登记、分区和审计触发器整体延期 | 进行中 | 空库迁移可重复执行；物理删除 `media_assets` 被数据库拒绝；明确验证审计相关表不存在 |
-| GAP-019 | PostgreSQL 16 集成测试已在临时验证 PR #8 的 CI run `53077212669` 通过；正式 PR #7 待复验 | 进行中 | CI 从空数据库执行 migration；集成测试验证数据库实际结果；事务测试完成后回滚 |
-| GAP-020 | 临时验证 PR #8 已在 `ubuntu-24.04` hosted runner 上跑通全套质量门禁；正式 PR #7 将纳入相同 Runner 策略并重新执行 Shared CI | 进行中 | PR Quality gates 全绿，lockfile 冻结安装和 migration snapshot 检查通过 |
+| GAP-002 | 正式 PR #7 head `acd784172e631910a3016402d05728eb7415ee08` 的 CI run `53079123456` 已通过 drizzle-zod / Zod 契约、金额字符串和 UUIDv7 类型检查 | 待合并 | 所有数据库插入/读取契约由 Drizzle schema 派生；敏感字段使用安全投影；严格类型检查通过 |
+| GAP-003 | 正式 PR #7 CI run `53079123456` 已通过 PostgreSQL 16 空库 migration、DB 单测、集成测试和索引查询计划检查；运行时客户端配置 `max: 1` / `prepare: false` 符合 PgBouncer transaction mode | 待合并 | 空库 migration 成功；UUIDv7 并发唯一性；NUMERIC(19,4) 契约；无物理 FK；PgBouncer 客户端兼容设置通过类型/配置检查；实际代理服务、认证与池容量测试由 WP-05 基础设施验收完成 |
+| GAP-004 | Asset 物理删除保护函数/触发器已在正式 PR #7 CI run `53079123456` 的 PostgreSQL 16 集成测试中通过；审计表、身份登记、分区和审计触发器整体延期 | 待合并 | 空库迁移可重复执行；物理删除 `media_assets` 被数据库拒绝；明确验证审计相关表不存在 |
+| GAP-019 | 正式 PR #7 CI run `53079123456` 的数据库单测、PostgreSQL 集成测试和 unit coverage 均通过 | 待合并 | CI 从空数据库执行 migration；集成测试验证数据库实际结果；事务测试完成后回滚 |
+| GAP-020 | 正式 PR #7 CI run `53079123456` 在 `ubuntu-24.04` hosted runner 上全绿；冻结安装、migration drift、format、lint、typecheck、DB tests、coverage、security audit、license 和 Next build 均通过 | 待合并 | PR Quality gates 全绿，lockfile 冻结安装和 migration snapshot 检查通过 |
 
-WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHITECTURE.md` 第五章。审计功能整体延期至接入用户系统后统一设计；本工作包未完成前，不启动 WP-03。
+WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHITECTURE.md` 第五章。审计功能整体延期至接入用户系统后统一设计。正式 PR #7 Shared CI 已通过，当前待合并；合并后方可启动 WP-03。
