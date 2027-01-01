@@ -51,9 +51,10 @@
 **GAP-019 当前状态：部分完成，保持开放。PR #17 保持 Open / Draft，不合并。**
 
 
-## 2027-01-01 — Finalizer / Handoff / Sweeper rollback increment
+## 2027-01-01 — Finalizer / Handoff / Sweeper rollback increment — verified
 
 - Added a real PostgreSQL branch test proving that a COMPLETING UploadSession cannot finalize when its Asset is already outside UPLOADING; the transaction rolls back and emits no START_MASTER event. The finalizer now rejects this inconsistent state instead of accepting TRANSCODING and inserting a second worker event.
 - Added a real PostgreSQL Handoff completion test: ACTIVE → CLAIMED at upload initialization → CONSUMED in the same finalization transaction, with COMPLETED UploadSession, TRANSCODING Asset and exactly one START_MASTER event.
 - Added a real PostgreSQL Sweeper failure-injection test using a temporary trigger: Provider abort succeeds, the final database transaction is rejected, UploadSession remains ABORTING and Asset remains UPLOADING; after removing the trigger, a later Sweeper run completes cleanup.
-- These tests are authored but await the PR's Shared CI run. GAP-019 remains open; PR #17 remains Open / Draft; WP-05 is not started.
+- Shared CI run `53133877703` for head `b86aee8827d050c9209b742006f6cdf7b22d4161` passed every quality gate. Web PostgreSQL/API integration: 51/51 tests across 10 files (control-plane 19, uploads 12, review-playback 5, outbox 9, and five isolated DB-failure/SSE suites with one test each); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all at 100%. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, vulnerability audit, license inventory and Next.js build all passed.
+- This verifies the listed branch scenarios only; it does not close the full source-to-test reconciliation. GAP-019 remains open; PR #17 remains Open / Draft; WP-05 is not started.
