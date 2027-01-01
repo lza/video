@@ -338,19 +338,33 @@ describe("WP-04 Outbox lease integration", () => {
     expect(await completeOutboxEvent(id, event!.leaseToken)).toBe(true);
   });
 
-  it("retains the lease when successful dispatch completion cannot be persisted", async () => {
+  it("reclaims the entire claimed batch after completion persistence fails mid-batch", async () => {
     const id = uuidv7();
     const aggregateId = uuidv7();
+    const laterId = uuidv7();
+    const laterAggregateId = uuidv7();
     await writeSql`
-      INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
+      INSERT INTO outbox_events
+        (id, aggregate_id, event_type, payload, created_at)
       VALUES (
         ${id}::uuid,
         ${aggregateId}::uuid,
         'TEST_OUTBOX_COMPLETION_PERSISTENCE',
+        '{}'::jsonb,
+        now() - interval '1 second'
+      )
+    `;
+    await writeSql`
+      INSERT INTO outbox_events
+        (id, aggregate_id, event_type, payload)
+      VALUES (
+        ${laterId}::uuid,
+        ${laterAggregateId}::uuid,
+        'TEST_OUTBOX_BATCH_REMAINDER',
         '{}'::jsonb
       )
     `;
-    createdIds.push(id);
+    createdIds.push(id, laterId);
 
     await writeSql`
       CREATE OR REPLACE FUNCTION public.test_reject_outbox_completion()
@@ -374,29 +388,37 @@ describe("WP-04 Outbox lease integration", () => {
     configureOutboxDispatchPort({
       isReady: () => true,
       async dispatch(event) {
-        if (event.id === id) dispatched.push(event.id);
+        dispatched.push(event.id);
       },
     });
     try {
-      await expect(drainOutboxBatch(100)).rejects.toThrow();
+      await expect(drainOutboxBatch(2)).rejects.toThrow();
       expect(dispatched).toEqual([id]);
-      const pendingCompletion = await readSql<
+      const retained = await readSql<
         {
+          id: string;
           status: string;
           attempts: number;
           lease_token: string | null;
           lease_expires_at: Date | string;
         }[]
       >`
-        SELECT status, attempts, lease_token, lease_expires_at
-        FROM outbox_events WHERE id = ${id}::uuid
+        SELECT id, status, attempts, lease_token, lease_expires_at
+        FROM outbox_events
+        WHERE id IN (${id}::uuid, ${laterId}::uuid)
+        ORDER BY created_at
       `;
-      expect(pendingCompletion[0]?.status).toBe("PROCESSING");
-      expect(pendingCompletion[0]?.attempts).toBe(1);
-      expect(pendingCompletion[0]?.lease_token).not.toBeNull();
-      expect(
-        new Date(pendingCompletion[0]!.lease_expires_at).getTime(),
-      ).toBeGreaterThan(Date.now());
+      expect(retained).toHaveLength(2);
+      for (const row of retained) {
+        expect(row.status).toBe("PROCESSING");
+        expect(row.attempts).toBe(1);
+        expect(row.lease_token).not.toBeNull();
+        expect(new Date(row.lease_expires_at).getTime()).toBeGreaterThan(
+          Date.now(),
+        );
+      }
+      expect(retained[0]?.id).toBe(id);
+      expect(retained[1]?.id).toBe(laterId);
     } finally {
       configureOutboxDispatchPort({
         isReady: () => false,
@@ -415,19 +437,45 @@ describe("WP-04 Outbox lease integration", () => {
     await writeSql`
       UPDATE outbox_events
       SET lease_expires_at = now() - interval '1 second'
-      WHERE id = ${id}::uuid
+      WHERE id IN (${id}::uuid, ${laterId}::uuid)
     `;
-    const recovered = await claimOutboxBatch(100);
-    const event = recovered.find((candidate) => candidate.id === id);
-    expect(event).toBeDefined();
-    expect(event?.attempts).toBe(2);
-    expect(event?.leaseToken).not.toBeNull();
-    expect(await completeOutboxEvent(id, event!.leaseToken)).toBe(true);
+    const recoveredDispatches: string[] = [];
+    configureOutboxDispatchPort({
+      isReady: () => true,
+      async dispatch(event) {
+        recoveredDispatches.push(event.id);
+      },
+    });
+    try {
+      const recovered = await drainOutboxBatch(2);
+      expect(recovered).toMatchObject({
+        deferred: false,
+        claimed: 2,
+        delivered: 2,
+        failed: 0,
+        leaseLost: 0,
+      });
+      expect(recoveredDispatches).toEqual([id, laterId]);
+    } finally {
+      configureOutboxDispatchPort({
+        isReady: () => false,
+        async dispatch() {
+          throw new Error("Dispatch is unavailable");
+        },
+      });
+    }
 
-    const completed = await readSql<{ status: string; attempts: number }[]>`
-      SELECT status, attempts FROM outbox_events WHERE id = ${id}::uuid
+    const completed = await readSql<
+      { id: string; status: string; attempts: number }[]
+    >`
+      SELECT id, status, attempts FROM outbox_events
+      WHERE id IN (${id}::uuid, ${laterId}::uuid)
+      ORDER BY created_at
     `;
-    expect(completed[0]).toEqual({ status: "COMPLETED", attempts: 2 });
+    expect(completed).toEqual([
+      { id, status: "COMPLETED", attempts: 2 },
+      { id: laterId, status: "COMPLETED", attempts: 2 },
+    ]);
   });
 
   it("retains the lease when failed dispatch persistence cannot be recorded", async () => {
