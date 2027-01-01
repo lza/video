@@ -43,6 +43,58 @@ describe("WP-04 Outbox lease integration", () => {
     expect(rows[0]?.status).toBe("COMPLETED");
   });
 
+  it("reclaims expired PROCESSING leases and fences the previous token", async () => {
+    const id = uuidv7();
+    const aggregateId = uuidv7();
+    const expiredLeaseToken = uuidv7();
+    await writeSql`
+      INSERT INTO outbox_events
+        (id, aggregate_id, event_type, payload, status, attempts, lease_token, lease_expires_at, next_attempt_at)
+      VALUES
+        (${id}::uuid, ${aggregateId}::uuid, 'TEST_EVENT', '{}'::jsonb,
+         'PROCESSING', 2, ${expiredLeaseToken}::uuid,
+         now() - interval '1 second', now() + interval '1 day')
+    `;
+    createdIds.push(id);
+
+    const claimed = await claimOutboxBatch(1);
+    const event = claimed.find((candidate) => candidate.id === id);
+    expect(event).toBeDefined();
+    expect(event?.attempts).toBe(3);
+    expect(event?.leaseToken).not.toBe(expiredLeaseToken);
+
+    const processing = await readSql<
+      {
+        status: string;
+        attempts: number;
+        lease_token: string | null;
+        lease_expires_at: Date | string;
+      }[]
+    >`
+      SELECT status, attempts, lease_token, lease_expires_at
+      FROM outbox_events WHERE id = ${id}::uuid
+    `;
+    expect(processing[0]?.status).toBe("PROCESSING");
+    expect(processing[0]?.attempts).toBe(3);
+    expect(processing[0]?.lease_token).toBe(event?.leaseToken);
+    expect(new Date(processing[0]!.lease_expires_at).getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+    expect(await completeOutboxEvent(id, expiredLeaseToken)).toBe(false);
+    expect(await renewOutboxLease(id, expiredLeaseToken)).toBe(false);
+    expect(await failOutboxEvent(id, expiredLeaseToken, "STALE_LEASE")).toBe(
+      false,
+    );
+    expect(await completeOutboxEvent(id, event!.leaseToken)).toBe(true);
+
+    const completed = await readSql<
+      { status: string; lease_token: string | null }[]
+    >`
+      SELECT status, lease_token FROM outbox_events WHERE id = ${id}::uuid
+    `;
+    expect(completed[0]).toEqual({ status: "COMPLETED", lease_token: null });
+  });
+
   it("releases a failed event with a backoff and records a safe error code", async () => {
     const id = await insertPendingEvent();
     const events = await claimOutboxBatch(100);

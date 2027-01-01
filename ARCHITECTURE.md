@@ -1123,3 +1123,8 @@ The PostgreSQL integration suite additionally exercises expired ACTIVE session r
 ## WP-04 health probe failure handling addendum (2027-01-01)
 
 The system health endpoint now treats a rejected StoragePort health probe as an unavailable dependency and returns the normal degraded 503 representation rather than allowing an unhandled dependency exception to escape. Integration coverage checks healthy output, cache hits, expiry of the 30-second cache, an explicitly unhealthy provider, and a provider health exception. The upload lifecycle branch suite reached 31 passing tests in Shared CI run 53117459888; the health-probe change remains pending its own CI verification.
+
+
+## WP-04 Sweeper and Outbox recovery evidence (2027-01-01)
+
+Shared CI run 53118736558 passed with 31 Web PostgreSQL integration tests (control-plane 17, uploads 6, review-playback 5, outbox 3). Sweeper reconciliation now has DB-backed outcomes for missing source objects, storage HEAD failures, byte-size mismatch, and successful source-object recovery with a single START_MASTER event and Asset transition to TRANSCODING. Health-probe healthy/cache/degraded/provider-exception behavior passed run 53118011274. The next increment adds expired Outbox PROCESSING lease reclamation and stale-token fencing; it awaits CI. GAP-019 remains open.

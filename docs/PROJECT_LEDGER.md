@@ -456,3 +456,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - PR #17 的 Web PostgreSQL integration suite 增补 stale `COMPLETING` upload reconciliation 分支：对象存储 HEAD 异常计入 failure 且保持会话状态；对象大小不匹配不错误完成；对象存在且大小匹配时完成会话并推进 Asset 至 `TRANSCODING`。
 - 测试以数据库最终状态断言验证。此项是 GAP-019 的增量证据，不代表全部数据库分支达到 100%；PR #17 继续保持 Draft，WP-04 仍开放。
+
+
+## WP-04 Sweeper COMPLETING 与 Outbox lease 分支（2027-01-01）
+
+- stale `COMPLETING` UploadSession 的对象缺失、HEAD 依赖失败、对象大小不匹配、对象存在且完整四种路径已在 Shared CI run `53118736558` 通过；完成路径断言 Session=`COMPLETED`、Asset=`TRANSCODING` 且 START_MASTER Outbox event 数量为 1。该 run Web PostgreSQL integration 31 tests 全绿，control-plane 17 / uploads 6 / review-playback 5 / outbox 3。
+- 健康探针正常/缓存/降级/StoragePort health throw 由 Shared CI run `53118011274` 全绿验证。
+- 本轮继续补充 Outbox 过期 PROCESSING lease 回收、attempts 递增、新 lease token 与旧 token fencing 的数据库集成断言；本提交的 CI 尚待核验。GAP-019 仍开放，不能据此宣称全部 DB branch 100%。
