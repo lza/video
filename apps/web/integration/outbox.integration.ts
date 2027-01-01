@@ -266,6 +266,78 @@ describe("WP-04 Outbox lease integration", () => {
     }
   });
 
+  it("rolls back expired-lease reclamation when the claim transaction fails", async () => {
+    const id = uuidv7();
+    const aggregateId = uuidv7();
+    const expiredLeaseToken = uuidv7();
+    await writeSql`
+      INSERT INTO outbox_events
+        (id, aggregate_id, event_type, payload, status, attempts, lease_token,
+         lease_expires_at, next_attempt_at)
+      VALUES
+        (${id}::uuid, ${aggregateId}::uuid, 'TEST_OUTBOX_ROLLBACK', '{}'::jsonb,
+         'PROCESSING', 2, ${expiredLeaseToken}::uuid,
+         now() - interval '1 second', now() + interval '1 day')
+    `;
+    createdIds.push(id);
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_outbox_claim()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF OLD.status = 'PENDING' AND NEW.status = 'PROCESSING'
+          AND OLD.event_type = 'TEST_OUTBOX_ROLLBACK' THEN
+          RAISE EXCEPTION 'injected Outbox claim failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_outbox_claim
+      BEFORE UPDATE OF status ON outbox_events
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_outbox_claim()
+    `;
+    try {
+      await expect(claimOutboxBatch(100)).rejects.toThrow();
+      const rolledBack = await readSql<
+        {
+          status: string;
+          attempts: number;
+          lease_token: string | null;
+          lease_expires_at: Date | string;
+          next_attempt_at: Date | string;
+        }[]
+      >`
+        SELECT status, attempts, lease_token, lease_expires_at, next_attempt_at
+        FROM outbox_events WHERE id = ${id}::uuid
+      `;
+      expect(rolledBack[0]?.status).toBe("PROCESSING");
+      expect(rolledBack[0]?.attempts).toBe(2);
+      expect(rolledBack[0]?.lease_token).toBe(expiredLeaseToken);
+      expect(new Date(rolledBack[0]!.lease_expires_at).getTime()).toBeLessThan(
+        Date.now(),
+      );
+      expect(new Date(rolledBack[0]!.next_attempt_at).getTime()).toBeGreaterThan(
+        Date.now(),
+      );
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_outbox_claim ON outbox_events
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_outbox_claim()
+      `;
+    }
+
+    const recovered = await claimOutboxBatch(100);
+    const event = recovered.find((candidate) => candidate.id === id);
+    expect(event).toBeDefined();
+    expect(event?.attempts).toBe(3);
+    expect(event?.leaseToken).not.toBe(expiredLeaseToken);
+    expect(await completeOutboxEvent(id, event!.leaseToken)).toBe(true);
+  });
+
   it("moves an exhausted event to terminal FAILED state", async () => {
     const id = uuidv7();
     const aggregateId = uuidv7();
