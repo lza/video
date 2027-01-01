@@ -367,7 +367,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 最新 Shared CI run `53104986772`（head `ced2dcb4`）全部通过，Web PostgreSQL integration 23 tests 全部通过。完整错误分支、并发竞态及 DB branch 100% 仍需按矩阵完成；只有剩余验收矩阵完成后，才进入 WP-04 最终关闭评审；PR #17 保持 Draft，WP-05 不启动。
 
 
-- 补充验证：`review-playback.integration.ts` 新增 REVIEW StoragePort grant failure 断言，确认异常被映射为 503 `DEPENDENCY_UNAVAILABLE`；对应 Shared CI run `53104139157` 已全部通过。
+- 历史补充验证：`review-playback.integration.ts` 新增 REVIEW StoragePort grant failure 断言，确认异常被映射为 503 `DEPENDENCY_UNAVAILABLE`；对应 Shared CI run `53104139157` 已全部通过。
 
 
 - 后续扩展：Sweeper 过期上传清理成功/失败重试，以及 Review playback missing Asset / invalid state / missing manifest 的 PostgreSQL 断言已加入；本轮代码提交的 Shared CI run `53104986772` 已全部通过。
@@ -401,10 +401,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 历史 SSE 生命周期验收：Shared CI run `53107364497` success，Web PostgreSQL integration 28 tests 全部通过。consumer cancel 会清除轮询 interval、移除 abort listener 并幂等释放连接；同 IP 随后可重新建立 stream。
 
 
-- 基线 Shared CI run `53107590437`（head `d63bb071`）success，Web PostgreSQL integration 28 tests。新增 SSE 300 concurrent connection ceiling、overflow 429、cancel 后 slot reuse 压力测试；当前扩展提交对应 Shared CI 待运行。
+- 基线 Shared CI run `53107590437`（head `d63bb071`）success，Web PostgreSQL integration 28 tests。新增 SSE 300 concurrent connection ceiling、overflow 429、cancel 后 slot reuse 压力测试；扩展提交对应 Shared CI run `53107798643` success。
 
 
-- SSE connection ceiling 最终压力验证：300 个同 IP stream 全部成功，第 301 个返回 429；全部 cancel 后 slot 正确释放，同 IP reconnect 成功。对应 Shared CI run `53108003689` success，Web PostgreSQL integration 29 tests 全部通过。
+- SSE connection ceiling 最终压力验证：300 个同 IP stream 全部成功，第 301 个返回 429；全部 cancel 后 slot 正确释放，同 IP reconnect 成功。对应 Shared CI run `53108243097` success，Web PostgreSQL integration 29 tests 全部通过。
 
 
-- 最新 WP-04 Shared CI：run `53108003689`，head `17eb476af83c50600dd8ba9cd85631623a976661`，结论 success。Web PostgreSQL integration 29 tests 全部通过；SSE 300 connection ceiling、overflow rejection、cancel/reconnect 已验证。
+- 最新 WP-04 Shared CI：run `53108243097`，head `d0d3ff00a4c58edb9facb7cca8d06880a296f43f`，结论 success。Web PostgreSQL integration 29 tests 全部通过；SSE 300 connection ceiling、overflow rejection、cancel/reconnect 已验证。
