@@ -100,9 +100,7 @@ export const POST = withApiHandler(
             RETURNING id
           `;
           if (finalizedAsset.length !== 1) {
-            throw new Error(
-              "Asset state changed during Sweeper cleanup",
-            );
+            throw new Error("Asset state changed during Sweeper cleanup");
           }
           await tx`
             UPDATE mobile_handoff_tickets SET status = 'REVOKED'
