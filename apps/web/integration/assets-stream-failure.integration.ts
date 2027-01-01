@@ -14,7 +14,9 @@ vi.mock("@video/db", async (importOriginal) => {
 import { GET as assetStream } from "../src/app/api/assets/stream/route";
 
 describe("Asset SSE dependency failures", () => {
-  it("emits a dependency error event when the polling query fails", async () => {
+  it(
+    "emits a dependency error event when the polling query fails",
+    async () => {
     const response = await assetStream(
       new NextRequest("http://localhost/api/assets/stream", {
         headers: { "x-forwarded-for": "198.51.100.201" },
@@ -37,5 +39,6 @@ describe("Asset SSE dependency failures", () => {
     );
 
     await reader.cancel();
-  });
+    },
+  );
 });
