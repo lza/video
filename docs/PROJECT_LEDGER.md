@@ -787,3 +787,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - The first CI attempt on the documentation tree exposed a pre-existing nondeterministic assertion in `packages/shared/src/crypto.test.ts`: replacing the last ciphertext byte with `00` could leave it unchanged when the random ciphertext already ended in `00`. The test now deterministically alters the first ciphertext byte to a different value.
 - Shared CI run `53154081074` for head `ebad5b1ac6313b1d61614732710aeb8acd5065aa` passed all quality gates. Web API/upload PostgreSQL integration 68/68 across 11 files (uploads 21/21, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
 - GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## WP-04 Concurrent upload initialization idempotency — verified 2027-01-01
+
+- A source-to-test concurrency audit reproduced an idempotency race: two identical requests both observed no existing Asset before creating provider multipart uploads. The winning transaction committed; the other transaction failed the unique `client_request_id` constraint and previously returned 409 even though a valid active session now existed.
+- Initialization now compensates the losing provider multipart upload, then re-reads the same idempotency key. When an UPLOADING Asset and ACTIVE UploadSession have been committed by the competing request, the loser returns the exact same Asset/session result. Otherwise the original conflict/persistence error remains.
+- A deterministic PostgreSQL integration test barriers both StoragePort multipart-create calls after the initial DB lookup. It verifies both requests return 201 with equal response bodies, exactly one Asset and UploadSession persist, and exactly one of the two provider multipart uploads is aborted.
+- Shared CI run `53156363625` for head `${head}` passed all quality gates. Web API/upload PostgreSQL integration 69/69 across 11 files (uploads 22/22, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
+- GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

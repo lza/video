@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8`
-**最近一次已同步文档提交：** `9f6a010e501fe195087f5e21224f92dc471646f0`
-**最新 Shared CI：** Run `53153556093`（head `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8`）全部通过。
+**当前代码提交：** `f0c74eea96914ec5dc71eff2f2514cee9f36d943`
+**最近一次已同步文档提交：** `f0bb245afcc0cfb92661368a42845dc5fb324240`
+**最新 Shared CI：** Run `53156363625`（head `f0c74eea96914ec5dc71eff2f2514cee9f36d943`）全部通过。
 
 ## 目标与范围
 
@@ -25,7 +25,7 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 68/68 tests，11 files |
+| Web API / Upload PostgreSQL integration | 69/69 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
@@ -211,4 +211,13 @@
 - Manual Abort now recognizes an already committed ABORTED/ABORTED state (and, when associated, a REVOKED Handoff ticket) as idempotent success when concurrent requests interleave. A barrier-controlled PostgreSQL integration test proves the first request can pause after ACTIVE → ABORTING, the second can finalize, and both requests then return 200 with persisted UploadSession/Asset ABORTED.
 - CI also exposed a pre-existing probabilistic crypto test: replacing the final ciphertext byte with `00` did not always tamper with the ciphertext when that byte was already `00`. The test now deterministically changes the first ciphertext byte to a different value, preserving the authentication-failure assertion without random false negatives.
 - Shared CI run `53154081074` for head `ebad5b1ac6313b1d61614732710aeb8acd5065aa` passed all quality gates. Web API/upload PostgreSQL integration is 68/68 across 11 files; uploads 21/21; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Concurrent upload initialization idempotency — verified
+
+- Source-to-test audit found that two identical initialization requests could both pass the initial idempotency lookup and create separate provider multipart uploads. The first transaction committed; the second hit the unique `media_assets.client_request_id` constraint, compensated its provider upload, but returned 409 despite a usable session already existing.
+- After provider compensation, initialization now performs a narrow fallback lookup for the active UPLOADING Asset + ACTIVE UploadSession for the same `clientRequestId`. If the competing request committed, the loser returns the winner's exact Asset/session response. If no matching active session exists, or the fallback read fails, the original error semantics are preserved.
+- Added a deterministic PostgreSQL integration race test with a StoragePort barrier ensuring both requests pass the initial lookup before multipart creation. Both HTTP requests return 201 with identical response bodies; the database contains exactly one Asset and one UploadSession; the losing provider multipart upload is aborted and the winning upload remains active.
+- Shared CI run `53156363625` for head `${head}` passed all quality gates. Web API/upload PostgreSQL integration is 69/69 across 11 files; uploads 22/22; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
