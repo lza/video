@@ -341,7 +341,9 @@ describe("WP-04 upload and handoff API integration", () => {
       SELECT provider_upload_id FROM upload_sessions
       WHERE id = ${initialized.uploadSessionId}::uuid
     `;
-    const providerUpload = storage.uploads.get(uploadRecord[0]!.provider_upload_id);
+    const providerUpload = storage.uploads.get(
+      uploadRecord[0]!.provider_upload_id,
+    );
     if (providerUpload === undefined) {
       throw new Error("Expected the multipart upload to remain available");
     }
@@ -408,7 +410,8 @@ describe("WP-04 upload and handoff API integration", () => {
     expect((await repeatedAbort.json()).status).toBe("ABORTED");
 
     const repeatedInit = await initializeUpload(
-      post("http://localhost/api/uploads/init",
+      post(
+        "http://localhost/api/uploads/init",
         {
           clientRequestId,
           originalFilename: "abort-retry.mp4",
