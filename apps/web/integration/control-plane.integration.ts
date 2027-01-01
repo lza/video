@@ -747,6 +747,86 @@ describe("WP-04 remaining control-plane routes", () => {
     ).toBe(409);
   });
 
+  it("rolls back ShareLink view consumption when PlaybackTicket persistence fails", async () => {
+    const assetId = await createAsset(
+      "PUBLISHED",
+      "share-playback-ticket-failure.mp4",
+    );
+    await createManifest(assetId, "PUBLIC");
+    const previousCdn = process.env["PUBLIC_CDN_DOMAIN"];
+    process.env["PUBLIC_CDN_DOMAIN"] = "https://cdn.example.test/";
+    const created = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    expect(created.status).toBe(201);
+    const share = await created.json();
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_playback_ticket_insert()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM media_assets
+          WHERE id = NEW.asset_id
+            AND original_filename = 'share-playback-ticket-failure.mp4'
+        ) THEN
+          RAISE EXCEPTION 'injected PlaybackTicket insert failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_playback_ticket_insert
+      BEFORE INSERT ON playback_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_playback_ticket_insert()
+    `;
+
+    try {
+      const failed = await playShare(
+        post(`http://localhost/api/share/${share.token}/play`),
+      );
+      expect(failed.status).toBe(500);
+      const rolledBack = await readSql<
+        { view_count: number; ticket_count: number }[]
+      >`
+        SELECT view_count,
+          (SELECT count(*)::int FROM playback_tickets
+           WHERE asset_id = ${assetId}::uuid) AS ticket_count
+        FROM asset_share_links WHERE id = ${share.shareLinkId}::uuid
+      `;
+      expect(rolledBack[0]).toEqual({ view_count: 0, ticket_count: 0 });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_playback_ticket_insert ON playback_tickets
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_playback_ticket_insert()
+      `;
+    }
+
+    const recovered = await playShare(
+      post(`http://localhost/api/share/${share.token}/play`),
+    );
+    expect(recovered.status).toBe(200);
+    expect((await recovered.json()).viewCount).toBe(1);
+    const committed = await readSql<
+      { view_count: number; ticket_count: number }[]
+    >`
+      SELECT view_count,
+        (SELECT count(*)::int FROM playback_tickets
+         WHERE asset_id = ${assetId}::uuid) AS ticket_count
+      FROM asset_share_links WHERE id = ${share.shareLinkId}::uuid
+    `;
+    expect(committed[0]).toEqual({ view_count: 1, ticket_count: 1 });
+
+    if (previousCdn === undefined) delete process.env["PUBLIC_CDN_DOMAIN"];
+    else process.env["PUBLIC_CDN_DOMAIN"] = previousCdn;
+  });
+
   it("reports Handoff status without exposing its token digest", async () => {
     const created = await createHandoff(
       post("http://localhost/api/handoff/create", {}),

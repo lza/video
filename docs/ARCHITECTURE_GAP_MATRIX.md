@@ -291,3 +291,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - PostgreSQL integration injects failure for retry `START_MASTER`, publish `START_PUBLISHER` and final Worker callback `START_PACKAGER`. All three preceding Asset/Segment state changes roll back with zero event rows; each operation succeeds after removing the trigger.
 - Shared CI run `53159375197` passed on head `885d5cf79e96c103b7e95dd4e3a7125478546b23`; Web API/upload PostgreSQL integration 71/71 across 11 files, control-plane 23/23. GAP-019 remains open pending exhaustive source-to-test reconciliation.
+
+
+### WP-04 ShareLink view-consumption rollback — pending CI
+
+- PlaybackTicket insert failure must roll back the preceding ShareLink view_count increment. PostgreSQL integration now asserts zero consumed views/tickets on failure and exactly one of each after retry.
+- Pending current-head CI. GAP-019 remains open.
