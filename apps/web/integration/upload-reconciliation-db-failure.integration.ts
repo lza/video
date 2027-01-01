@@ -4,21 +4,21 @@ import { storagePort } from "@/server/storage-runtime";
 import { reconcileCompletingUploads } from "../src/server/uploads";
 
 vi.mock("@video/db", () => ({
-  readSql: vi
-    .fn()
-    .mockResolvedValue([
-      {
-        id: "01a2d0b3-3c52-72d9-b52b-0efec660f82b",
-        asset_id: "01a2d0b3-3c52-72d9-b52b-0efec660f82c",
-        object_key: "source/test.mp4",
-        expected_byte_size: "1024",
-        updated_at: new Date("2027-01-01T00:00:00.000Z"),
-      },
-    ]),
+  readSql: vi.fn().mockResolvedValue([
+    {
+      id: "01a2d0b3-3c52-72d9-b52b-0efec660f82b",
+      asset_id: "01a2d0b3-3c52-72d9-b52b-0efec660f82c",
+      object_key: "source/test.mp4",
+      expected_byte_size: "1024",
+      updated_at: new Date("2027-01-01T00:00:00.000Z"),
+    },
+  ]),
   writeSql: Object.assign(vi.fn(), {
-    begin: vi.fn().mockRejectedValue(
-      new Error("simulated reconciliation transaction failure"),
-    ),
+    begin: vi
+      .fn()
+      .mockRejectedValue(
+        new Error("simulated reconciliation transaction failure"),
+      ),
   }),
 }));
 

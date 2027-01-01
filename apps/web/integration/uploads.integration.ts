@@ -575,9 +575,7 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(claimed[0]?.token_digest).not.toBe(handoff.token);
 
     const claimedStatus = await handoffStatus(
-      new NextRequest(
-        `http://localhost/api/handoff/${handoff.token}/status`,
-      ),
+      new NextRequest(`http://localhost/api/handoff/${handoff.token}/status`),
     );
     expect(claimedStatus.status).toBe(200);
     const claimedStatusBody = await claimedStatus.json();
@@ -601,9 +599,7 @@ describe("WP-04 upload and handoff API integration", () => {
     >`SELECT status FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid`;
     expect(ticket[0]?.status).toBe("REVOKED");
     const revokedStatus = await handoffStatus(
-      new NextRequest(
-        `http://localhost/api/handoff/${handoff.token}/status`,
-      ),
+      new NextRequest(`http://localhost/api/handoff/${handoff.token}/status`),
     );
     expect(revokedStatus.status).toBe(200);
     expect((await revokedStatus.json()).status).toBe("REVOKED");
