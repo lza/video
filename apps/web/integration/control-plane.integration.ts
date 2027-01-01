@@ -581,7 +581,9 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(recovered).toHaveLength(3);
     expect(recovered.every((row) => row.event_count === 1)).toBe(true);
     const retryState = recovered.find((row) => row.asset_id === retryAssetId);
-    const publishState = recovered.find((row) => row.asset_id === publishAssetId);
+    const publishState = recovered.find(
+      (row) => row.asset_id === publishAssetId,
+    );
     const workerState = await readSql<{ status: string }[]>`
       SELECT status FROM segments WHERE job_id = ${jobId}::uuid
     `;
