@@ -1123,3 +1123,8 @@ The PostgreSQL integration suite additionally exercises expired ACTIVE session r
 ## WP-04 health probe failure handling addendum (2027-01-01)
 
 The system health endpoint now treats a rejected StoragePort health probe as an unavailable dependency and returns the normal degraded 503 representation rather than allowing an unhandled dependency exception to escape. Integration coverage checks healthy output, cache hits, expiry of the 30-second cache, an explicitly unhealthy provider, and a provider health exception. The upload lifecycle branch suite reached 31 passing tests in Shared CI run 53117459888; the health-probe change remains pending its own CI verification.
+
+
+## WP-04 stale COMPLETING upload reconciliation addendum (2027-01-01)
+
+The health-probe exception handling and healthy/degraded/cache integration tests passed Shared CI run 53118011274. The next integration increment covers the sweeper's stale COMPLETING recovery outcomes: a present source object with matching size finalizes exactly once and emits one START_MASTER event; an absent object remains COMPLETING without being counted as a failure; and a HEAD dependency exception increments the reconciliation failure count while preserving the retryable COMPLETING state. This increment awaits its own CI run.

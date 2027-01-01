@@ -9,6 +9,7 @@ import { GET as getUploadStatus } from "../src/app/api/uploads/status/route";
 import { POST as signUploadParts } from "../src/app/api/uploads/sign-parts/route";
 import { POST as completeUpload } from "../src/app/api/uploads/complete/route";
 import { POST as abortUpload } from "../src/app/api/uploads/abort/route";
+import { POST as runSweeper } from "../src/app/api/cron/sweeper/route";
 import {
   UnavailableStoragePort,
   type StoragePort,
@@ -482,6 +483,94 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     expect(aborted.status).toBe(200);
     expect((await aborted.json()).status).toBe("ABORTED");
+  });
+
+  it("reconciles stale COMPLETING sessions for present, absent and failed objects", async () => {
+    async function createStaleCompletingUpload(filename: string) {
+      const clientRequestId = uuidv7();
+      const response = await initializeUpload(
+        post(
+          "http://localhost/api/uploads/init",
+          {
+            clientRequestId,
+            originalFilename: filename,
+            mimeType: "video/mp4",
+            byteSize: 1024,
+          },
+          { "idempotency-key": clientRequestId },
+        ),
+      );
+      expect(response.status).toBe(201);
+      const initialized = await response.json();
+      const records = await readSql<{ provider_upload_id: string }[]>`
+        SELECT provider_upload_id FROM upload_sessions
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      await writeSql`
+        UPDATE upload_sessions
+        SET status = 'COMPLETING', updated_at = now() - interval '3 minutes'
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      return { ...initialized, providerUploadId: records[0]!.provider_upload_id };
+    }
+
+    const present = await createStaleCompletingUpload("reconcile-present.mp4");
+    const presentUpload = storage.uploads.get(present.providerUploadId);
+    if (presentUpload === undefined) {
+      throw new Error("Expected the present multipart upload to exist");
+    }
+    presentUpload.completed = true;
+    const recovered = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const recoveredBody = await recovered.json();
+    expect(recoveredBody.completingUploadsReconciled).toBe(1);
+    expect(recoveredBody.completingUploadFailures).toBe(0);
+    const recoveredState = await readSql<
+      { session_status: string; asset_status: string; event_count: number }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status,
+             (SELECT count(*)::int FROM outbox_events e
+              WHERE e.aggregate_id = a.id AND e.event_type = 'START_MASTER') AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${present.uploadSessionId}::uuid
+    `;
+    expect(recoveredState[0]).toEqual({
+      session_status: "COMPLETED",
+      asset_status: "TRANSCODING",
+      event_count: 1,
+    });
+
+    const absent = await createStaleCompletingUpload("reconcile-absent.mp4");
+    const notFound = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const notFoundBody = await notFound.json();
+    expect(notFoundBody.completingUploadsReconciled).toBe(0);
+    expect(notFoundBody.completingUploadFailures).toBe(0);
+    const absentState = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${absent.uploadSessionId}::uuid
+    `;
+    expect(absentState[0]?.status).toBe("COMPLETING");
+    await writeSql`
+      UPDATE upload_sessions SET updated_at = now()
+      WHERE id = ${absent.uploadSessionId}::uuid
+    `;
+
+    const failed = await createStaleCompletingUpload("reconcile-failed.mp4");
+    storage.failHeadObject = true;
+    const failedResult = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    storage.failHeadObject = false;
+    const failedBody = await failedResult.json();
+    expect(failedBody.completingUploadsReconciled).toBe(0);
+    expect(failedBody.completingUploadFailures).toBe(1);
+    const failedState = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${failed.uploadSessionId}::uuid
+    `;
+    expect(failedState[0]?.status).toBe("COMPLETING");
   });
 
   it("serializes concurrent handoff claims to one upload session", async () => {

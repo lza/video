@@ -443,3 +443,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 上传生命周期补充测试和文档提交 d1c40f809c98654079ec701010a1d528b4dcd448 的 Shared CI run 53117459888 全部通过：格式、lint、typecheck、Drizzle migration、空 PostgreSQL baseline、shared/DB tests、PostgreSQL integration、Web API/upload integration（31 tests）、coverage、audit、license 和 Next build。
 - 随后发现 system health 对 StoragePort.health() 的异常没有降级处理；本轮修复为将该依赖异常视为 storage unavailable，并补充健康状态、30 秒缓存命中/过期及 provider health throw 的集成验证。该变更随当前提交进入 CI，尚待验证。
 - GAP-019 仍开放；本轮新增证据不代表所有 WP-04 数据库分支已达到 100%。
+
+
+## WP-04 健康探针与 COMPLETING 恢复分支（2027-01-01）
+
+- 健康探针异常降级及健康/缓存测试提交 `daa95613d261af348e16fad198da7050ef2b7328` 的 Shared CI run `53118011274` success；格式、lint、typecheck、migration、PostgreSQL integration、Web integration、coverage、audit、license 和 Next build 全部通过。
+- 当前继续补充 Sweeper 的 stale COMPLETING 恢复分支：对象存在并通过大小校验、对象缺失保持待恢复、HEAD 依赖异常计数但不破坏 COMPLETING 状态。此组测试及相关文档随本提交进入 CI，尚待验证。
+- GAP-019 仍开放，完整 DB branch 100% 尚未声称完成。
