@@ -780,44 +780,42 @@ describe("WP-04 remaining control-plane routes", () => {
     ).toBe(404);
   });
 
-  it(
-    "deletes expired tickets and archives aged completed outbox events",
-    async () => {
-      const expiredPlaybackId = uuidv7();
-      const retainedPlaybackId = uuidv7();
-      const expiredPlaybackDigest = uuidv7().replaceAll('-', '').repeat(2);
-      const retainedPlaybackDigest = uuidv7().replaceAll('-', '').repeat(2);
-      await writeSql`
+  it("deletes expired tickets and archives aged completed outbox events", async () => {
+    const expiredPlaybackId = uuidv7();
+    const retainedPlaybackId = uuidv7();
+    const expiredPlaybackDigest = uuidv7().replaceAll("-", "").repeat(2);
+    const retainedPlaybackDigest = uuidv7().replaceAll("-", "").repeat(2);
+    await writeSql`
         INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
         VALUES
           (${expiredPlaybackId}::uuid, ${uuidv7()}::uuid, ${expiredPlaybackDigest}, now() - interval '1 minute'),
           (${retainedPlaybackId}::uuid, ${uuidv7()}::uuid, ${retainedPlaybackDigest}, now() + interval '1 day')
       `;
 
-      const activeHandoffId = uuidv7();
-      const revokedHandoffId = uuidv7();
-      const claimedHandoffId = uuidv7();
-      await writeSql`
+    const activeHandoffId = uuidv7();
+    const revokedHandoffId = uuidv7();
+    const claimedHandoffId = uuidv7();
+    await writeSql`
         INSERT INTO mobile_handoff_tickets (id, token_digest, status, expires_at)
         VALUES
-          (${activeHandoffId}::uuid, ${uuidv7().replaceAll('-', '').repeat(2)}, 'ACTIVE', now() - interval '1 minute'),
-          (${revokedHandoffId}::uuid, ${uuidv7().replaceAll('-', '').repeat(2)}, 'REVOKED', now() - interval '1 minute'),
-          (${claimedHandoffId}::uuid, ${uuidv7().replaceAll('-', '').repeat(2)}, 'CLAIMED', now() - interval '1 minute')
+          (${activeHandoffId}::uuid, ${uuidv7().replaceAll("-", "").repeat(2)}, 'ACTIVE', now() - interval '1 minute'),
+          (${revokedHandoffId}::uuid, ${uuidv7().replaceAll("-", "").repeat(2)}, 'REVOKED', now() - interval '1 minute'),
+          (${claimedHandoffId}::uuid, ${uuidv7().replaceAll("-", "").repeat(2)}, 'CLAIMED', now() - interval '1 minute')
       `;
 
-      const conflictArchiveId = uuidv7();
-      const newArchiveId = uuidv7();
-      const recentEventId = uuidv7();
-      const conflictAggregateId = uuidv7();
-      const newAggregateId = uuidv7();
-      await writeSql`
+    const conflictArchiveId = uuidv7();
+    const newArchiveId = uuidv7();
+    const recentEventId = uuidv7();
+    const conflictAggregateId = uuidv7();
+    const newAggregateId = uuidv7();
+    await writeSql`
         INSERT INTO outbox_history_archive
           (id, aggregate_id, event_type, payload, original_created_at, archived_at)
         VALUES
           (${conflictArchiveId}::uuid, ${conflictAggregateId}::uuid, 'TEST_ARCHIVE', '{}'::jsonb,
            now() - interval '9 days', now() - interval '1 day')
       `;
-      await writeSql`
+    await writeSql`
         INSERT INTO outbox_events
           (id, aggregate_id, event_type, payload, status, created_at, processed_at)
         VALUES
@@ -829,43 +827,42 @@ describe("WP-04 remaining control-plane routes", () => {
            'COMPLETED', now() - interval '2 days', now() - interval '1 day')
       `;
 
-      const response = await runSweeper(
-        post("http://localhost/api/cron/sweeper"),
-      );
-      expect(response.status).toBe(200);
-      const body = await response.json();
-      expect(body.playbackTicketsDeleted).toBe(1);
-      expect(body.handoffTicketsDeleted).toBe(2);
-      expect(body.outboxEventsArchived).toBe(2);
+    const response = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.playbackTicketsDeleted).toBe(1);
+    expect(body.handoffTicketsDeleted).toBe(2);
+    expect(body.outboxEventsArchived).toBe(2);
 
-      const playback = await readSql<{ id: string }[]>`
+    const playback = await readSql<{ id: string }[]>`
         SELECT id FROM playback_tickets
         WHERE id = ANY(${[expiredPlaybackId, retainedPlaybackId]}::uuid[])
         ORDER BY id
       `;
-      expect(playback.map((row) => row.id)).toEqual([retainedPlaybackId]);
-      const handoff = await readSql<{ id: string }[]>`
+    expect(playback.map((row) => row.id)).toEqual([retainedPlaybackId]);
+    const handoff = await readSql<{ id: string }[]>`
         SELECT id FROM mobile_handoff_tickets
         WHERE id = ANY(${[activeHandoffId, revokedHandoffId, claimedHandoffId]}::uuid[])
         ORDER BY id
       `;
-      expect(handoff.map((row) => row.id)).toEqual([claimedHandoffId]);
-      const outbox = await readSql<{ id: string }[]>`
+    expect(handoff.map((row) => row.id)).toEqual([claimedHandoffId]);
+    const outbox = await readSql<{ id: string }[]>`
         SELECT id FROM outbox_events
         WHERE id = ANY(${[conflictArchiveId, newArchiveId, recentEventId]}::uuid[])
         ORDER BY id
       `;
-      expect(outbox.map((row) => row.id)).toEqual([recentEventId]);
-      const archive = await readSql<{ id: string; refreshed: boolean }[]>`
+    expect(outbox.map((row) => row.id)).toEqual([recentEventId]);
+    const archive = await readSql<{ id: string; refreshed: boolean }[]>`
         SELECT id, archived_at > now() - interval '1 minute' AS refreshed
         FROM outbox_history_archive
         WHERE id = ANY(${[conflictArchiveId, newArchiveId]}::uuid[])
         ORDER BY id
       `;
-      expect(archive).toHaveLength(2);
-      expect(archive.every((row) => row.refreshed)).toBe(true);
-    },
-  );
+    expect(archive).toHaveLength(2);
+    expect(archive.every((row) => row.refreshed)).toBe(true);
+  });
 
   it("reconciles expired uploads and retries failed storage cleanup", async () => {
     const empty = await runSweeper(post("http://localhost/api/cron/sweeper"));
