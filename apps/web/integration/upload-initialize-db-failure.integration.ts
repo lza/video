@@ -2,29 +2,23 @@ import { NextRequest } from "next/server";
 import { expect, it, vi } from "vitest";
 import { readSql, writeSql } from "@video/db";
 import { POST as initializeUpload } from "../src/app/api/uploads/init/route";
-import { storagePort } from "../src/server/storage-runtime";
+import { storagePort } from "@/server/storage-runtime";
 
 vi.mock("@video/db", () => ({
   readSql: vi.fn().mockResolvedValue([]),
   writeSql: Object.assign(vi.fn(), {
-    begin: vi
-      .fn()
-      .mockRejectedValue(
-        new Error("simulated upload persistence failure"),
-      ),
+    begin: vi.fn().mockRejectedValue(new Error("database failure")),
   }),
 }));
 
-vi.mock("../src/server/storage-runtime", () => ({
+vi.mock("@/server/storage-runtime", () => ({
   storagePort: {
-    createMultipart: vi.fn().mockResolvedValue({
-      uploadId: "provider-upload-123",
-    }),
+    createMultipart: vi.fn().mockResolvedValue({ uploadId: "provider-upload" }),
     abortMultipart: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
-function request() {
+const makeRequest = () => {
   const clientRequestId = "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a45";
   return new NextRequest("http://localhost/api/uploads/init", {
     method: "POST",
@@ -40,32 +34,29 @@ function request() {
       byteSize: 1024,
     }),
   });
-}
+};
 
-it("aborts provider upload after persistence failure", async () => {
-  const response = await initializeUpload(request());
+it("compensates provider upload when persistence fails", async () => {
+  const compensated = await initializeUpload(makeRequest());
 
-  expect(response.status).toBe(409);
-  expect((await response.json()).error.code).toBe("CONFLICT");
+  expect(compensated.status).toBe(409);
+  expect((await compensated.json()).error.code).toBe("CONFLICT");
   expect(readSql).toHaveBeenCalledTimes(1);
   expect(writeSql.begin).toHaveBeenCalledTimes(1);
   expect(storagePort.createMultipart).toHaveBeenCalledTimes(1);
   expect(storagePort.abortMultipart).toHaveBeenCalledWith({
     bucketPurpose: "SOURCE",
     objectKey: expect.stringMatching(/^assets\//),
-    uploadId: "provider-upload-123",
+    uploadId: "provider-upload",
   });
-});
 
-it("preserves conflict when provider compensation fails", async () => {
   vi.mocked(storagePort.abortMultipart).mockRejectedValueOnce(
-    new Error("simulated provider abort failure"),
+    new Error("provider abort failure"),
   );
+  const compensationFailed = await initializeUpload(makeRequest());
 
-  const response = await initializeUpload(request());
-
-  expect(response.status).toBe(409);
-  expect((await response.json()).error.code).toBe("CONFLICT");
-  expect(writeSql.begin).toHaveBeenCalledTimes(1);
-  expect(storagePort.abortMultipart).toHaveBeenCalledTimes(1);
+  expect(compensationFailed.status).toBe(409);
+  expect((await compensationFailed.json()).error.code).toBe("CONFLICT");
+  expect(writeSql.begin).toHaveBeenCalledTimes(2);
+  expect(storagePort.abortMultipart).toHaveBeenCalledTimes(2);
 });
