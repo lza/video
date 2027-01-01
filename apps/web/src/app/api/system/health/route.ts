@@ -39,4 +39,4 @@ export const GET = withApiHandler(async () => {
     status: healthy ? 200 : 503,
     headers: { "cache-control": "no-store" },
   });
-});
+}, { rateLimit: { limit: 40, windowMs: 60_000 } });
