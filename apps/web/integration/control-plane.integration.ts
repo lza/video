@@ -65,10 +65,7 @@ class ControlPlaneStoragePort implements StoragePort {
     this.abortedUploadIds.push(input.uploadId);
   }
   async headObject(input: Parameters<StoragePort["headObject"]>[0]) {
-    if (
-      this.failHeadObject ||
-      this.failedHeadObjectKeys.has(input.objectKey)
-    ) {
+    if (this.failHeadObject || this.failedHeadObjectKeys.has(input.objectKey)) {
       throw new Error("Head object failed");
     }
     return {
