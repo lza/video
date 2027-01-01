@@ -1951,7 +1951,15 @@
     "public.asset_status": {
       "name": "asset_status",
       "schema": "public",
-      "values": ["UPLOADING", "ABORTED", "TRANSCODING", "FAILED", "REVIEW_READY", "PUBLISHING", "PUBLISHED"]
+      "values": [
+        "UPLOADING",
+        "ABORTED",
+        "TRANSCODING",
+        "FAILED",
+        "REVIEW_READY",
+        "PUBLISHING",
+        "PUBLISHED"
+      ]
     },
     "public.outbox_status": {
       "name": "outbox_status",
@@ -1971,7 +1979,16 @@
     "public.resource_type": {
       "name": "resource_type",
       "schema": "public",
-      "values": ["VIDEO_SOURCE", "AUDIO_SOURCE", "SUBTITLE_SOURCE", "VIDEO_MANIFEST", "AUDIO_TRACK", "SUBTITLE", "VISUAL", "OTHER"]
+      "values": [
+        "VIDEO_SOURCE",
+        "AUDIO_SOURCE",
+        "SUBTITLE_SOURCE",
+        "VIDEO_MANIFEST",
+        "AUDIO_TRACK",
+        "SUBTITLE",
+        "VISUAL",
+        "OTHER"
+      ]
     },
     "public.segment_status": {
       "name": "segment_status",
@@ -2021,7 +2038,15 @@
     "public.upload_session_status": {
       "name": "upload_session_status",
       "schema": "public",
-      "values": ["ACTIVE", "COMPLETING", "COMPLETED", "ABORTING", "ABORTED", "EXPIRED", "FAILED"]
+      "values": [
+        "ACTIVE",
+        "COMPLETING",
+        "COMPLETED",
+        "ABORTING",
+        "ABORTED",
+        "EXPIRED",
+        "FAILED"
+      ]
     }
   },
   "schemas": {},

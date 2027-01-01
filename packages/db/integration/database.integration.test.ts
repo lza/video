@@ -52,10 +52,14 @@ describe("PostgreSQL 16 persistence invariants", () => {
       FROM pg_extension WHERE extname = 'pg_trgm'`;
     expect(extensions.map((row) => row.extname)).toContain("pg_trgm");
 
-    const uploadColumns = await sql<{ column_name: string }[]>`SELECT column_name
+    const uploadColumns = await sql<
+      { column_name: string }[]
+    >`SELECT column_name
       FROM information_schema.columns
       WHERE table_schema = current_schema() AND table_name = 'upload_sessions'`;
-    expect(uploadColumns.map((row) => row.column_name)).toContain("provider_upload_id");
+    expect(uploadColumns.map((row) => row.column_name)).toContain(
+      "provider_upload_id",
+    );
     expect(uploadColumns.map((row) => row.column_name)).toContain("expires_at");
 
     const shareColumns = await sql<{ column_name: string }[]>`SELECT column_name
@@ -64,17 +68,29 @@ describe("PostgreSQL 16 persistence invariants", () => {
     expect(shareColumns.map((row) => row.column_name)).toContain("max_views");
     expect(shareColumns.map((row) => row.column_name)).toContain("view_count");
 
-    const playbackColumns = await sql<{ column_name: string }[]>`SELECT column_name
+    const playbackColumns = await sql<
+      { column_name: string }[]
+    >`SELECT column_name
       FROM information_schema.columns
       WHERE table_schema = current_schema() AND table_name = 'playback_tickets'`;
-    expect(playbackColumns.map((row) => row.column_name)).not.toContain("status");
-    expect(playbackColumns.map((row) => row.column_name)).not.toContain("consumed_at");
+    expect(playbackColumns.map((row) => row.column_name)).not.toContain(
+      "status",
+    );
+    expect(playbackColumns.map((row) => row.column_name)).not.toContain(
+      "consumed_at",
+    );
 
-    const outboxColumns = await sql<{ column_name: string }[]>`SELECT column_name
+    const outboxColumns = await sql<
+      { column_name: string }[]
+    >`SELECT column_name
       FROM information_schema.columns
       WHERE table_schema = current_schema() AND table_name = 'outbox_events'`;
-    expect(outboxColumns.map((row) => row.column_name)).toContain("lease_token");
-    expect(outboxColumns.map((row) => row.column_name)).toContain("lease_expires_at");
+    expect(outboxColumns.map((row) => row.column_name)).toContain(
+      "lease_token",
+    );
+    expect(outboxColumns.map((row) => row.column_name)).toContain(
+      "lease_expires_at",
+    );
 
     const archiveColumns = await sql<
       { column_name: string }[]

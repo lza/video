@@ -16,7 +16,14 @@ type UploadSignInput = ReturnType<typeof uploadSignPartsRequestSchema.parse>;
 type UploadCompleteInput = ReturnType<typeof uploadCompleteRequestSchema.parse>;
 type UploadAbortInput = ReturnType<typeof uploadAbortRequestSchema.parse>;
 
-const allowedExtensions = new Set([".mp4", ".mov", ".mkv", ".webm", ".m4v", ".ts"]);
+const allowedExtensions = new Set([
+  ".mp4",
+  ".mov",
+  ".mkv",
+  ".webm",
+  ".m4v",
+  ".ts",
+]);
 const allowedMimeTypes = new Set([
   "video/mp4",
   "video/quicktime",
@@ -31,7 +38,11 @@ function getExtension(filename: string): string {
   const dot = basename.lastIndexOf(".");
   const extension = dot >= 0 ? basename.slice(dot).toLowerCase() : "";
   if (!allowedExtensions.has(extension)) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Unsupported video file extension");
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Unsupported video file extension",
+    );
   }
   return extension;
 }
@@ -47,9 +58,16 @@ function normalizeEtag(value: string): string {
   return value.trim().replace(/^"+|"+$/g, "");
 }
 
-export async function initializeUpload(input: UploadInitInput, idempotencyKey: string | null) {
+export async function initializeUpload(
+  input: UploadInitInput,
+  idempotencyKey: string | null,
+) {
   if (idempotencyKey !== input.clientRequestId) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Idempotency-Key must match clientRequestId");
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Idempotency-Key must match clientRequestId",
+    );
   }
   if (!allowedMimeTypes.has(input.mimeType.toLowerCase())) {
     throw new ApiError(400, "VALIDATION_ERROR", "Unsupported video MIME type");
@@ -59,13 +77,24 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
     SELECT id, status FROM media_assets WHERE client_request_id = ${input.clientRequestId}::uuid LIMIT 1
   `;
   if (existing[0] !== undefined) {
-    const session = await readSql<{ id: string; expires_at: Date; part_size_bytes: string; expected_part_count: number }[]>`
+    const session = await readSql<
+      {
+        id: string;
+        expires_at: Date;
+        part_size_bytes: string;
+        expected_part_count: number;
+      }[]
+    >`
       SELECT id, expires_at, part_size_bytes, expected_part_count
       FROM upload_sessions WHERE asset_id = ${existing[0].id}::uuid AND status = 'ACTIVE'
       ORDER BY created_at DESC LIMIT 1
     `;
     if (existing[0].status !== "UPLOADING" || session[0] === undefined) {
-      throw new ApiError(409, "CONFLICT", "Idempotency key is already associated with a non-active upload");
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Idempotency key is already associated with a non-active upload",
+      );
     }
     return {
       assetId: existing[0].id,
@@ -93,7 +122,11 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
       contentType: input.mimeType,
     }));
   } catch {
-    throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Object storage is unavailable");
+    throw new ApiError(
+      503,
+      "DEPENDENCY_UNAVAILABLE",
+      "Object storage is unavailable",
+    );
   }
 
   try {
@@ -109,7 +142,11 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
           RETURNING id
         `;
         if (claimed.length !== 1) {
-          throw new ApiError(409, "CONFLICT", "Handoff ticket is expired or already claimed");
+          throw new ApiError(
+            409,
+            "CONFLICT",
+            "Handoff ticket is expired or already claimed",
+          );
         }
       }
 
@@ -150,7 +187,11 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
       // The sweeper reconciles orphaned multipart uploads by session metadata.
     }
     if (error instanceof ApiError) throw error;
-    throw new ApiError(409, "CONFLICT", "Upload initialization could not be committed");
+    throw new ApiError(
+      409,
+      "CONFLICT",
+      "Upload initialization could not be committed",
+    );
   }
 
   return {
@@ -163,24 +204,27 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
 }
 
 async function loadActiveSession(uploadSessionId: string) {
-  const rows = await readSql<{
-    id: string;
-    asset_id: string;
-    source_resource_id: string;
-    object_key: string;
-    provider_upload_id: string;
-    status: string;
-    part_size_bytes: string;
-    expected_byte_size: string;
-    expected_part_count: number;
-    expires_at: Date;
-  }[]>`
+  const rows = await readSql<
+    {
+      id: string;
+      asset_id: string;
+      source_resource_id: string;
+      object_key: string;
+      provider_upload_id: string;
+      status: string;
+      part_size_bytes: string;
+      expected_byte_size: string;
+      expected_part_count: number;
+      expires_at: Date;
+    }[]
+  >`
     SELECT id, asset_id, source_resource_id, object_key, provider_upload_id,
            status, part_size_bytes, expected_byte_size, expected_part_count, expires_at
     FROM upload_sessions WHERE id = ${uploadSessionId}::uuid LIMIT 1
   `;
   const session = rows[0];
-  if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
+  if (session === undefined)
+    throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   if (session.status !== "ACTIVE" || session.expires_at <= new Date()) {
     throw new ApiError(409, "CONFLICT", "Upload session is no longer active");
   }
@@ -188,17 +232,19 @@ async function loadActiveSession(uploadSessionId: string) {
 }
 
 export async function getUploadStatus(uploadSessionId: string) {
-  const rows = await readSql<{
-    id: string;
-    asset_id: string;
-    status: string;
-    part_size_bytes: string;
-    expected_byte_size: string;
-    expected_part_count: number;
-    expires_at: Date;
-    asset_status: string;
-    progress_percent: number;
-  }[]>`
+  const rows = await readSql<
+    {
+      id: string;
+      asset_id: string;
+      status: string;
+      part_size_bytes: string;
+      expected_byte_size: string;
+      expected_part_count: number;
+      expires_at: Date;
+      asset_status: string;
+      progress_percent: number;
+    }[]
+  >`
     SELECT s.id, s.asset_id, s.status, s.part_size_bytes, s.expected_byte_size,
            s.expected_part_count, s.expires_at, a.status AS asset_status,
            a.progress_percent
@@ -207,7 +253,8 @@ export async function getUploadStatus(uploadSessionId: string) {
     WHERE s.id = ${uploadSessionId}::uuid LIMIT 1
   `;
   const session = rows[0];
-  if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
+  if (session === undefined)
+    throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   return {
     uploadSessionId: session.id,
     assetId: session.asset_id,
@@ -224,20 +271,26 @@ export async function getUploadStatus(uploadSessionId: string) {
 export async function signUploadParts(input: UploadSignInput) {
   const session = await loadActiveSession(input.uploadSessionId);
   if (input.partNumbers.some((part) => part > session.expected_part_count)) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Part number exceeds upload session bounds");
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Part number exceeds upload session bounds",
+    );
   }
   const expiresAt = new Date(Date.now() + 5 * 60_000);
-  const parts = await Promise.all(input.partNumbers.map(async (partNumber) => ({
-    partNumber,
-    url: await storagePort.signUploadPart({
-      bucketPurpose: "SOURCE",
-      objectKey: session.object_key,
-      uploadId: session.provider_upload_id,
+  const parts = await Promise.all(
+    input.partNumbers.map(async (partNumber) => ({
       partNumber,
-      expiresInSeconds: 300,
-    }),
-    expiresAt: expiresAt.toISOString(),
-  })));
+      url: await storagePort.signUploadPart({
+        bucketPurpose: "SOURCE",
+        objectKey: session.object_key,
+        uploadId: session.provider_upload_id,
+        partNumber,
+        expiresInSeconds: 300,
+      }),
+      expiresAt: expiresAt.toISOString(),
+    })),
+  );
   return { uploadSessionId: session.id, parts };
 }
 
@@ -260,7 +313,11 @@ async function finalizeCompletedUpload(session: {
         SELECT status FROM upload_sessions WHERE id = ${session.id}::uuid
       `;
       if (current[0]?.status === "COMPLETED") return;
-      throw new ApiError(409, "CONFLICT", "Upload session state changed during completion");
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Upload session state changed during completion",
+      );
     }
 
     const changed = await tx<{ id: string }[]>`
@@ -273,7 +330,11 @@ async function finalizeCompletedUpload(session: {
         SELECT status FROM media_assets WHERE id = ${session.asset_id}::uuid
       `;
       if (current[0]?.status !== "TRANSCODING") {
-        throw new ApiError(409, "CONFLICT", "Asset state changed during upload completion");
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Asset state changed during upload completion",
+        );
       }
     }
 
@@ -296,27 +357,38 @@ async function finalizeCompletedUpload(session: {
 }
 
 export async function completeUpload(input: UploadCompleteInput) {
-  const rows = await readSql<{
-    id: string;
-    asset_id: string;
-    object_key: string;
-    provider_upload_id: string;
-    status: string;
-    expected_byte_size: string;
-    expected_part_count: number;
-    expires_at: Date;
-  }[]>`
+  const rows = await readSql<
+    {
+      id: string;
+      asset_id: string;
+      object_key: string;
+      provider_upload_id: string;
+      status: string;
+      expected_byte_size: string;
+      expected_part_count: number;
+      expires_at: Date;
+    }[]
+  >`
     SELECT id, asset_id, object_key, provider_upload_id, status,
            expected_byte_size, expected_part_count, expires_at
     FROM upload_sessions WHERE id = ${input.uploadSessionId}::uuid LIMIT 1
   `;
   const session = rows[0];
-  if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
+  if (session === undefined)
+    throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   if (session.status === "COMPLETED") {
-    return { assetId: session.asset_id, status: "TRANSCODING" as const, alreadyCompleted: true };
+    return {
+      assetId: session.asset_id,
+      status: "TRANSCODING" as const,
+      alreadyCompleted: true,
+    };
   }
   if (session.status !== "ACTIVE" && session.status !== "COMPLETING") {
-    throw new ApiError(409, "CONFLICT", "Upload session is no longer completable");
+    throw new ApiError(
+      409,
+      "CONFLICT",
+      "Upload session is no longer completable",
+    );
   }
   if (session.expires_at <= new Date() && session.status === "ACTIVE") {
     throw new ApiError(409, "CONFLICT", "Upload session has expired");
@@ -329,13 +401,19 @@ export async function completeUpload(input: UploadCompleteInput) {
     });
     if (existingObject.exists) {
       if (existingObject.byteSize !== Number(session.expected_byte_size)) {
-        throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Completed source object failed integrity verification");
+        throw new ApiError(
+          503,
+          "DEPENDENCY_UNAVAILABLE",
+          "Completed source object failed integrity verification",
+        );
       }
       return finalizeCompletedUpload(session);
     }
   }
 
-  const submitted = [...input.parts].sort((a, b) => a.partNumber - b.partNumber);
+  const submitted = [...input.parts].sort(
+    (a, b) => a.partNumber - b.partNumber,
+  );
   const actualParts = await storagePort.listParts({
     bucketPurpose: "SOURCE",
     objectKey: session.object_key,
@@ -347,12 +425,17 @@ export async function completeUpload(input: UploadCompleteInput) {
     actual.length === session.expected_part_count &&
     actualBytes === Number(session.expected_byte_size) &&
     submitted.length === actual.length &&
-    submitted.every((part, index) =>
-      part.partNumber === actual[index]?.partNumber &&
-      normalizeEtag(part.etag) === normalizeEtag(actual[index]?.etag ?? ""),
+    submitted.every(
+      (part, index) =>
+        part.partNumber === actual[index]?.partNumber &&
+        normalizeEtag(part.etag) === normalizeEtag(actual[index]?.etag ?? ""),
     );
   if (!valid) {
-    throw new ApiError(409, "CONFLICT", "Uploaded parts do not match the expected object");
+    throw new ApiError(
+      409,
+      "CONFLICT",
+      "Uploaded parts do not match the expected object",
+    );
   }
 
   if (session.status === "ACTIVE") {
@@ -362,7 +445,11 @@ export async function completeUpload(input: UploadCompleteInput) {
       RETURNING id
     `;
     if (claimed.length !== 1) {
-      throw new ApiError(409, "CONFLICT", "Upload session is being completed or aborted");
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Upload session is being completed or aborted",
+      );
     }
   }
 
@@ -381,7 +468,11 @@ export async function completeUpload(input: UploadCompleteInput) {
       })),
     });
     if (completed.etag.trim().length === 0) {
-      throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Object storage returned an invalid completion result");
+      throw new ApiError(
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+        "Object storage returned an invalid completion result",
+      );
     }
     head = await storagePort.headObject({
       bucketPurpose: "SOURCE",
@@ -389,20 +480,29 @@ export async function completeUpload(input: UploadCompleteInput) {
     });
   }
   if (!head.exists || head.byteSize !== Number(session.expected_byte_size)) {
-    throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Completed source object failed integrity verification");
+    throw new ApiError(
+      503,
+      "DEPENDENCY_UNAVAILABLE",
+      "Completed source object failed integrity verification",
+    );
   }
 
   return finalizeCompletedUpload(session);
 }
 
-export async function reconcileCompletingUploads(): Promise<{ completed: number; failed: number }> {
-  const sessions = await readSql<{
-    id: string;
-    asset_id: string;
-    object_key: string;
-    expected_byte_size: string;
-    updated_at: Date;
-  }[]>`
+export async function reconcileCompletingUploads(): Promise<{
+  completed: number;
+  failed: number;
+}> {
+  const sessions = await readSql<
+    {
+      id: string;
+      asset_id: string;
+      object_key: string;
+      expected_byte_size: string;
+      updated_at: Date;
+    }[]
+  >`
     SELECT id, asset_id, object_key, expected_byte_size, updated_at
     FROM upload_sessions
     WHERE status = 'COMPLETING' AND updated_at <= now() - interval '2 minutes'
@@ -429,15 +529,29 @@ export async function reconcileCompletingUploads(): Promise<{ completed: number;
 }
 
 export async function abortUpload(input: UploadAbortInput) {
-  const rows = await readSql<{ id: string; asset_id: string; object_key: string; provider_upload_id: string; status: string }[]>`
+  const rows = await readSql<
+    {
+      id: string;
+      asset_id: string;
+      object_key: string;
+      provider_upload_id: string;
+      status: string;
+    }[]
+  >`
     SELECT id, asset_id, object_key, provider_upload_id, status
     FROM upload_sessions WHERE id = ${input.uploadSessionId}::uuid LIMIT 1
   `;
   const session = rows[0];
-  if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
-  if (session.status === "ABORTED") return { uploadSessionId: session.id, status: "ABORTED" as const };
+  if (session === undefined)
+    throw new ApiError(404, "NOT_FOUND", "Upload session not found");
+  if (session.status === "ABORTED")
+    return { uploadSessionId: session.id, status: "ABORTED" as const };
   if (session.status === "COMPLETED" || session.status === "COMPLETING") {
-    throw new ApiError(409, "CONFLICT", "Completed or completing uploads cannot be aborted");
+    throw new ApiError(
+      409,
+      "CONFLICT",
+      "Completed or completing uploads cannot be aborted",
+    );
   }
 
   if (session.status === "ACTIVE") {
@@ -446,7 +560,12 @@ export async function abortUpload(input: UploadAbortInput) {
       WHERE id = ${session.id}::uuid AND status = 'ACTIVE'
       RETURNING id
     `;
-    if (claimed.length !== 1) throw new ApiError(409, "CONFLICT", "Upload session state changed before abort");
+    if (claimed.length !== 1)
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Upload session state changed before abort",
+      );
   }
   try {
     await storagePort.abortMultipart({
@@ -455,7 +574,11 @@ export async function abortUpload(input: UploadAbortInput) {
       uploadId: session.provider_upload_id,
     });
   } catch {
-    throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Upload cleanup is pending");
+    throw new ApiError(
+      503,
+      "DEPENDENCY_UNAVAILABLE",
+      "Upload cleanup is pending",
+    );
   }
   await writeSql.begin(async (tx) => {
     await tx`
