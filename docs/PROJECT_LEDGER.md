@@ -429,3 +429,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 最终核对：Shared CI run `53110712003` success；分支 head `972f493749a724ad7da15b1d9b54b9b00a2bf28d`。PR #17 Open / Draft；23/23 API Route Handler 有直接 integration import，Web PostgreSQL integration 30 tests 全部通过。尚未宣称全部 DB branch 100% 完成。
+
+ 
+## WP-04 上传生命周期分支审计增量（2027-01-01）
+
+- 本轮在 `apps/web/integration/uploads.integration.ts` 增加过期 ACTIVE Session、ABORTED 幂等重放、终止幂等键重放及 COMPLETING 对象已存在恢复路径的 PostgreSQL 集成断言。
+- 过期签名/完成请求要求 HTTP 409 且 Session/Asset 状态保持不变；重复 Abort 要求稳定返回 ABORTED；COMPLETING 恢复要求走已存在对象的 HEAD 校验路径并完成状态/Outbox 持久化。
+- 本轮代码与文档变更作为一个完整提交交付；对应 Shared CI 结果待提交后核验。GAP-019 仍开放，不宣称 DB branch 100%。

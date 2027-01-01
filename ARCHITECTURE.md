@@ -1113,3 +1113,8 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 最新文档提交 Shared CI run `53110483205`（head `50c9f8f1a833a77adcfcfb08d286be144d153d5d`）全部通过。当前 23 个 API Route Handler 均有直接集成测试入口；Web PostgreSQL integration 30 tests 全部通过。该结果不等于全部 DB branch 100% 已验收，剩余差距仍按 GAP-019 明确追踪。
+
+ 
+## WP-04 upload-session branch audit addendum (2027-01-01)
+
+The PostgreSQL integration suite additionally exercises expired ACTIVE session rejection without state mutation, idempotent repeat-abort behavior for ABORTED sessions, conflict on replaying an idempotency key after the upload is terminal, and recovery of a COMPLETING session when the expected source object already exists and passes the byte-size check. These are incremental branch proofs only; they do not establish complete WP-04 database-branch coverage. GAP-019 remains open until the remaining route/service branches are audited and backed by CI evidence.

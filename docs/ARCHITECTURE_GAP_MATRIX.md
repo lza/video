@@ -203,3 +203,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 当前分支最终核对：Shared CI run `53110712003` success；PR #17 仍 Open / Draft。23 个 API Route Handler 与 23 个直接集成测试入口一一对应；Web PostgreSQL integration 30 tests 全部通过。完整 DB branch 100% 尚未声称完成。
+
+ 
+### WP-04 上传生命周期分支审计增量（2027-01-01）
+
+- 在原有 PostgreSQL 上传集成套件中补充三类边界验证：过期 ACTIVE Session 的签名/完成请求均返回 409 且数据库仍保持 ACTIVE/UPLOADING，随后显式 Abort 完成清理；ABORTED Session 的重复 Abort 保持幂等，已终止幂等键重放返回 409；COMPLETING Session 在对象已存在且大小正确时通过 HEAD-object 恢复分支完成数据库状态与 START_MASTER Outbox 事件。
+- 这些用例扩展了 upload-session 状态机的 DB-backed HTTP + 状态断言；它们不构成整个 WP-04 所有数据库分支 100% 覆盖的证明。完整分支覆盖仍需以源码逐分支盘点及最终 CI 证据确认。

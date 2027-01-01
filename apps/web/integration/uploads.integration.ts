@@ -337,6 +337,15 @@ describe("WP-04 upload and handoff API integration", () => {
       ).status,
     ).toBe(503);
     storage.failCompleteMultipart = false;
+    const uploadRecord = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const providerUpload = storage.uploads.get(uploadRecord[0]!.provider_upload_id);
+    if (providerUpload === undefined) {
+      throw new Error("Expected the multipart upload to remain available");
+    }
+    providerUpload.completed = true;
     const recovered = await completeUpload(
       post("http://localhost/api/uploads/complete", completionBody),
     );
@@ -389,6 +398,86 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     expect(retried.status).toBe(200);
     expect((await retried.json()).status).toBe("ABORTED");
+
+    const repeatedAbort = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(repeatedAbort.status).toBe(200);
+    expect((await repeatedAbort.json()).status).toBe("ABORTED");
+
+    const repeatedInit = await initializeUpload(
+      post("http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "abort-retry.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(repeatedInit.status).toBe(409);
+  });
+
+  it("rejects expired ACTIVE sessions without mutating upload state", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post("http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "expired-upload.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    await writeSql`
+      UPDATE upload_sessions
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+
+    const signResponse = await signUploadParts(
+      post("http://localhost/api/uploads/sign-parts", {
+        uploadSessionId: initialized.uploadSessionId,
+        partNumbers: [1],
+      }),
+    );
+    expect(signResponse.status).toBe(409);
+
+    const completeResponse = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(completeResponse.status).toBe(409);
+
+    const state = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(state[0]).toEqual({
+      session_status: "ACTIVE",
+      asset_status: "UPLOADING",
+    });
+
+    const aborted = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(aborted.status).toBe(200);
+    expect((await aborted.json()).status).toBe("ABORTED");
   });
 
   it("serializes concurrent handoff claims to one upload session", async () => {
