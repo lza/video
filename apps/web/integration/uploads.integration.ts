@@ -853,6 +853,84 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(sessions[0]?.count).toBe(1);
   });
 
+  it("rolls back a Handoff claim when upload initialization persistence fails", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const previousUploadIds = new Set(storage.uploads.keys());
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_handoff_asset_insert()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF NEW.original_filename = 'wp04-handoff-claim-rollback.mp4' THEN
+          RAISE EXCEPTION 'injected upload asset persistence failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_handoff_asset_insert
+      BEFORE INSERT ON media_assets
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_handoff_asset_insert()
+    `;
+    try {
+      const response = await initializeUpload(
+        post(
+          "http://localhost/api/uploads/init",
+          {
+            clientRequestId,
+            originalFilename: "wp04-handoff-claim-rollback.mp4",
+            mimeType: "video/mp4",
+            byteSize: 1024,
+            handoffToken: handoff.token,
+          },
+          { "idempotency-key": clientRequestId },
+        ),
+      );
+      expect(response.status).toBe(409);
+      expect((await response.json()).error.code).toBe("CONFLICT");
+
+      const ticket = await readSql<
+        { status: string; claimed_asset_id: string | null }[]
+      >`
+        SELECT status, claimed_asset_id
+        FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid
+      `;
+      expect(ticket[0]).toEqual({
+        status: "ACTIVE",
+        claimed_asset_id: null,
+      });
+
+      const persisted = await readSql<{ asset_count: number; session_count: number }[]>`
+        SELECT
+          (SELECT count(*)::int FROM media_assets
+           WHERE client_request_id = ${clientRequestId}::uuid) AS asset_count,
+          (SELECT count(*)::int FROM upload_sessions s
+           JOIN media_assets a ON a.id = s.asset_id
+           WHERE a.client_request_id = ${clientRequestId}::uuid) AS session_count
+      `;
+      expect(persisted[0]).toEqual({ asset_count: 0, session_count: 0 });
+
+      const compensated = [...storage.uploads.entries()].filter(
+        ([uploadId]) => !previousUploadIds.has(uploadId),
+      );
+      expect(compensated).toHaveLength(1);
+      expect(compensated[0]?.[1].aborted).toBe(true);
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_handoff_asset_insert ON media_assets
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_handoff_asset_insert()
+      `;
+    }
+  });
+
   it("consumes a claimed Handoff ticket atomically with upload completion", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
