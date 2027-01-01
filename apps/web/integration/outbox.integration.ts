@@ -128,6 +128,24 @@ describe("WP-04 Outbox lease integration", () => {
     );
   });
 
+  it("returns no claims when pending work is not yet due", async () => {
+    const id = await insertPendingEvent();
+    await writeSql`
+      UPDATE outbox_events
+      SET next_attempt_at = now() + interval '1 day'
+      WHERE id = ${id}::uuid
+    `;
+
+    const claimed = await claimOutboxBatch(1);
+    expect(claimed).toEqual([]);
+    const rows = await readSql<
+      { status: string; attempts: number }[]
+    >`
+      SELECT status, attempts FROM outbox_events WHERE id = ${id}::uuid
+    `;
+    expect(rows[0]).toEqual({ status: "PENDING", attempts: 0 });
+  });
+
   it("dispatches ready events and marks them completed", async () => {
     const id = await insertPendingEvent();
     const dispatched: string[] = [];
