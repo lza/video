@@ -108,3 +108,16 @@ WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHIT
 | GAP-020 | 保持 `ubuntu-24.04` hosted runner；CI 新增 shared package test gate | 实现待验证 | frozen install、format、lint、typecheck、shared tests、DB tests、integration、coverage、audit、license、Next build 全绿 |
 
 WP-03 是当前唯一开放工作包；WP-04 不得提前启动。工作包状态仅在正式 PR 合并且对应 Shared CI 全绿后更新为完成。
+
+
+## WP-03 最终验收状态（2027-01-01）
+
+| GAP | 验收结果 | 证据 |
+|---|---|---|
+| GAP-002 | <badge>通过</badge> | shared Asset/resource/upload/QoE/Worker Zod contracts；DB `SAFE_ASSET_COLUMNS` 白名单测试；对外 DTO 不暴露 Object Key、密钥、永久签名 URL、source digest、幂等键或内部 metadata |
+| GAP-005 | <badge>通过</badge> | 环境 fail-fast、环境隔离、S3 静态凭证成对可选、AES-256-GCM v1-v3 密钥环、路径穿越防护、结构化日志脱敏 |
+| GAP-017 | <badge>通过</badge> | W3C traceparent parse/create/child/header propagation；OTLP exporter runtime 未宣称完成，留待服务 runtime 接入 |
+| GAP-019 | <badge>通过</badge> | shared unit statements/branches/functions/lines 100%；DB unit 与 PostgreSQL integration tests 全通过 |
+| GAP-020 | <badge>通过</badge> | PR #9 Shared CI run `53083889669` success；Node 26.15.0、pnpm 12.31.0、Ubuntu 24.04 hosted runner、PostgreSQL 16、Next.js build 全通过 |
+
+WP-03 当前为 CI 已验收、正式 PR 待合并；PR 合并后关闭本工作包。WP-04 未启动。

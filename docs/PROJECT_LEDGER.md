@@ -252,3 +252,16 @@
 - REST Handler 尚未实现的接口不在 WP-03 臆造字段；完整端点请求/响应 schema 随 WP-04 Route Handler 实现同步落地。OTLP exporter 的初始化与关闭由实际 Web/Worker runtime 接入时验收，WP-03 提供 W3C 上下文 primitives。
 - 已在工作分支 `feat/wp03-shared-contracts-security-runtime` 建立共享包实现初稿及测试，尚未形成提交、PR 或 CI 证据。所有能力当前均为“实现待验证”，不得提前标为完成。
 - 验收门禁：冻结安装、format、lint、typecheck、共享模块 100% statements/branches/functions/lines、DB unit tests、现有 DB integration、Next build、security audit 和 license inventory 全部通过；失败先修复当前 WP-03。
+
+
+## WP-03 最终验收记录（2027-01-01）
+
+- **状态：实现完成、全部 CI 验收通过，PR #9 待合并。**
+- 正式交付 PR：`https://github.com/lza/video/pull/9`。
+- 验收 HEAD：`2e015823c828bb295fd18f686b3e544e341d9f09`。
+- 正式 Shared CI：run `53083889669`，结论 `success`。
+- 全部门禁通过：冻结依赖安装、Node/pnpm runtime、Drizzle artifact drift、Prettier、ESLint、TypeScript、Drizzle history、PostgreSQL 16 空库 baseline migration、shared unit tests（statements/branches/functions/lines 均 100%）、DB unit tests、PostgreSQL integration tests、unit coverage、依赖漏洞审计、生产依赖许可证清单、Next.js build。
+- 额外验证：browser-safe `@video/shared` 根入口只导出 contracts 与 object-key helpers；Node-only env/crypto/logger/telemetry 仅通过显式子路径导入。临时验证 PR #8/#10/#11/#12/#13 均已关闭且未合并。
+- 用户批准的 S3 规则已落地：静态 access/secret 必须成对提供或成对省略；省略时由后续 AWS SDK storage adapter 使用默认凭证链解析 IAM Role；env parser 不访问云端做权限探测。
+- WP-03 不实现 API Route Handler、用户系统、对象存储适配器或 OTLP exporter runtime；未实现端点的完整 request/response DTO 在 WP-04 随 Route Handler 同步验收。审计功能仍延期。
+- PR #9 合并后关闭 WP-03；WP-04 仍未启动。
