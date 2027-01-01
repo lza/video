@@ -5,7 +5,7 @@ import { abortUpload } from "@/server/uploads";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withApiHandler(
+export const POST = withApiHandler<Parameters<typeof abortUpload>[0]>(
   async (_request, context) => {
     const result = await abortUpload(context.body);
     return NextResponse.json(result, {

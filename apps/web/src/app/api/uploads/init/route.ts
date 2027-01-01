@@ -5,7 +5,7 @@ import { initializeUpload } from "@/server/uploads";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withApiHandler(
+export const POST = withApiHandler<Parameters<typeof initializeUpload>[0]>(
   async (request, context) => {
     const result = await initializeUpload(
       context.body,

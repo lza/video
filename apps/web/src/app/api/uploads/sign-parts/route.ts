@@ -5,7 +5,7 @@ import { signUploadParts } from "@/server/uploads";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withApiHandler(
+export const POST = withApiHandler<Parameters<typeof signUploadParts>[0]>(
   async (_request, context) => {
     const result = await signUploadParts(context.body);
     return NextResponse.json(result, {

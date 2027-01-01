@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { writeSql } from "@video/db";
 import { withApiHandler } from "@/server/api";
-import { UnavailableStoragePort } from "@/server/storage-port";
+import { storagePort } from "@/server/storage-runtime";
 
 export const dynamic = "force-dynamic";
 
-const storage = new UnavailableStoragePort();
 let cached:
   | { readonly expiresAt: number; readonly payload: Record<string, unknown> }
   | undefined;
@@ -26,7 +25,7 @@ export const GET = withApiHandler(async () => {
   } catch {
     databaseHealthy = false;
   }
-  const storageHealth = await storage.health();
+  const storageHealth = await storagePort.health();
   const healthy = databaseHealthy && storageHealth.healthy;
   const payload = {
     status: healthy ? "ok" : "degraded",
