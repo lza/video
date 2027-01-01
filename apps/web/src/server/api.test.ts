@@ -7,8 +7,7 @@ describe("API handler boundary", () => {
   it("validates JSON input and returns a request-correlated response", async () => {
     const bodySchema = z.object({ value: z.number().int().positive() });
     const handler = withApiHandler<z.infer<typeof bodySchema>>(
-      async (_request, context) =>
-        Response.json({ value: context.body.value }),
+      async (_request, context) => Response.json({ value: context.body.value }),
       { body: bodySchema },
     );
     const response = await handler(
@@ -120,7 +119,9 @@ describe("API handler boundary", () => {
       new NextRequest("http://localhost/api/test"),
     );
     expect(conflictResponse.status).toBe(409);
-    expect((await conflictResponse.json()).error.message).toBe("State conflict");
+    expect((await conflictResponse.json()).error.message).toBe(
+      "State conflict",
+    );
 
     const unexpected = withApiHandler(async () => {
       throw new Error("private database detail");

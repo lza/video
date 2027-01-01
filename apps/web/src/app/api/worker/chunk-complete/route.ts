@@ -7,7 +7,9 @@ import { ApiError, withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withApiHandler<z.infer<typeof workerChunkCompleteRequestSchema>>(
+export const POST = withApiHandler<
+  z.infer<typeof workerChunkCompleteRequestSchema>
+>(
   async (_request, context) => {
     const input = context.body;
     const updated = await writeSql.begin(async (tx) => {
