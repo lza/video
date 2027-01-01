@@ -49,13 +49,19 @@ interface RateBucket {
 
 const rateBuckets = new Map<string, RateBucket>();
 
-function rateLimit(request: NextRequest, limit: number, windowMs: number): void {
+function rateLimit(
+  request: NextRequest,
+  limit: number,
+  windowMs: number,
+): void {
   const forwarded = request.headers.get("x-forwarded-for");
   const client = forwarded?.split(",")[0]?.trim() || "unknown";
   const key = `${client}:${limit}:${windowMs}`;
   const now = Date.now();
   const bucket = rateBuckets.get(key) ?? { timestamps: [] };
-  const active = bucket.timestamps.filter((timestamp) => now - timestamp < windowMs);
+  const active = bucket.timestamps.filter(
+    (timestamp) => now - timestamp < windowMs,
+  );
   if (active.length >= limit) {
     throw new ApiError(429, "RATE_LIMITED", "Too many requests");
   }
@@ -80,7 +86,11 @@ async function parseBody<TBody>(
   try {
     parsed = raw.trim().length === 0 ? {} : JSON.parse(raw);
   } catch {
-    throw new ApiError(400, "VALIDATION_ERROR", "Request body must be valid JSON");
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Request body must be valid JSON",
+    );
   }
   const result = schema.safeParse(parsed);
   if (!result.success) {
@@ -99,13 +109,17 @@ export function withApiHandler<TBody = undefined>(
   options: ApiOptions<TBody> = {},
 ): (request: NextRequest) => Promise<Response> {
   return async (request) => {
-    const requestId = request.headers.get("x-request-id")?.slice(0, 128) || randomUUID();
+    const requestId =
+      request.headers.get("x-request-id")?.slice(0, 128) || randomUUID();
     const traceparent = request.headers.get("traceparent");
     try {
       if (options.rateLimit !== undefined) {
         rateLimit(request, options.rateLimit.limit, options.rateLimit.windowMs);
       }
-      if (options.readOnlyWrite === true && process.env["READ_ONLY_MODE"] === "true") {
+      if (
+        options.readOnlyWrite === true &&
+        process.env["READ_ONLY_MODE"] === "true"
+      ) {
         throw new ApiError(503, "READ_ONLY", "Writes are temporarily disabled");
       }
       let body: TBody;
@@ -136,18 +150,16 @@ export function withApiHandler<TBody = undefined>(
       const apiError =
         error instanceof ApiError
           ? error
-          : new ApiError(
-              500,
-              "INTERNAL_ERROR",
-              "An unexpected error occurred",
-            );
+          : new ApiError(500, "INTERNAL_ERROR", "An unexpected error occurred");
       const response = NextResponse.json(
         {
           error: {
             code: apiError.code,
             message: apiError.message,
             requestId,
-            ...(apiError.details === undefined ? {} : { details: apiError.details }),
+            ...(apiError.details === undefined
+              ? {}
+              : { details: apiError.details }),
           },
         },
         { status: apiError.status },
@@ -155,7 +167,8 @@ export function withApiHandler<TBody = undefined>(
       response.headers.set("cache-control", "no-store");
       response.headers.set("x-content-type-options", "nosniff");
       response.headers.set("x-request-id", requestId);
-      if (traceparent !== null) response.headers.set("traceparent", traceparent);
+      if (traceparent !== null)
+        response.headers.set("traceparent", traceparent);
       return response;
     }
   };

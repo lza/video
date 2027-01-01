@@ -28,7 +28,10 @@ export interface StoragePort {
     readonly bucketPurpose: "SOURCE";
     readonly objectKey: string;
     readonly uploadId: string;
-    readonly parts: readonly { readonly partNumber: number; readonly etag: string }[];
+    readonly parts: readonly {
+      readonly partNumber: number;
+      readonly etag: string;
+    }[];
   }): Promise<{ readonly etag: string }>;
   abortMultipart(input: {
     readonly bucketPurpose: "SOURCE";
@@ -38,7 +41,11 @@ export interface StoragePort {
   headObject(input: {
     readonly bucketPurpose: "SOURCE";
     readonly objectKey: string;
-  }): Promise<{ readonly exists: boolean; readonly byteSize: number | null; readonly etag: string | null }>;
+  }): Promise<{
+    readonly exists: boolean;
+    readonly byteSize: number | null;
+    readonly etag: string | null;
+  }>;
   createReviewDirectoryGrant(input: {
     readonly bucketPurpose: "REVIEW";
     readonly assetId: string;
@@ -80,7 +87,11 @@ export class UnavailableStoragePort implements StoragePort {
   async abortMultipart(): Promise<void> {
     return this.unavailable();
   }
-  async headObject(): Promise<{ exists: boolean; byteSize: number | null; etag: string | null }> {
+  async headObject(): Promise<{
+    exists: boolean;
+    byteSize: number | null;
+    etag: string | null;
+  }> {
     return this.unavailable();
   }
   async createReviewDirectoryGrant(): Promise<{

@@ -13,11 +13,15 @@ export interface ClaimedOutboxEvent {
 const MAX_ATTEMPTS = 8;
 const LEASE_MS = 120_000;
 
-export async function claimOutboxBatch(limit = 20): Promise<readonly ClaimedOutboxEvent[]> {
+export async function claimOutboxBatch(
+  limit = 20,
+): Promise<readonly ClaimedOutboxEvent[]> {
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   const leaseToken = uuidv7();
   return writeSql.begin(async (tx) => {
-    const lock = await tx<{ acquired: boolean }[]>`SELECT pg_try_advisory_xact_lock(900001) AS acquired`;
+    const lock = await tx<
+      { acquired: boolean }[]
+    >`SELECT pg_try_advisory_xact_lock(900001) AS acquired`;
     if (lock[0]?.acquired !== true) return [];
 
     await tx`UPDATE outbox_events
@@ -25,7 +29,15 @@ export async function claimOutboxBatch(limit = 20): Promise<readonly ClaimedOutb
           next_attempt_at = now()
       WHERE status = 'PROCESSING' AND lease_expires_at <= now()`;
 
-    const selected = await tx<{ id: string; aggregate_id: string; event_type: string; payload: Record<string, unknown>; attempts: number }[]>`
+    const selected = await tx<
+      {
+        id: string;
+        aggregate_id: string;
+        event_type: string;
+        payload: Record<string, unknown>;
+        attempts: number;
+      }[]
+    >`
       SELECT id, aggregate_id, event_type, payload, attempts
       FROM outbox_events
       WHERE status = 'PENDING' AND next_attempt_at <= now()
