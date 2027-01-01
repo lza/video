@@ -2,24 +2,20 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { v7 as uuidv7 } from "uuid";
 import { readSql, writeSql } from "@video/db";
-import { POST as archiveUrl } from
-  "../src/app/api/assets/[id]/archive-url/route";
+import { POST as archiveUrl } from "../src/app/api/assets/[id]/archive-url/route";
 import { POST as publishAsset } from "../src/app/api/assets/[id]/publish/route";
 import { POST as retryAsset } from "../src/app/api/assets/[id]/retry/route";
-import { POST as createShareLink } from
-  "../src/app/api/assets/[id]/share/route";
+import { POST as createShareLink } from "../src/app/api/assets/[id]/share/route";
 import { GET as assetCounts } from "../src/app/api/assets/counts/route";
 import { GET as listAssets } from "../src/app/api/assets/route";
 import { GET as assetStream } from "../src/app/api/assets/stream/route";
 import { POST as runSweeper } from "../src/app/api/cron/sweeper/route";
-import { GET as handoffStatus } from
-  "../src/app/api/handoff/[token]/status/route";
+import { GET as handoffStatus } from "../src/app/api/handoff/[token]/status/route";
 import { GET as healthPing } from "../src/app/api/health/ping/route";
 import { POST as playShare } from "../src/app/api/share/[token]/play/route";
 import { GET as systemHealth } from "../src/app/api/system/health/route";
 import { POST as submitQoe } from "../src/app/api/telemetry/qoe/route";
-import { POST as chunkComplete } from
-  "../src/app/api/worker/chunk-complete/route";
+import { POST as chunkComplete } from "../src/app/api/worker/chunk-complete/route";
 import { POST as createHandoff } from "../src/app/api/handoff/create/route";
 import {
   UnavailableStoragePort,
@@ -40,7 +36,9 @@ class ControlPlaneStoragePort implements StoragePort {
     return { uploadId: uuidv7() };
   }
   async signUploadPart(input: Parameters<StoragePort["signUploadPart"]>[0]) {
-    return `https://storage.test/${input.partNumber}?expires=${input.expiresInSeconds}`;
+    const url = new URL(`/part/${input.partNumber}`, "https://storage.test");
+    url.searchParams.set("expires", String(input.expiresInSeconds));
+    return url.toString();
   }
   async listParts() {
     return [{ partNumber: 1, etag: "etag-1", byteSize: 1024 }];
