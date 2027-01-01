@@ -13,28 +13,28 @@ const requestSchema = z.object({
 
 export const POST = withApiHandler(async (_request, context) => {
   const digest = digestOpaqueToken(context.body.ticket);
-  const consumed = await writeSql\`
+  const consumed = await writeSql`
     DELETE FROM playback_tickets
     WHERE token_digest = ${digest} AND expires_at > now()
     RETURNING asset_id
-  \`;
+  `;
   const ticket = consumed[0];
   if (ticket === undefined) throw new ApiError(404, "NOT_FOUND", "Playback ticket is invalid or already consumed");
 
-  const asset = await writeSql<{ status: string }[]>\`
+  const asset = await writeSql<{ status: string }[]>`
     SELECT status FROM media_assets WHERE id = ${ticket.asset_id}::uuid LIMIT 1
-  \`;
+  `;
   if (asset[0]?.status !== "REVIEW_READY") {
     throw new ApiError(403, "CONFLICT", "Playback ticket is not valid for review content");
   }
 
-  const plans = await writeSql<{ encrypted_clear_key: string | null; key_id: string | null }[]>\`
+  const plans = await writeSql<{ encrypted_clear_key: string | null; key_id: string | null }[]>`
     SELECT output_config ->> 'encryptedClearKey' AS encrypted_clear_key,
            output_config ->> 'keyId' AS key_id
     FROM packaging_plans
     WHERE asset_id = ${ticket.asset_id}::uuid AND stage = 'P0'
     ORDER BY created_at DESC LIMIT 1
-  \`;
+  `;
   const plan = plans[0];
   if (plan?.encrypted_clear_key === null || plan?.encrypted_clear_key === undefined ||
       plan.key_id === null || plan.key_id === undefined) {

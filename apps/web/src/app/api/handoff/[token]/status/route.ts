@@ -14,12 +14,12 @@ export const GET = withApiHandler(async (_request, context) => {
   } catch {
     throw new ApiError(404, "NOT_FOUND", "Handoff ticket not found");
   }
-  const rows = await readSql<{ status: string; claimed_asset_id: string | null; expires_at: Date }[]>\`
+  const rows = await readSql<{ status: string; claimed_asset_id: string | null; expires_at: Date }[]>`
     SELECT status, claimed_asset_id, expires_at
     FROM mobile_handoff_tickets
     WHERE token_digest = ${digest}
     LIMIT 1
-  \`;
+  `;
   const ticket = rows[0];
   if (ticket === undefined) throw new ApiError(404, "NOT_FOUND", "Handoff ticket not found");
   return NextResponse.json({
