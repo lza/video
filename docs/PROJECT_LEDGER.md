@@ -606,3 +606,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Exactly one request wins the atomic claim and completes; the losing request receives 409 CONFLICT. The persisted Outbox contains exactly one `START_MASTER` event for the Asset.
 - Shared CI run `53129516094` for this head passed all gates. Web API/upload integration: 46/46 tests across 10 files; Shared contracts: 48/48; DB unit: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Formatting, lint, typecheck, Drizzle migration/baseline, empty PostgreSQL, security audit, license inventory and Next.js build passed.
 - GAP-019 remains open until the remaining upload, handoff and Sweeper DB state branches are reconciled. PR #17 remains Open / Draft; no merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
+
+
+## WP-04 Multipart completion integrity retry branches — verified 2027-01-01
+
+- Commit `995886178166a13486ba6cc3ae1cc67c62df4971` adds PostgreSQL integration coverage for two provider integrity failures after the session has entered COMPLETING: an empty ETag returned by CompleteMultipart, and a completed object whose post-completion HEAD byte size does not match the expected size.
+- Both failures return 503 while preserving COMPLETING for recovery. A subsequent retry observes the already-completed object, verifies its size, and successfully finalizes the session.
+- Shared CI run `53130152140` for this head passed. Web API/upload integration: 48/48 tests across 10 files; Shared contracts: 48/48; DB unit: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Format, lint, typecheck, Drizzle history/baseline, empty PostgreSQL, security audit, license inventory and Next.js build all passed.
+- GAP-019 remains open pending final source-to-test reconciliation across all remaining DB state transitions. PR #17 remains Open / Draft; no merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
