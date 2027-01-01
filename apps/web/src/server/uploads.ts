@@ -1,4 +1,5 @@
 import { v7 as uuidv7 } from "uuid";
+import { safeLogger } from "@video/shared/logger";
 import { readSql, writeSql } from "@video/db";
 import {
   rawSourceObjectKey,
