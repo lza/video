@@ -1083,3 +1083,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - SSE stream 生命周期修复：消费者主动 cancel 时执行与 request abort 相同的 close/cleanup，清除 interval、移除 abort listener 并幂等释放连接计数；轮询完成后若 stream 已关闭则不再 enqueue。新增 consumer cancel + 同 IP reconnect 集成断言；300-connection ceiling 的压力边界仍待验收。
+
+
+- 最新 Shared CI run `53107364497`（head `6febb2367fe366692543ad00bdf25d7f8730f41c`）全部通过。Web PostgreSQL integration 28 tests 全部通过（control-plane 15、uploads 5、review-playback 5、outbox 3）。SSE consumer cancel 已执行 interval/abort-listener/connection counter 完整清理；300-connection ceiling 压力测试仍未完成。
