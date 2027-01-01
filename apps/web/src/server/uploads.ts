@@ -726,6 +726,22 @@ export async function abortUpload(input: UploadAbortInput) {
         handoffTickets.length > 1 ||
         handoffTickets.some((ticket) => ticket.status !== "CLAIMED")
       ) {
+        const current = await tx<
+          { session_status: string; asset_status: string }[]
+        >`
+          SELECT s.status AS session_status, a.status AS asset_status
+          FROM upload_sessions s
+          JOIN media_assets a ON a.id = s.asset_id
+          WHERE s.id = ${session.id}::uuid
+        `;
+        if (
+          current[0]?.session_status === "ABORTED" &&
+          current[0]?.asset_status === "ABORTED" &&
+          handoffTickets.length <= 1 &&
+          handoffTickets.every((ticket) => ticket.status === "REVOKED")
+        ) {
+          return;
+        }
         throw new ApiError(
           409,
           "CONFLICT",
