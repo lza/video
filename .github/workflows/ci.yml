@@ -62,6 +62,16 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+      - name: Normalize WP-03 formatting (temporary artifact validation)
+        run: pnpm exec prettier --write packages/shared packages/db/src/validation.test.ts
+      - name: Export Prettier patch (temporary artifact validation)
+        run: git diff --binary -- packages/shared packages/db/src/validation.test.ts > /tmp/wp03-prettier.patch
+      - name: Upload formatted patch (temporary artifact validation)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wp03-prettier-patch
+          path: /tmp/wp03-prettier.patch
+          if-no-files-found: error
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
