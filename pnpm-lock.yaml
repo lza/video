@@ -218,12 +218,6 @@ importers:
       '@video/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      uuid:
-        specifier: 14.0.3
-        version: 14.0.3
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
       clsx:
         specifier: 2.1.1
         version: 2.1.1
