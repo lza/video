@@ -18,6 +18,6 @@ export const POST = withApiHandler<Parameters<typeof signUploadParts>[0]>(
   {
     body: uploadSignPartsRequestSchema,
     readOnlyWrite: true,
-    rateLimit: { limit: 60, windowMs: 60_000 },
+    rateLimit: { limit: 60, windowMs: 60_000, burst: { limit: 15, windowMs: 10_000 } },
   },
 );
