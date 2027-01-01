@@ -555,3 +555,8 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Web PostgreSQL/API integration now has 41 passing tests across 7 files: control-plane 18, uploads 6, review-playback 5, outbox 9, upload reconciliation DB failure 1, system-health DB failure 1, and SSE polling DB failure 1.
 - The upload reconciliation DB failure test confirms object HEAD succeeds, the finalization transaction rejects, the result counts one failure and zero completion, and only one DB read/HEAD attempt occurs. This covers a previously untested database-finalization failure branch without mutating the shared PostgreSQL service.
 - GAP-019 remains open pending complete source-to-test DB branch reconciliation. PR #17 remains Open / Draft; do not merge until WP-04 closure criteria are satisfied.
+
+## WP-04 Handoff lifecycle evidence（2027-01-01）
+
+- Shared CI run `53124021588` success：Web integration 41 tests / 7 files；Sweeper retention 的 playback/handoff ticket 删除、CLAIMED 保留、Outbox archive insert/conflict update 通过。Handoff 状态覆盖 ACTIVE、EXPIRED、CLAIMED、REVOKED，expired/repeated claim 返回 404，status projection 保留 claimed assetId。
+- 当前补充 Handoff 创建持久化失败映射 503/DEPENDENCY_UNAVAILABLE 的隔离测试；本提交 CI 待验证。GAP-019 仍开放。

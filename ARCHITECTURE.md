@@ -1151,3 +1151,7 @@ Shared CI run 53122989371 passed the sweeper retention branch suite. The next in
 
 
 Upload reconciliation finalization failure coverage passed Shared CI run 53124021588: the isolated test forces the DB transaction boundary to reject after a successful object HEAD, verifies exactly one HEAD/read attempt, and confirms the reconciliation result reports failure without completion. Web integration reached 41 passing tests; GAP-019 remains open.
+
+## WP-04 Handoff lifecycle evidence (2027-01-01)
+
+Shared CI run 53124021588 passed with 41 Web integration tests across seven files. Handoff status and claim behavior now covers ACTIVE, EXPIRED, CLAIMED, and REVOKED states, including expired/repeated claim rejection and claimed asset projection. The next increment tests the handoff creation persistence-failure mapping to 503 / DEPENDENCY_UNAVAILABLE; it awaits CI. GAP-019 remains open.

@@ -248,3 +248,8 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Upload reconciliation transaction failure test passed Shared CI run `53124021588`: verified a successful object HEAD followed by DB transaction rejection increments failure without claiming completion, with exactly one HEAD/read attempt.
 - Shared CI confirms 41 Web PostgreSQL/API integration tests across 7 files; the DB failure path is isolated by mocking only the DB boundary, without changing the shared test database.
+
+### WP-04 Handoff 状态转换与创建持久化失败（2027-01-01）
+
+- Handoff ACTIVE/EXPIRED/CLAIMED/REVOKED 状态与 claim 约束由 Shared CI run `53124021588` 全绿验证；Sweeper retention 也通过，Web integration 41 tests / 7 files。
+- 本轮新增 Handoff 创建持久化失败隔离测试，验证数据库写入异常映射为 503 / DEPENDENCY_UNAVAILABLE，且不泄漏底层异常。该测试待 CI。
