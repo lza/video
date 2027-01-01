@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `7120be0772d18cbd9e5f0bc0f1332fab8e6c3cfa`
-**最近一次已同步文档提交：** `0ae5c94ce0ddfce146cdfad0765d6024cd863079`
-**最新 Shared CI：** Run `53150261177`（head `7120be0772d18cbd9e5f0bc0f1332fab8e6c3cfa`）全部通过。
+**当前代码提交：** `05e202cc219e01a5fe9707bec68919f26c553c50`
+**最近一次已同步文档提交：** `eb132ccd3d1f3a54ca662538a82f1ebadcdb0f90`
+**最新 Shared CI：** Run `53151529584`（head `05e202cc219e01a5fe9707bec68919f26c553c50`）全部通过。
 
 ## 目标与范围
 
@@ -25,7 +25,7 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 65/65 tests，11 files |
+| Web API / Upload PostgreSQL integration | 67/67 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
@@ -185,4 +185,13 @@
 - Finalizer now locks all Handoff tickets associated with the Asset using `FOR UPDATE`, permits either no associated Handoff (ordinary upload) or exactly one ticket in CLAIMED, and rejects multiple or non-CLAIMED associated tickets with 409. The CLAIMED → CONSUMED update uses `RETURNING` and must affect exactly one row; failure rolls back the entire finalization transaction.
 - Added PostgreSQL integration coverage: force a claimed ticket to REVOKED before completion, assert 409 and full rollback (session remains COMPLETING, Asset UPLOADING, no START_MASTER); restore CLAIMED and retry, then assert COMPLETED / TRANSCODING / CONSUMED and exactly one START_MASTER.
 - Shared CI run `53150261177` for head `7120be0772d18cbd9e5f0bc0f1332fab8e6c3cfa` passed all quality gates. Web API/upload PostgreSQL integration is 65/65 across 11 files; uploads 19/19; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Handoff revocation guards in Manual Abort and Sweeper — verified
+
+- Source audit found both Manual Abort and Sweeper changed an associated Handoff ticket from CLAIMED to REVOKED without locking or checking its state. If the ticket had already moved to another terminal state, the UploadSession and Asset could still be committed ABORTED while the ticket remained inconsistent.
+- Both cleanup transactions now lock Handoff rows associated with the Asset using `FOR UPDATE`, permit no Handoff for ordinary uploads or exactly one CLAIMED ticket, and reject multiple or non-CLAIMED rows. The CLAIMED → REVOKED update uses `RETURNING` and must affect exactly one row when a ticket is associated; otherwise the whole DB finalization transaction rolls back.
+- Added PostgreSQL integration coverage for Manual Abort and Sweeper. In both cases, a REVOKED ticket leaves UploadSession ABORTING and Asset UPLOADING; Manual Abort returns 409, while Sweeper counts an item-level cleanup failure. After restoring CLAIMED, retries atomically reach UploadSession ABORTED, Asset ABORTED and Handoff REVOKED.
+- Shared CI run `53151529584` for head `05e202cc219e01a5fe9707bec68919f26c553c50` passed all quality gates. Web API/upload PostgreSQL integration is 67/67 across 11 files; uploads 20/20; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

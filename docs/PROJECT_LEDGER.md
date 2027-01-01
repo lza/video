@@ -762,3 +762,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added real PostgreSQL integration coverage for the stale Handoff state: REVOKED ticket causes 409, preserves UploadSession COMPLETING and Asset UPLOADING, and emits no START_MASTER. After restoring CLAIMED, retry succeeds with UploadSession COMPLETED, Asset TRANSCODING, Handoff CONSUMED and exactly one START_MASTER.
 - Shared CI run `53150261177` for head `7120be0772d18cbd9e5f0bc0f1332fab8e6c3cfa` passed all quality gates. Web API/upload PostgreSQL integration 65/65 across 11 files; uploads 19/19; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
 - This closes only the identified Handoff finalization consistency branch. GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## WP-04 Manual Abort / Sweeper Handoff revocation state guards — verified 2027-01-01
+
+- Source-to-test review found Manual Abort and Sweeper previously issued `CLAIMED → REVOKED` updates without verifying the associated Handoff row state. A ticket already in another terminal state could be silently left inconsistent while UploadSession and Asset committed ABORTED.
+- Both paths now lock associated Handoff rows, allow either no ticket or exactly one CLAIMED ticket, and reject multiple/non-CLAIMED rows. The `CLAIMED → REVOKED` write uses `RETURNING` and verifies exactly one affected row. Manual Abort returns 409 on a mismatch; Sweeper increments per-item cleanup failure and retains ABORTING for retry.
+- PostgreSQL integration tests force the Handoff to REVOKED before Manual Abort and Sweeper finalization. Manual Abort preserves ABORTING/UPLOADING/REVOKED and succeeds after restoring CLAIMED; Sweeper likewise records cleanupFailed=1, preserves the state, and succeeds on a later retry. Final state is ABORTED/ABORTED/REVOKED.
+- Shared CI run `53151529584` for head `05e202cc219e01a5fe9707bec68919f26c553c50` passed all quality gates. Web API/upload PostgreSQL integration 67/67 across 11 files (uploads 20/20, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
+- These checks close only the identified Handoff abort consistency branches; GAP-019 remains open globally. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
