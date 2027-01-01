@@ -295,7 +295,10 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(state[0]?.status).toBe("TRANSCODING");
     expect(events[0]?.event_type).toBe("START_MASTER");
     expect(events[0]?.payload["rawExtension"]).toBe(".mp4");
-    expect((await retryAsset(post(`http://localhost/api/assets/${assetId}/retry`))).status).toBe(409);
+    expect(
+      (await retryAsset(post(`http://localhost/api/assets/${assetId}/retry`)))
+        .status,
+    ).toBe(409);
   });
 
   it("rejects retry when a FAILED Asset has no source and preserves its state", async () => {
@@ -382,11 +385,8 @@ describe("WP-04 remaining control-plane routes", () => {
     const second = await secondLink.json();
     await writeSql`UPDATE media_assets SET status = 'PUBLISHING' WHERE id = ${assetId}::uuid`;
     expect(
-      (
-        await playShare(
-          post(`http://localhost/api/share/${second.token}/play`),
-        )
-      ).status,
+      (await playShare(post(`http://localhost/api/share/${second.token}/play`)))
+        .status,
     ).toBe(409);
   });
 
@@ -439,7 +439,9 @@ describe("WP-04 remaining control-plane routes", () => {
       SELECT status FROM media_assets WHERE id = ${assetId}::uuid
     `;
     expect(state[0]?.status).toBe("REVIEW_READY");
-    const invalid = await submitQoe(post("http://localhost/api/telemetry/qoe", {}));
+    const invalid = await submitQoe(
+      post("http://localhost/api/telemetry/qoe", {}),
+    );
     expect(invalid.status).toBe(400);
   });
 

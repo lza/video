@@ -43,7 +43,9 @@ export const POST = withApiHandler(
     if (manifests[0] === undefined)
       throw new ApiError(404, "NOT_FOUND", "Review manifest not found");
 
-    let grant: Awaited<ReturnType<typeof storagePort.createReviewDirectoryGrant>>;
+    let grant: Awaited<
+      ReturnType<typeof storagePort.createReviewDirectoryGrant>
+    >;
     try {
       grant = await storagePort.createReviewDirectoryGrant({
         bucketPurpose: "REVIEW",
