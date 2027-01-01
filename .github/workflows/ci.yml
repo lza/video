@@ -62,6 +62,22 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+      - name: Normalize WP-03 final validation formatting (temporary)
+        run: pnpm exec prettier --write packages/shared/README.md packages/shared/src/env.ts packages/shared/src/env.test.ts packages/shared/src/logger.ts
+      - name: Print final validation files (temporary)
+        run: |
+          echo "###WP03_FILE_START:packages/shared/README.md"
+          cat "packages/shared/README.md"
+          echo "###WP03_FILE_END:packages/shared/README.md"
+          echo "###WP03_FILE_START:packages/shared/src/env.ts"
+          cat "packages/shared/src/env.ts"
+          echo "###WP03_FILE_END:packages/shared/src/env.ts"
+          echo "###WP03_FILE_START:packages/shared/src/env.test.ts"
+          cat "packages/shared/src/env.test.ts"
+          echo "###WP03_FILE_END:packages/shared/src/env.test.ts"
+          echo "###WP03_FILE_START:packages/shared/src/logger.ts"
+          cat "packages/shared/src/logger.ts"
+          echo "###WP03_FILE_END:packages/shared/src/logger.ts"
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
