@@ -55,7 +55,7 @@ describe("WP-04 Outbox lease integration", () => {
       status: string;
       attempts: number;
       last_error_code: string | null;
-      next_attempt_at: Date;
+      next_attempt_at: Date | string;
     }[]>`
       SELECT status, attempts, last_error_code, next_attempt_at
       FROM outbox_events WHERE id = ${id}::uuid
@@ -63,7 +63,7 @@ describe("WP-04 Outbox lease integration", () => {
     expect(rows[0]?.status).toBe("PENDING");
     expect(rows[0]?.attempts).toBe(1);
     expect(rows[0]?.last_error_code).toBe("TEST_FAILURE");
-    expect(rows[0]?.next_attempt_at.getTime()).toBeGreaterThan(Date.now());
+    expect(new Date(rows[0]!.next_attempt_at).getTime()).toBeGreaterThan(Date.now());
   });
 
   it("moves an exhausted event to terminal FAILED state", async () => {
