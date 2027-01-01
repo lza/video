@@ -7,9 +7,11 @@ import { storagePort } from "../src/server/storage-runtime";
 vi.mock("@video/db", () => ({
   readSql: vi.fn().mockResolvedValue([]),
   writeSql: Object.assign(vi.fn(), {
-    begin: vi.fn().mockRejectedValue(
-      new Error("simulated upload persistence failure"),
-    ),
+    begin: vi
+      .fn()
+      .mockRejectedValue(
+        new Error("simulated upload persistence failure"),
+      ),
   }),
 }));
 
