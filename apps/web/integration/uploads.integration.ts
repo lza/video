@@ -124,11 +124,11 @@ describe("WP-04 upload and handoff API integration", () => {
     const duplicate = await completeUpload(post("http://localhost/api/uploads/complete", completionBody));
     expect((await duplicate.json()).alreadyCompleted).toBe(true);
 
-    const assets = await readSql<{ status: string }[]>\`SELECT status FROM media_assets WHERE id = ${initialized.assetId}::uuid\`;
+    const assets = await readSql<{ status: string }[]>`SELECT status FROM media_assets WHERE id = ${initialized.assetId}::uuid`;
     expect(assets[0]?.status).toBe("TRANSCODING");
-    const sessions = await readSql<{ status: string }[]>\`SELECT status FROM upload_sessions WHERE id = ${initialized.uploadSessionId}::uuid\`;
+    const sessions = await readSql<{ status: string }[]>`SELECT status FROM upload_sessions WHERE id = ${initialized.uploadSessionId}::uuid`;
     expect(sessions[0]?.status).toBe("COMPLETED");
-    const events = await readSql<{ payload: Record<string, unknown> }[]>\`SELECT payload FROM outbox_events WHERE aggregate_id = ${initialized.assetId}::uuid AND event_type = 'START_MASTER'\`;
+    const events = await readSql<{ payload: Record<string, unknown> }[]>`SELECT payload FROM outbox_events WHERE aggregate_id = ${initialized.assetId}::uuid AND event_type = 'START_MASTER'`;
     expect(events).toHaveLength(1);
     expect(events[0]?.payload["rawExtension"]).toBe(".mp4");
   });
@@ -153,7 +153,7 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(initializedResponse.status).toBe(201);
     const initialized = await initializedResponse.json();
 
-    const claimed = await readSql<{ status: string; token_digest: string }[]>\`SELECT status, token_digest FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid\`;
+    const claimed = await readSql<{ status: string; token_digest: string }[]>`SELECT status, token_digest FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid`;
     expect(claimed[0]?.status).toBe("CLAIMED");
     expect(claimed[0]?.token_digest).not.toBe(handoff.token);
 
@@ -161,9 +161,9 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(aborted.status).toBe(200);
     expect((await aborted.json()).status).toBe("ABORTED");
 
-    const ticket = await readSql<{ status: string }[]>\`SELECT status FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid\`;
+    const ticket = await readSql<{ status: string }[]>`SELECT status FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid`;
     expect(ticket[0]?.status).toBe("REVOKED");
-    const asset = await readSql<{ status: string }[]>\`SELECT status FROM media_assets WHERE id = ${initialized.assetId}::uuid\`;
+    const asset = await readSql<{ status: string }[]>`SELECT status FROM media_assets WHERE id = ${initialized.assetId}::uuid`;
     expect(asset[0]?.status).toBe("ABORTED");
   });
 });
