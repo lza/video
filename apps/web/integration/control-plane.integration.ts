@@ -504,6 +504,31 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(raceState[0]?.view_count).toBe(1);
 
+    expect(
+      (
+        await playShare(post("http://localhost/api/share/bad/play"))
+      ).status,
+    ).toBe(404);
+
+    const revokedLinkResponse = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    const revokedLink = await revokedLinkResponse.json();
+    await writeSql`
+      UPDATE asset_share_links SET revoked_at = now()
+      WHERE id = ${revokedLink.shareLinkId}::uuid
+    `;
+    expect(
+      (
+        await playShare(
+          post(`http://localhost/api/share/${revokedLink.token}/play`),
+        )
+      ).status,
+    ).toBe(404);
+
     const expiredLinkResponse = await createShareLink(
       post(`http://localhost/api/assets/${assetId}/share`, {
         maxViews: 1,
@@ -568,6 +593,10 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(status.status).toBe("ACTIVE");
     expect(status.assetId).toBeNull();
     expect(status).not.toHaveProperty("tokenDigest");
+    const malformed = await handoffStatus(
+      new NextRequest("http://localhost/api/handoff/bad/status"),
+    );
+    expect(malformed.status).toBe(404);
     const missing = await handoffStatus(
       new NextRequest(`http://localhost/api/handoff/${uuidv7()}/status`),
     );

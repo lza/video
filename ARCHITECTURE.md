@@ -1104,3 +1104,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 最新 Shared CI run `53109414586`（head `1e39edcf40828ab505da05aa754c94c4b6b534d1`）全部通过。Web PostgreSQL integration 30 tests 全部通过（control-plane 17、uploads 5、review-playback 5、outbox 3）。Asset cursor 以 PostgreSQL 原始 timestamp text 保留微秒精度，SSE poll 使用显式 ISO timestamp 参数；同毫秒分页连续性与实际 SSE Asset event 均有 DB-backed assertions。
+
+
+- 基线 Shared CI run `53109609341`（head `a522a5dd3cce9ea758aad9c75a174b93fff3e667`）success。新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid query / missing session 的 HTTP + DB 断言；当前扩展待 CI 验证。

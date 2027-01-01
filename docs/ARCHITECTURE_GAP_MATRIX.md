@@ -191,3 +191,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 最新验证：Shared CI run `53109414586` success；Web PostgreSQL integration 30 tests 全部通过。Asset cursor microsecond precision 和 SSE actual event delivery 分支均通过 PostgreSQL 集成测试。
+
+
+- 新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid query / unknown session 的错误分支测试；本轮 Shared CI 待运行。

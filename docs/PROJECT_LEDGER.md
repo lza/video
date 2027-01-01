@@ -417,3 +417,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 最新 WP-04 Shared CI：run `53109414586`，head `1e39edcf40828ab505da05aa754c94c4b6b534d1`，结论 success。Web PostgreSQL integration 30 tests 全部通过；Asset pagination cursor 保留微秒精度，SSE poll 的 Date 参数显式序列化，分页连续性与 SSE event delivery 已验证。
+
+
+- 基线 Shared CI run `53109609341` success。补充 malformed token、revoked share、upload status 400/404 分支的 PostgreSQL integration assertions；当前扩展提交 CI 待运行。

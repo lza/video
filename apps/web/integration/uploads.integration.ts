@@ -197,6 +197,16 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     expect(status.status).toBe(200);
     expect((await status.json()).status).toBe("ACTIVE");
+    const invalidStatus = await getUploadStatus(
+      new NextRequest("http://localhost/api/uploads/status"),
+    );
+    expect(invalidStatus.status).toBe(400);
+    const missingStatus = await getUploadStatus(
+      new NextRequest(
+        `http://localhost/api/uploads/status?uploadSessionId=${uuidv7()}`,
+      ),
+    );
+    expect(missingStatus.status).toBe(404);
 
     const signed = await signUploadParts(
       post("http://localhost/api/uploads/sign-parts", {
