@@ -26,7 +26,6 @@
 | `logical_tracks` | 视频/音频逻辑轨道身份、源流索引和元数据 |
 | `segments` | 分片任务、时间范围、状态、尝试次数和失败信息 |
 | `segment_tracks` | 分片与逻辑轨道关联、产物 Object Key/大小/SHA-256、校验状态、校验时间和失败信息 |
-| `segment_tracks` | 单分片与逻辑轨道的处理结果 |
 | `track_artifacts` | 完整轨道合并产物、分片顺序、合并状态、归档 StorageMapping 逻辑引用、校验状态/时间、可复用标记和失败信息 |
 | `packaging_plans` / `packaging_executions` | P0/P1 封装输入、输出配置、执行状态和恢复信息 |
 | `subtitles` | 独立字幕身份、来源类型、上传 SOURCE ID 或内嵌来源视频 SOURCE ID + 原始流索引/编码、语言、用户默认标记和处理状态 |
@@ -34,24 +33,15 @@
 | `playback_tickets` | 一次性播放票据摘要、状态和过期时间 |
 | `mobile_handoff_tickets` | 受限扫码投递票据摘要、认领资产和过期时间 |
 | `asset_share_links` | 临时分享摘要、过期和撤销状态 |
-| `asset_audit_logs` | 永久追加式审计事件，按 created_at 季度分区 |
-| `asset_audit_log_identity` | 审计 ID 全局唯一登记表，非分区 |
 | `outbox_events` / `outbox_history_archive` | 事务发件箱及完结事件归档 |
 
 此基线只纳入架构明确要求的核心字段和关系标识。后续工作包可在 Expand & Contract 下增加具体业务字段；不得在 WP-02 提前实现 API/Worker 流程。
 
-## 3. 审计分区与全局 ID 决策（用户已确认方案 B）
+## 3. 审计功能范围（整体延期）
 
-PostgreSQL 16 要求分区父表上的 PRIMARY KEY / UNIQUE 约束包含分区键。因此季度分区的 `asset_audit_logs` 不能单独以 `id` 建立全局主键。
+审计功能整体延期至未来接入用户系统后统一设计操作者身份、审计事件模型、留存和查询策略。当前 WP-02 不创建审计事件表、身份登记表、分区、审计触发器、审计专属索引或审计维护任务；不预建用户表，也不使用匿名操作者或虚构 UUID 填充身份字段。
 
-- `asset_audit_logs` 按 `created_at` 使用季度 RANGE 分区，主键为 `(id, created_at)`。
-- 非分区表 `asset_audit_log_identity` 以 `id` 为 PRIMARY KEY，负责跨所有季度的全局唯一性。
-- `BEFORE INSERT` 触发器在写入审计分区行前，将 `NEW.id` 登记至 identity 表。
-- identity 登记与审计行插入处于同一 PostgreSQL 事务；唯一冲突、分区约束或后续写入失败时两者整体回滚。
-- identity 表禁止 UPDATE / DELETE，避免释放已使用 ID 后再次复用；审计行禁止 UPDATE / DELETE。
-- 不创建 identity 与审计分区表之间的物理外键。
-
-初始化创建当前季度、后续两个季度以及 DEFAULT 兜底分区。数据库函数 `ensure_asset_audit_log_partitions(now(), 3)` 以 UTC 季度边界创建当前季度及未来两个季度，使用事务咨询锁 `900002` 保证并发调用幂等；nightly-audit 应每日调用。DEFAULT 分区保证未来分区未按时创建时写入不会因缺失分区而失败；若 DEFAULT 已含目标季度的数据，函数会拒绝挂载并报错，必须先完成数据迁移/核对。Drizzle schema 描述字段与复合主键；分区和触发器属于 SQL migration 扩展，必须由 PostgreSQL catalog integration tests 验证。
+在没有账号认证的阶段，用户触发的确认发布等操作只能描述为请求持有者触发，不得宣称已经验证具体用户。Outbox 及其历史归档继续保留，用于可靠事务事件投递与归档；Outbox 不是审计日志。W3C Trace Context、运行日志和任务运行状态也不替代业务审计。
 
 ## 4. 连接与事务边界
 
@@ -72,14 +62,13 @@ PostgreSQL 16 要求分区父表上的 PRIMARY KEY / UNIQUE 约束包含分区�
 | `segments(job_id, status, segment_index)` | 作业状态和分片顺序查询 | 分片完成时更新状态；测量批量状态查询 |
 | `storage_mappings(logical_resource_id, storage_purpose)` | 逻辑资源按用途解析物理映射 | 资源创建和清理时维护；测量资源映射读取 |
 | 票据 `(status, expires_at)` | 过期清理与核销候选扫描 | 票据短生命周期，验证过期清理批次 |
-| `asset_audit_logs(asset_id, created_at)` | 单 Asset 审计时间线 | 每季度分区索引；验证分区裁剪和时间范围查询 |
 
-不为未定义的查询堆叠索引。UUIDv7 的局部性、页分裂、索引膨胀、WAL 和写吞吐必须使用目标 PostgreSQL 16、代表性数据规模和并发负载实测；WP-02 不宣称未经实测的性能收益。
+架构已要求 Asset 列表支持 `pg_trgm` 模糊检索，因此 baseline 安装 `pg_trgm` 扩展；当前 WP-02 尚无实际搜索查询和确定的检索列，不提前猜测并创建 GIN 索引。待 API 查询契约明确后，应结合真实谓词与 `EXPLAIN (ANALYZE, BUFFERS)` 验证并在对应工作包添加所需索引。不为未定义的查询堆叠索引。UUIDv7 的局部性、页分裂、索引膨胀、WAL 和写吞吐必须使用目标 PostgreSQL 16、代表性数据规模和并发负载实测；WP-02 不宣称未经实测的性能收益。
 
 ## 6. 测试与迁移验收
 
 - 每个数据库集成测试必须在独立事务中执行并回滚；测试文件串行执行，避免共享单连接池相互干扰。
 - CI 使用 PostgreSQL 16 临时 service，从空数据库运行唯一 baseline migration，再运行集成测试。
-- 验证无业务物理外键、关键表/索引存在、季度与 DEFAULT 分区路由、审计 ID 跨分区全局唯一、审计不可变、Asset 物理删除保护和 UUIDv7 / NUMERIC 字符串契约。
-- 迁移 SQL 与 Drizzle schema 同步；`drizzle-kit check` 验证 migration snapshot history，PostgreSQL catalog tests 验证自定义 DDL。
+- 验证无业务物理外键、关键表/索引存在、审计事件表与身份登记表不存在、Asset 物理删除保护、Outbox 及归档结构、`pg_trgm` 扩展、UUIDv7 / NUMERIC 字符串契约。
+- 迁移 SQL 与 Drizzle schema 同步；`drizzle-kit check` 验证 migration snapshot history，PostgreSQL catalog tests 验证 `pg_trgm` 扩展与 Asset 物理删除保护等自定义 DDL。
 - 本地数据库不是 CI 前置；不得在本地自动创建或重置用户数据库。只允许用户显式提供测试数据库 URL。

@@ -142,7 +142,7 @@
 ### WP-01 验收条件
 
 - [x] 根级 `pnpm-lock.yaml` 已由 pnpm 12.31.0 生成并提交；CI 使用 `pnpm install --frozen-lockfile --strict-peer-dependencies`。
-- [x] 所有工程运行时、Actions 容器和 Dockerfile 精确使用 Node.js 26.15.0；Dockerfile 与 CI 容器均已回读确认无 Node 20 镜像标签。
+- [x] 工程运行时、Actions `setup-node` 与 Dockerfile 精确使用 Node.js 26.15.0；Dockerfile 无 Node 20 镜像标签。CI Runner 选择于 WP-02 更新为 `ubuntu-24.04` hosted runner，不再使用 Node Job Container。
 - [x] pnpm workspace 可解析；严格 TypeScript、ESLint、Prettier 和 Vitest 已在 Actions 运行通过。
 - [x] 工程级单元测试覆盖率门禁通过；该 100% 仅覆盖当前工程工具函数，不代表业务测试层已完成。
 - [x] Next.js production build 已在 Node.js 26.15.0 容器内通过。
@@ -203,21 +203,20 @@
 - PostgreSQL 16；Drizzle ORM 0.45.4 + Drizzle Kit 0.31.11；drizzle-zod 0.8.3 + Zod 4.6.7；Postgres.js 3.4.12；UUID 14.0.3（UUIDv7）。依赖版本按 2027-01-01 npm registry 检索结果精确锁定，最终以 CI 冻结安装为准。
 - 业务实体 UUIDv7 由服务端生成；金额契约为 NUMERIC(19,4) 十进制字符串；业务关系不建立物理 FOREIGN KEY。
 - PgBouncer transaction pooling 客户端 max:1 / prepare:false；迁移使用 DATABASE_MIGRATION_URL 直连 PostgreSQL。
-- 用户已确认审计分区方案 B：asset_audit_logs 按 created_at 季度分区，复合主键 (id, created_at)；非分区 asset_audit_log_identity 以 id 主键登记全局唯一 ID；BEFORE INSERT trigger 同事务写入；身份登记与审计行不可变，不建物理外键。
+- 审计功能整体延期至未来接入用户系统后统一设计操作者身份、审计事件、留存与查询；当前 WP-02 不创建审计表、身份登记表、分区、审计触发器、专属索引或维护任务，不预建用户表，也不使用匿名操作者/虚构 UUID。Outbox 与历史归档保留，但不作为审计日志。
 
 ### WP-02 已完成的工作
 
 - 已复核 main HEAD：`22466fb40253b0f68ab938e2fe6ea746af8c5881`；WP-01 完成状态和 main ruleset 与最近台账一致。
 - 已审查架构第五章数据库实体、UUIDv7、金额、逻辑引用、候选索引；审查第十章触发器/分区 DDL；审查当前 packages/db、根 CI、TypeScript 和测试配置。
-- 已建立 WP-02 分支 `feat/wp02-postgres-drizzle-baseline`，当前仍是未提交工作区（GitHub blobs 已创建但尚未形成 commit/tree/PR）。
-- 已编写初版 Drizzle schema、drizzle-zod 校验、连接池边界、空库 baseline SQL 草案、PostgreSQL 集成测试和数据库设计文档；这些内容尚未通过 CI，不能标记为已验收。
+- 已建立正式 WP-02 PR #7：`https://github.com/lza/video/pull/7`，目标为一次性提交完整数据库 schema、drizzle-zod、baseline migration、测试、文档和 CI 调整；当前仍待本轮集中提交与正式 Shared CI 验收。
+- 已建立 Drizzle schema、drizzle-zod 校验、连接池边界、无审计版 17 表 baseline、PostgreSQL 集成测试和数据库设计文档。临时验证 PR #8 的 CI run `53077212669` 已完整通过，正式 PR #7 仍须重新执行 Shared CI 才能验收。
 - 已发现并修正架构技术栈表中遗留的 Node 20 容器标签，统一至 Node 26.15.0 Bookworm slim。
 
 ### 当前阻塞与下一步
 
-- 需要通过 Node 26.15.0 + pnpm 12.31.0 的 GitHub Actions 真实安装生成根锁文件，并通过 Drizzle Kit 生成官方 migration snapshot；不得手工伪造 pnpm-lock 或 snapshot。
-- 当前 GitHub 连接没有 workflow_dispatch 写入动作，需通过 PR CI 的受控 artifact 生成步骤获取 lockfile / snapshot，再将其作为受控提交纳入最终工作包。
-- 需继续完成 SQL migration 的分区/触发器补丁、schema/SQL 一致性、事务回滚测试、PostgreSQL 16 空库迁移和集成测试；CI 未通过前 WP-02 保持进行中。
+- 无审计版根锁文件、Drizzle snapshot、journal 与 baseline SQL 已由 Node.js `26.15.0` / pnpm `12.31.0` 的真实 CI 生成，并通过冻结安装与 PostgreSQL 16 空库迁移验证。
+- 当前下一步是将所有实现、迁移产物、测试、审计延期文档和 `ubuntu-24.04` Runner 变更集中提交至 PR #7，再等待该正式提交的 Shared CI；正式 CI 通过前 WP-02 保持进行中。
 
 
 ### WP-02 首轮 CI 反馈（run 53000851592）
@@ -233,4 +232,12 @@
 - 复核生成的 SQL 后发现两个辅助时间列复用了 `created_at` helper，分别应为 `registered_at` 与 `archived_at`；已修正 Drizzle schema，并补充列名回归测试后重新生成 snapshot。
 
 - 进一步逐项对照架构第五章后，补齐 SegmentTrack 的产物校验状态/时间/失败原因、TrackArtifact 的归档映射/可复用校验信息、Subtitle 的内嵌来源视频 SOURCE ID，以及 Asset metadata 与 SAFE_ASSET_COLUMNS 安全投影；数据库设计文档同步记录。
-- 分区维护改为 UTC 动态函数 `ensure_asset_audit_log_partitions(now(), 3)`，使用 advisory lock `900002`，当前季度 + 未来两个季度幂等预建；DEFAULT 中存在待挂载区间数据时明确报错。集成测试改用数据库当前季度计算，避免 CI 时区/年份硬编码。
+- 此前设计的审计季度分区、identity registry、不可变审计触发器和 `ensure_asset_audit_log_partitions` 维护任务，已由用户后续决定整体延期；上述历史方案不再属于当前 WP-02 实现或验收要求。
+
+
+### WP-02 Runner 与无审计 baseline 验证更新（2027-01-01）
+
+- 用户确认完整 Quality Gates 改用 GitHub 托管 `ubuntu-24.04` Runner；移除 Node Job Container 和显式 Git 安装，使用固定 SHA 的 `actions/setup-node` 安装 Node.js `26.15.0`，pnpm 固定 `12.31.0`。PostgreSQL 16 保持独立 service container，Runner 通过 `localhost:5432` 连接；通用 CI 不安装 FFmpeg。
+- 临时验证 PR #8 已关闭且未合并；其最新 CI run `53077212669`（head `6f0677e49a834ef8d2782b9c10699a72c2556498`）结论为 success。完整门禁通过：冻结安装、runtime、format、lint、typecheck、Drizzle history、PostgreSQL 16 空库 migration、DB unit/integration tests、unit coverage、dependency audit、license inventory 和 Next.js build。
+- Artifact `18375884260` 生成的 baseline 包含 17 张业务表；不含审计表/身份登记表；保留 Outbox 与历史归档、`pg_trgm` 扩展和 `media_assets` 物理删除保护。该 artifact 已完成结构核对，且 CI 已在空 PostgreSQL 16 数据库真实执行成功。
+- 正式交付仍以 PR #7 为唯一载体；PR #8 仅为临时验证通道，未合并。PR #7 的最终集中提交及其正式 Shared CI 尚待完成，故 WP-02 仍为进行中，WP-03 不得启动。

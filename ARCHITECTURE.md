@@ -288,7 +288,7 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 | `/api/assets`                   | `GET`     | 无         | `read_sse` | 游标分页列表（`base64url` 游标、状态过滤、`pg_trgm` 关键词模糊检索），走 `dbRead` 与 `SAFE_ASSET_COLUMNS` 投影。          |
 | `/api/assets/counts`            | `GET`     | 无         | `read_sse` | 单次 `GROUP BY status` 聚合查询，返回各状态实时数字角标。                                                                 |
 | `/api/assets/stream`            | `GET`     | 无         | `read_sse` | Server-Sent Events（SSE）实时状态流推送（单 IP 上限 300 连接），断线重连触发前端状态校准。                                |
-| `/api/assets/[id]/play-session` | `POST`    | `64KB`     | `auth`     | 颁发 30 分钟目录级临时访问凭证 + 30 秒一次性 `Playback Ticket`，记录脱敏 IP 访问审计流水。                                |
+| `/api/assets/[id]/play-session` | `POST`    | `64KB`     | `auth`     | 颁发 30 分钟目录级临时访问凭证 + 30 秒一次性 `Playback Ticket`。                                |
 | `/api/share/[token]/play`       | `POST`    | `64KB`     | `auth`     | 校验受控临时外链有效期与观看次数未超限，递增观看计数并颁发 30 秒一次性播放 Ticket。                                       |
 | `/api/drm/clearkey`             | `POST`    | `64KB`     | `auth`     | W3C EME 密钥协商接口，原子核销一次性 `Playback Ticket` 并解密返回标准 JWK ClearKey 密钥。                                 |
 | `/api/assets/[id]/archive-url`  | `POST`    | `64KB`     | `write`    | 仅在 ARCHIVE 尚处于保留阶段时，按 `trackId` 为内部受控提取签发独立完整轨道资源短效下载链接（带 RFC 5987 UTF-8 `Content-Disposition` 响应头）；发布成功清理后不再提供归档下载。                              |
@@ -298,11 +298,10 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 | `/api/worker/chunk-complete`    | `POST`    | `64KB`     | 内部鉴权   | 校验 `WORKER_WEBHOOK_SECRET`，幂等记录分片完成进度，末片乐观锁触发 `START_PACKAGER` Outbox。                              |
 | `/api/telemetry/qoe`            | `POST`    | `64KB`     | `read_sse` | 接收前端 `navigator.sendBeacon` 零阻塞上报的起播耗时、卡顿次数与编码器质量遥测指标。                                      |
 | `/api/cron/sweeper`             | `POST`    | `64KB`     | 内部鉴权   | 每 2 分钟运行（受 PostgreSQL 事务咨询锁 `900001` 保护），补偿 Outbox、重启僵尸作业、归档 7 天历史、清理 24h 碎片。        |
-| `/api/cron/nightly-audit`       | `POST`    | `64KB`     | 内部鉴权   | 每日凌晨运行（受事务咨询锁 `900002` 保护），预建未来 2 季度分区、`VACUUM ANALYZE`、抽检清单与 CRR 状态并推送周报。        |
 
 ## 五、数据库逻辑模型与内核防护清单（PostgreSQL 16 + PgBouncer）
 
-系统使用 PostgreSQL 16、PgBouncer transaction 事务级连接池及 Drizzle ORM。数据库对象按业务职责和关系完整性设计，不将“9 张核心表”作为固定架构约束。具体表可以按实现合理拆分或组合，但必须保留以下逻辑实体及关系：
+系统使用 PostgreSQL 16、PgBouncer transaction 事务级连接池及 Drizzle ORM。审计功能整体延期至未来接入用户系统后统一设计；当前不建立审计表、身份登记表、审计分区、审计触发器、审计专属索引或审计维护任务。没有账号认证时，用户触发的确认操作只能表述为请求持有者触发，不得宣称已验证具体用户。数据库对象按业务职责和关系完整性设计，不将“9 张核心表”作为固定架构约束。具体表可以按实现合理拆分或组合，但必须保留以下逻辑实体及关系：
 
 1. **`Asset`**：资产主体、状态、源文件信息、处理进度、失败阶段、发布时间及必要的业务元数据。
 2. **`SourceResource` / `LogicalResource`**：描述用户上传原始视频、用户上传字幕和其他逻辑资源身份。
@@ -314,13 +313,12 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 8. **`Subtitle`**：每份字幕唯一 `subtitleId`、所属 Asset、来源类型、上传 SOURCE ID 或内嵌来源视频 SOURCE ID/原始流索引/编码、语言、用户指定默认标记及处理状态。字幕元数据与文件资源记录分离，通过 Subtitle ID 关联。
 9. **`VisualTask` / 视觉资源记录**：记录 poster、thumbnails VTT、sprites 等 VISUAL 资源的独立生成任务状态及对应物理映射。
 10. **`PlaybackTicket`、`MobileHandoffTicket`、`AssetShareLink`**：分别承担一次性播放票据、受限扫码投递和临时分享。
-11. **`AssetAuditLog`、`OutboxEvent`、`OutboxHistoryArchive`**：承担审计追溯、事务发件箱及已完成事件归档。
+11. **`OutboxEvent`、`OutboxHistoryArchive`**：承担事务发件箱及已完成事件归档。
 
 Asset、Subtitle、TrackArtifact、LogicalResource 与 StorageMapping 之间的引用完整性由应用层维护，不建立数据库物理外键；所有创建、读取、更新、发布和清理操作都必须验证引用关系。不得依赖对象存储目录扫描重建资源关系。
 
-**审计日志全局 ID 与分区主键（WP-02 用户确认方案 B）**：`asset_audit_logs` 按 `created_at` 季度 RANGE 分区，分区父表主键为 `(id, created_at)`；新增非分区 `asset_audit_log_identity(id PRIMARY KEY)` 登记表，通过 `BEFORE INSERT` 触发器在同一事务内登记审计 ID，以唯一约束保证跨分区全局 ID 唯一。审计 ID 登记与审计行插入任一失败时整体回滚；identity 登记与审计行均不可 UPDATE/DELETE。不建立两表间物理外键。季度分区保留 DEFAULT 兜底；数据库函数 `ensure_asset_audit_log_partitions(now(), 3)` 使用事务咨询锁 `900002` 幂等创建当前季度及未来两个季度，由 nightly-audit 每日调用。若 DEFAULT 已含待挂载季度的数据，函数拒绝创建并显式报错，必须先迁移/核对 DEFAULT 数据。
 
-PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接数并关闭不兼容的 prepared statements。所有有效期写入和核销统一使用数据库服务端时钟。敏感密钥字段必须通过 `SAFE_ASSET_COLUMNS` 等最小投影隔离。审计记录只允许追加；Outbox 与业务状态变更在同一数据库事务中提交，外部 HTTP/对象存储操作在事务外执行。
+PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接数并关闭不兼容的 prepared statements。所有有效期写入和核销统一使用数据库服务端时钟。敏感密钥字段必须通过 `SAFE_ASSET_COLUMNS` 等最小投影隔离。Outbox 与业务状态变更在同一数据库事务中提交，外部 HTTP/对象存储操作在事务外执行。
 
 ### 2. 主键、金额、逻辑引用与索引规范（用户确认）
 
@@ -366,8 +364,8 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | **前端框架与状态**       | **Next.js (Standalone + `instrumentation.ts` 优雅退出) + Tailwind CSS + shadcn/ui + TanStack Query**                | 游标分页、防抖搜索取消、SSE 断线校准、局部原地更新、原生桌面通知、429 退避与严格 CSP 信任域安全头。                                                     |
 | **前端上传与沙盒预检**   | **Uppy (`@uppy/core` + `@uppy/aws-s3` + `@uppy/golden-retriever`) + Web Worker (`mp4box.js`)**                      | 独立线程预检与指纹、跨标签页 `Web Locks` 互斥、单次降块熔断、弱网降并发、蜂窝防烧流量与 `Wake Lock` 防休眠。                                            |
 | **前端流媒体播放器**     | **Google Shaka Player (仅核心引擎 + 全局单例锁)**                                                                   | Apache 2.0 开源免授权费；双清单全兼容、AV1/H.264 无感降级、ClearKey 解密、分页雪碧图、MediaSession 线控与 `@container` 半屏适配。                       |
-| **后端 API 与运维治理**  | **Next.js Route Handlers + Transactional Outbox + 分层限流桶**                                                      | 一次性 Ticket、多版本密钥环、受控重跑、2 分钟自愈扫表（`/api/cron/sweeper`）、健康看板（`/api/system/health`）及夜间巡检（`/api/cron/nightly-audit`）。 |
-| **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发，事务咨询锁（`900001`/`900002`）防定时任务重叠，内核触发器锁死核心资产删除与审计篡改，按季度分区冷热治理。                     |
+| **后端 API 与运维治理**  | **Next.js Route Handlers + Transactional Outbox + 分层限流桶**                                                      | 一次性 Ticket、多版本密钥环、受控重跑、2 分钟自愈扫表（`/api/cron/sweeper`）及健康看板（`/api/system/health`）。 |
+| **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发；事务咨询锁 `900001` 防止 Sweeper 重叠；内核触发器仅保护核心资产禁止物理删除。             |
 | **存储、CDN 与跨云兼容** | **兼容 S3 协议的对象存储 + CDN + VPC 内网 Endpoint**（首期 **AWS S3 + CloudFront**，二期兼容 **腾讯云 COS + CDN**） | 虚拟主机风格 + 严格超时预算熔断（连接 3s / 读取 10s）+ VPC 免费内网通道 + 声明式双桶初始化、FinOps 成本标签与最小权限 IAM 策略模板。                    |
 | **Serverless 转码容器**  | **Multi-Arch Docker (`amd64`/`arm64`, `node:26.15.0-bookworm-slim` + `tini` + `USER node`)**                        | 原生 `glibc` 满血多线程 + ARM64 降本 30%+，静态锁定 FFmpeg 7.1+ & Shaka Packager v3.2+（SHA-256 校验），非特权运行与优雅退出。                          |
 | **本地沙盒与可观测性**   | **Docker Compose 四件套 + OpenTelemetry (`OTLP/HTTP`) + 全套脱敏管道**                                              | 内置 PostgreSQL 16 + PgBouncer + MinIO + Jaeger 本地沙盒；跨异步边界 W3C `traceparent` 追踪、`safeLogger` 正则凭证脱敏。                                |
@@ -376,16 +374,15 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 
 ## 七、 工程配套文档与 10 大自动化运维工具链清单
 
-1. **标准工程文档套件**：`README.md`（1 分钟本地启动手册）、`RUNBOOK.md`（值班运维应急 SOP）、`CHANGELOG.md`（`v1.0.0` 基线日志）、`GO_LIVE_CHECKLIST.md`（生产准入 15 项卡点）、`.github/pull_request_template.md`（PR 架构防腐化自检清单）及 `infra/iam-least-privilege.json`（最小权限策略模板）。
+1. **标准工程文档套件**：`README.md`（1 分钟本地启动手册）、`RUNBOOK.md`（值班运维应急 SOP）、`CHANGELOG.md`（`v1.0.0` 基线日志）、`GO_LIVE_CHECKLIST.md`（生产准入 14 项卡点）、`.github/pull_request_template.md`（PR 架构防腐化自检清单）及 `infra/iam-least-privilege.json`（最小权限策略模板）。
 2. **启动与安全自检工具 (`pnpm preflight`)**：校验 `APP_ENV` 多环境防串扰、多版本密钥环完整性与互异性、加解密闭环、PgBouncer 连通性、内核防删触发器、双桶连通性、私有桶公网阻止开关及 24h 碎片清理规则。
 3. **开发期一键沙盒种子填充 (`pnpm db:seed`)**：调用本地 `FFmpeg` 生成 10 秒合法测试音视频上传 MinIO，一键填充全状态演示资产。
 4. **开发期一键沙盒洁净重置 (`pnpm sandbox:reset`)**：内置 `APP_ENV === 'development'` 强守卫，10 秒内清空本地 MinIO -> 重建表与触发器 -> 初始化双桶 -> 自动灌入全新演示数据。
 5. **全自动端到端冒烟测试 (`pnpm test:e2e`)**：20 秒内全自动跑通上传 -> 转码 -> `REVIEW_READY` -> 核销 Ticket -> 发布 `PUBLISHED` -> 校验公开桶零 `.mp4` 残留完整黄金链路。
 6. **批量受控失败重跑脚本 (`pnpm repair:failed`)**：按时间窗口以每秒 2 个受控速率批量恢复异常任务。
 7. **跨云迁移一致性校验脚本 (`pnpm verify:migration`)**：二期迁移时比对 AWS S3 与腾讯云 COS 对象数量与字节大小。
-8. **合规季度审计报告导出与哈希链验真脚本 (`pnpm audit:export --quarter 2026Q4`)**：流式导出脱敏 UTF-8 BOM CSV 报表并逐行验真防篡改哈希链。
-9. **自动化巡检与维护接口 (`/api/cron/sweeper` & `/api/cron/nightly-audit`)**：受事务咨询锁互斥保护，每 2 分钟补偿 Outbox、重启僵尸作业、归档 7 天历史、清理超时碎片；每日凌晨预建分区、`VACUUM ANALYZE` 校准、抽检清单与 CRR 状态并推送周报。
-10. **GitHub Actions CI/CD 自动化流水线**：执行全栈 `typecheck`、`drizzle-kit check` 迁移快照校验、`pnpm audit` 与开源协议白名单审计（严禁传染性 GPL 依赖）、Multi-Arch Docker 镜像构建、Trivy 高危漏洞扫描及幂等执行 `setup-buckets.ts`。
+8. **自动化巡检与维护接口（`/api/cron/sweeper`）**：每 2 分钟补偿 Outbox、重启僵尸作业、归档 7 天历史并清理超时碎片。
+9. **GitHub Actions CI/CD 自动化流水线**：完整 Quality Gates 使用 GitHub 托管 `ubuntu-24.04` Runner，不使用 Job Container；通过固定 SHA 的 `actions/setup-node` 安装 Node.js `26.15.0`，pnpm 固定 `12.31.0`，Git 使用 Runner 预装能力，PostgreSQL 16 使用独立 service container 并经 `localhost:5432` 连接。FFmpeg 仅在转码专项任务按需提供。PR CI 执行冻结依赖安装、Drizzle migration drift、PostgreSQL 空库迁移与集成测试、typecheck、lint、format、unit coverage、`pnpm audit`（依赖漏洞审计）和许可证清单；普通 PR 不构建或发布 OCI 镜像，多架构镜像、SBOM 与 Trivy 留在生产化阶段。
 
 ## 八、 Monorepo 仓库完整物理目录结构树
 
@@ -393,7 +390,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
     ├── .github/
     │   ├── pull_request_template.md              # PR 架构防腐化、零停机迁移与文档同步自检清单
     │   └── workflows/
-    │       └── ci-cd.yml                         # typecheck + drizzle-kit check + audit + Multi-Arch Docker + Trivy 扫描
+    │       └── ci.yml                             # ubuntu-24.04 hosted runner + pinned Node/pnpm + PostgreSQL 16 service + quality gates
     ├── infra/
     │   ├── docker-compose.yml                    # 本地沙盒四件套 (PostgreSQL 16 + PgBouncer + MinIO + Jaeger)
     │   ├── pgbouncer.ini                         # pool_mode = transaction, statement_timeout = 15000
@@ -413,7 +410,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
     │       ├── src/
     │       │   ├── index.ts                      # dbWrite / dbRead 读写分离路由 + 自适应 TLS + PgBouncer max:1
     │       │   ├── schema.ts                     # Asset/Resource/Track/Subtitle/Packaging/Outbox 等逻辑模型 + SAFE_ASSET_COLUMNS
-    │       │   ├── triggers.sql                  # 内核级 BEFORE DELETE/UPDATE 触发器 + pg_trgm + 季度分区初始化
+    │       │   ├── triggers.sql                  # pg_trgm 扩展 + media_assets 物理删除保护
     │       │   └── seed.ts                       # pnpm db:seed 一键生成测试视频并填充全状态沙盒数据
     │       └── package.json
     ├── apps/
@@ -424,7 +421,6 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
     │       │   ├── lib/
     │       │   │   ├── api-handler.ts            # withApiHandler 统一中间件 (只读开关 / 字节上限 / 分层限流 / 版本头)
     │       │   │   ├── s3-client.ts              # 虚拟主机风格 S3 客户端 + 超时预算熔断 + 灾备双桶回退读
-    │       │   │   └── hash-chain.ts             # 审计日志单向 SHA-256 哈希链生成器
     │       │   ├── workers/
     │       │   │   └── precheck.worker.ts        # 浏览器独立沙盒预检 (512KB mp4box 探测 + 6MB 抽样 SHA-256 指纹)
     │       │   ├── components/
@@ -441,7 +437,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
     │       └── package.json
     ├── workers/
     │   └── transcoder/                           # Serverless 分布式转码与发布容器
-    │       ├── Dockerfile                        # Multi-Arch (amd64/arm64) node:20.18.1 + tini + USER node + SHA256校验
+    │       ├── Dockerfile                        # Multi-Arch (amd64/arm64) node:26.15.0-bookworm-slim + tini + USER node + SHA256校验
     │       ├── src/
     │       │   ├── index.ts                      # 温启动 /tmp 清理 + SIGTERM 优雅退出 + 路由分发
     │       │   ├── master.ts                     # 渐进式 Range 探测 + 32-bit 浮点双语音频 + 分页雪碧图 + 扇出节流
@@ -456,12 +452,11 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
     │   ├── e2e-smoke.ts                          # pnpm test:e2e 20 秒全链路自动化冒烟测试
     │   ├── repair-failed.ts                      # pnpm repair:failed 受控速率批量失败重跑
     │   ├── verify-migration.ts                   # pnpm verify:migration 跨云双桶一致性校验
-    │   └── audit-export.ts                       # pnpm audit:export 季度合规报告导出与哈希链逐行验真
     ├── ARCHITECTURE.md                           # 本架构设计全书
     ├── README.md                                 # 1 分钟快速启动手册
     ├── RUNBOOK.md                                # 值班运维应急操作手册
     ├── CHANGELOG.md                              # v1.0.0 编码与架构基线日志
-    ├── GO_LIVE_CHECKLIST.md                      # 生产环境上线 15 项必检卡点核查单
+    ├── GO_LIVE_CHECKLIST.md                      # 生产环境上线 14 项必检卡点核查单
     └── package.json                              # 根 Workspace 脚本编排 (typecheck / sandbox:reset 等)
 
 ---
@@ -492,7 +487,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | `OPS_WEBHOOK_URL`             | 否   | `https://...`                            | 可选企业微信 / 飞书运维周报与异常告警推送 Webhook。                                |
 | `NEXT_PUBLIC_BUILD_SHA`       | 否   | Git Commit SHA                           | 构建期注入版本指纹，用于 `/api/system/health` 与 `X-App-Version` 更新提示。        |
 
-## 十、 PostgreSQL 内核级触发器与分区 DDL 物理规范（`triggers.sql`）
+## 十、 PostgreSQL 内核级触发器物理规范（`triggers.sql`）
 
     -- 1. 启用三元组模糊检索扩展
     CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -510,23 +505,6 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
       BEFORE DELETE ON media_assets
       FOR EACH ROW EXECUTE FUNCTION prevent_media_asset_delete();
 
-    -- 3. 审计流水不可篡改触发器 (锁定 asset_audit_logs 禁止任何 UPDATE 与 DELETE)
-    CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()
-    RETURNS TRIGGER AS $$
-    BEGIN
-      RAISE EXCEPTION 'SECURITY_VIOLATION: asset_audit_logs is append-only; UPDATE and DELETE operations are strictly prohibited.';
-    END;
-    $$ LANGUAGE plpgsql;
-
-    DROP TRIGGER IF EXISTS trg_prevent_audit_log_mutation ON asset_audit_logs;
-    CREATE TRIGGER trg_prevent_audit_log_mutation
-      BEFORE UPDATE OR DELETE ON asset_audit_logs
-      FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
-
-    -- 4. 审计日志按季度范围分区与 DEFAULT 兜底分区规范
-    -- 主表声明: PARTITION BY RANGE (created_at)
-    -- 兜底分区: CREATE TABLE IF NOT EXISTS asset_audit_logs_default PARTITION OF asset_audit_logs DEFAULT;
-    -- 季度分区命名规范: asset_audit_logs_y2026q4 (FOR VALUES FROM ('2026-10-01 00:00:00+00') TO ('2027-01-01 00:00:00+00'))
 
 ---
 
@@ -623,23 +601,22 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 4. **单切片时间点快速排查换算**：已知 `seg_00150.m4s`，对应视频物理时间点为 `(150 - 1) × 5 = 745 秒（12 分 25 秒）`。
 5. **开启异地灾备存储桶读取**：设 `STORAGE_FAILOVER_MODE='true'` 并配置 `BACKUP_PRIVATE_BUCKET`，读链路切至灾备桶并内建主桶回退兜底。
 
-### 2. 生产环境上线准入 15 项必检卡点核查单（`GO_LIVE_CHECKLIST.md`）
+### 2. 生产环境上线准入 14 项必检卡点核查单（`GO_LIVE_CHECKLIST.md`）
 
-- `[ ] 1.` `APP_ENV=production` 已配置，且 `pnpm preflight` 全部绿灯通过（无默认密钥残留）。
-- `[ ] 2.` `MASTER_KEY_V1` 与 `WORKER_WEBHOOK_SECRET` 为高熵随机生成且已安全备份。
-- `[ ] 3.` 生产 PostgreSQL 已开启 Multi-AZ 多可用区高可用与 `>= 7 天` PITR 连续时间点恢复。
-- `[ ] 4.` PgBouncer 已锁定 `pool_mode = transaction` 且默认 `statement_timeout = 15s`。
-- `[ ] 5.` 数据库内核触发器 `trg_prevent_media_asset_delete` 与 `trg_prevent_audit_log_modify` 已验证生效。
-- `[ ] 6.` `asset_audit_logs` 已启用季度范围分区、挂载 `DEFAULT` 兜底分区并预建未来 2 个季度分区。
-- `[ ] 7.` 私有桶已开启 `BlockPublicAccess` 全部 4 项阻止开关、AES-256 默认静态加密、版本控制与跨区域复制（CRR）。
-- `[ ] 8.` 私有桶 Bucket Policy 已物理 `Deny` 对 `assets/*/raw/*`、`assets/*/enc/*` 的 `DeleteObject` 操作。
-- `[ ] 9.` 私有桶生命周期已生效（24h 清理 `temp/` 与未合并碎片、30 天转低频、90 天转归档）。
-- `[ ] 10.` 公开桶仅配置白名单后缀写入策略，且严禁存在任何 `.mp4` 完整文件。
-- `[ ] 11.` 转码容器所在 VPC 已配置 S3/COS 内网 Endpoint，确认无公网 NAT 流量费用。
-- `[ ] 12.` 存活探针已绑定 `/api/health/ping`（而非 `/api/system/health`）。
-- `[ ] 13.` 定时触发器已配置 `/api/cron/sweeper`（每 2 分钟）与 `/api/cron/nightly-audit`（每日凌晨）。
-- `[ ] 14.` 云账号已挂载 `infra/iam-least-privilege.json` 最小权限角色（API 角色禁止写公开桶）。
-- `[ ] 15.` 生产预发环境已完整跑通一遍 `pnpm test:e2e` 20 秒全链路冒烟测试。
+- [ ] 1. `APP_ENV=production` 已配置，且 `pnpm preflight` 全部绿灯通过（无默认密钥残留）。
+- [ ] 2. `MASTER_KEY_V1` 与 `WORKER_WEBHOOK_SECRET` 为高熵随机生成且已安全备份。
+- [ ] 3. 生产 PostgreSQL 已开启 Multi-AZ 多可用区高可用与 `>= 7 天` PITR 连续时间点恢复。
+- [ ] 4. PgBouncer 已锁定 `pool_mode = transaction` 且默认 `statement_timeout = 15s`。
+- [ ] 5. 数据库内核触发器 `trg_prevent_media_asset_delete` 已验证生效。
+- [ ] 6. 私有桶已开启 `BlockPublicAccess` 全部 4 项阻止开关、AES-256 默认静态加密、版本控制与跨区域复制（CRR）。
+- [ ] 7. 私有桶 Bucket Policy 已物理 `Deny` 对 `assets/*/raw/*`、`assets/*/enc/*` 的 `DeleteObject` 操作。
+- [ ] 8. 私有桶生命周期已生效（24h 清理 `temp/` 与未合并碎片、30 天转低频、90 天转归档）。
+- [ ] 9. 公开桶仅配置白名单后缀写入策略，且严禁存在任何 `.mp4` 完整文件。
+- [ ] 10. 转码容器所在 VPC 已配置 S3/COS 内网 Endpoint，确认无公网 NAT 流量费用。
+- [ ] 11. 存活探针已绑定 `/api/health/ping`（而非 `/api/system/health`）。
+- [ ] 12. 定时触发器已配置 `/api/cron/sweeper`（每 2 分钟）。
+- [ ] 13. 云账号已挂载 `infra/iam-least-privilege.json` 最小权限角色（API 角色禁止写公开桶）。
+- [ ] 14. 生产预发环境已完整跑通一遍 `pnpm test:e2e` 20 秒全链路冒烟测试。
 
 ---
 
@@ -754,7 +731,6 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | **中间分片 (`temp/`)** | 私有处理存储 | 最长 24 小时（临时产物策略） | 对象存储 Lifecycle 与 Sweeper 幂等补偿清理 | 分片和中间产物与恢复所需持久化元数据分离。 |
 | **一次性播放票据**          | `playback_tickets`       | **30 秒**        | 核销瞬间 `DELETE ... RETURNING` 物理销毁，过期自动清理 | 阅后即焚，彻底杜绝 ClearKey 密钥接口重放攻击。                |
 | **手机扫码投递令牌**        | `mobile_handoff_tickets` | **5 分钟**       | 认领后标记 `CLAIMED`，过期自动失效                     | 最小权限隔离，无权查看列表与审校，预留操作人绑定。            |
-| **审计流水日志**            | `asset_audit_logs`       | **永久不可篡改** | 按季度范围分区存储，支持 `pnpm audit:export` 导出      | 客户端 IP 经加盐 SHA-256 单向哈希脱敏存储，内置哈希链防篡改。 |
 | **Outbox 完结事件**         | `outbox_history_archive` | **永久归档**     | 超过 7 天的已完结事件由 Sweeper 自动转存归档表         | 保持热表 `outbox_events` 轻量毫秒级扫描性能。                 |
 
 ### 3. 软件供应链与开源许可证合规白名单（CI 强卡点）
@@ -772,7 +748,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | 首帧起播时间（TTFF） | `<1.2s` | 真实网络、终端设备、播放器端到端测试；超过 4 秒仍未成功则降级至 720p H.264。5 秒切片、Fragment/Segment 1:1 或独立分片标签均不构成达标充分保证。 |
 | P0 审校流交付耗时（90 分钟 1080p） | `<3 分钟` | 使用真实素材和实际部署资源进行端到端压测，记录探测、切分、编码、合并、封装、上传各阶段耗时。 |
 | ABR 清晰度切换 | 零音画卡顿、零黑屏 | 真实播放器/设备矩阵测试，验证轨道兼容、视频随机访问点、音频连续性和时间轴稳定。 |
-| 核心资产与审计数据持久性 | 目标 `99.999999999%` | 以存储平台能力、备份恢复演练、访问控制和灾备验证为依据，不以单一触发器或 Bucket Policy 宣称绝对保证。 |
+| 核心资产数据持久性 | 目标 `99.999999999%` | 以存储平台能力、备份恢复演练、访问控制和灾备验证为依据，不以单一触发器或 Bucket Policy 宣称绝对保证。 |
 
 旧性能测算表中的编码器 preset、固定分片时长、固定并发数、耗时与成本数字均降级为历史估算，不构成性能承诺或验收依据。
 

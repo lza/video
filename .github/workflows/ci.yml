@@ -21,9 +21,7 @@ concurrency:
 jobs:
   quality:
     name: Quality gates
-    runs-on: ubuntu-latest
-    container:
-      image: node:26.15.0-bookworm-slim
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
@@ -39,37 +37,31 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_POOL_URL: postgresql://postgres:postgres@postgres:5432/video_test
-      DATABASE_READ_POOL_URL: postgresql://postgres:postgres@postgres:5432/video_test
-      DATABASE_MIGRATION_URL: postgresql://postgres:postgres@postgres:5432/video_test
+      DATABASE_POOL_URL: postgresql://postgres:postgres@localhost:5432/video_test
+      DATABASE_READ_POOL_URL: postgresql://postgres:postgres@localhost:5432/video_test
+      DATABASE_MIGRATION_URL: postgresql://postgres:postgres@localhost:5432/video_test
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Set up Node.js
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: 26.15.0
       - name: Install pinned pnpm
         run: npm install --global --allow-scripts=pnpm pnpm@12.31.0
-      - name: Verify runtime versions
+      - name: Verify runtime versions and hosted Git
         run: |
           test "$(node --version)" = "v26.15.0"
           test "$(pnpm --version)" = "12.31.0"
-      - name: Resolve workspace dependencies
-        run: pnpm install --no-frozen-lockfile --strict-peer-dependencies
-      - name: Generate Drizzle baseline and custom kernel DDL
-        run: pnpm db:generate
-      - name: Upload lockfile and generated migration snapshot when bootstrap is needed
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: wp02-generated-lockfile-and-migrations
-          path: |
-            pnpm-lock.yaml
-            packages/db/drizzle/**
-          if-no-files-found: warn
-      - name: Require committed lockfile and migration snapshots
-        run: git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+          git --version
       - name: Install workspace dependencies with frozen lockfile
         run: pnpm install --frozen-lockfile --strict-peer-dependencies
       - name: Check runtime contract
         run: pnpm check:runtime
+      - name: Regenerate Drizzle baseline and verify committed artifacts
+        run: |
+          pnpm db:generate
+          git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
       - name: Check formatting
         run: pnpm format:check
       - name: Lint

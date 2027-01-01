@@ -1,8 +1,6 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 import {
-  assetAuditLogIdentity,
-  assetAuditLogs,
   assetShareLinks,
   logicalResources,
   logicalTracks,
@@ -159,16 +157,6 @@ export const insertOutboxHistoryArchiveSchema = createInsertSchema(outboxHistory
 export const selectOutboxHistoryArchiveSchema = createSelectSchema(outboxHistoryArchive, {
   id: uuidV7Schema,
 });
-export const selectAssetAuditLogIdentitySchema = createSelectSchema(assetAuditLogIdentity, {
-  id: uuidV7Schema,
-});
-export const insertAssetAuditLogSchema = createInsertSchema(assetAuditLogs, {
-  id: uuidV7Schema,
-});
-export const selectAssetAuditLogSchema = createSelectSchema(assetAuditLogs, {
-  id: uuidV7Schema,
-});
-
 export const SAFE_ASSET_COLUMNS = {
   id: mediaAssets.id,
   status: mediaAssets.status,
