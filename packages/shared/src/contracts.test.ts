@@ -113,29 +113,25 @@ describe("shared API and worker contracts", () => {
     ).toBe(false);
     expect(
       uploadSignPartsRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         partNumbers: [1, 2],
       }).success,
     ).toBe(true);
     expect(
       uploadSignPartsRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         partNumbers: Array.from({ length: 11 }, (_, index) => index + 1),
       }).success,
     ).toBe(false);
     expect(
       uploadCompleteRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         parts: [{ partNumber: 1, etag: "etag" }],
       }).success,
     ).toBe(true);
     expect(
       uploadCompleteRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         parts: [
           { partNumber: 2, etag: "b" },
           { partNumber: 1, etag: "a" },
