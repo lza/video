@@ -85,7 +85,11 @@ function post(
 ) {
   return new NextRequest(url, {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": uuidv7(),
+      ...headers,
+    },
     body: JSON.stringify(body),
   });
 }
@@ -505,9 +509,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(raceState[0]?.view_count).toBe(1);
 
     expect(
-      (
-        await playShare(post("http://localhost/api/share/bad/play"))
-      ).status,
+      (await playShare(post("http://localhost/api/share/bad/play"))).status,
     ).toBe(404);
 
     const revokedLinkResponse = await createShareLink(
