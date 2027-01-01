@@ -1077,3 +1077,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 并发验收继续扩展：分享链接 maxViews=1 的并发播放必须只成功一次；同一 Worker chunk 的并发 callback 必须幂等；同一 Handoff token 的并发 Upload 初始化必须只允许一个事务 claim 成功。SSE 最大连接数/并发释放仍单独列为未关闭项。当前新增并发断言待本轮 CI 验证。
+
+
+- 最新 Shared CI run `53106954704`（head `f4ec2a9f699da3440eee368aa2d176f2f1432b81`）全部通过。Web PostgreSQL integration 共 27 tests；ShareLink maxViews 并发消费、Worker chunk 并发幂等、Handoff token 并发单次 claim 均通过数据库结果断言。SSE connection ceiling / abort under concurrent clients 仍待单独验收。
