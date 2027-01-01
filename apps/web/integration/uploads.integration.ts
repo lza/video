@@ -401,7 +401,9 @@ describe("WP-04 upload and handoff API integration", () => {
     `;
     expect(events[0]?.count).toBe(1);
   });
-  it("rolls back completion when the Asset is no longer UPLOADING", async () => {
+  it(
+    "rolls back completion when the Asset is no longer UPLOADING",
+    async () => {
     const clientRequestId = uuidv7();
     const initializedResponse = await initializeUpload(
       post(
@@ -852,7 +854,9 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(sessions[0]?.count).toBe(1);
   });
 
-  it("consumes a claimed Handoff ticket atomically with upload completion", async () => {
+  it(
+    "consumes a claimed Handoff ticket atomically with upload completion",
+    async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
     );
@@ -885,7 +889,12 @@ describe("WP-04 upload and handoff API integration", () => {
     expect((await completed.json()).status).toBe("TRANSCODING");
 
     const persisted = await readSql<
-      { ticket_status: string; session_status: string; asset_status: string; event_count: number }[]
+      {
+        ticket_status: string;
+        session_status: string;
+        asset_status: string;
+        event_count: number;
+      }[]
     >`
       SELECT h.status AS ticket_status, s.status AS session_status,
         a.status AS asset_status,
