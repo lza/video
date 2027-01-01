@@ -402,3 +402,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 基线 Shared CI run `53107590437`（head `d63bb071`）success，Web PostgreSQL integration 28 tests。新增 SSE 300 concurrent connection ceiling、overflow 429、cancel 后 slot reuse 压力测试；当前扩展提交对应 Shared CI 待运行。
+
+
+- SSE connection ceiling 最终压力验证：300 个同 IP stream 全部成功，第 301 个返回 429；全部 cancel 后 slot 正确释放，同 IP reconnect 成功。对应 Shared CI run `53107798643` success，Web PostgreSQL integration 29 tests 全部通过。

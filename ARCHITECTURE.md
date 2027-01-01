@@ -1089,3 +1089,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 基线 Shared CI run `53107590437`（head `d63bb07103ce0109b826049f6945c5a82e39d499`）全部通过，Web integration 28 tests。新增 300 个同 IP SSE 连接的 ceiling / 301st 429 / cancel 后 slot reuse 压力测试；该扩展对应 CI 待运行。
+
+
+- 最新 Shared CI run `53107798643`（head `4f2d10a963698bfc971eade64a02578cf8436fdf`）全部通过。Web PostgreSQL integration 29 tests 全部通过；SSE 300 个同 IP stream 均成功，第 301 个返回 429，全部 cancel 后可重新连接，验证 connection ceiling 和 slot release。
