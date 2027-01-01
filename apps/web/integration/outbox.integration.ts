@@ -30,7 +30,7 @@ async function insertPendingEvent() {
 }
 
 describe("WP-04 Outbox lease integration", () => {
-  it("claims events with a lease and enforces fencing on completion", async () => {
+  it("claims with a lease and fences completion", async () => {
     const id = await insertPendingEvent();
     const events = await claimOutboxBatch(100);
     const event = events.find((candidate) => candidate.id === id);
@@ -47,7 +47,7 @@ describe("WP-04 Outbox lease integration", () => {
     expect(rows[0]?.status).toBe("COMPLETED");
   });
 
-  it("reclaims expired PROCESSING leases and fences the previous token", async () => {
+  it("reclaims expired leases and fences old tokens", async () => {
     const id = uuidv7();
     const aggregateId = uuidv7();
     const expiredLeaseToken = uuidv7();
@@ -99,7 +99,7 @@ describe("WP-04 Outbox lease integration", () => {
     expect(completed[0]).toEqual({ status: "COMPLETED", lease_token: null });
   });
 
-  it("releases a failed event with a backoff and records a safe error code", async () => {
+  it("backs off failed events and records safe error codes", async () => {
     const id = await insertPendingEvent();
     const events = await claimOutboxBatch(100);
     const event = events.find((candidate) => candidate.id === id);
@@ -154,7 +154,9 @@ describe("WP-04 Outbox lease integration", () => {
     } finally {
       configureOutboxDispatchPort({
         isReady: () => false,
-        async dispatch() { throw new Error("Dispatch is unavailable"); },
+        async dispatch() {
+          throw new Error("Dispatch is unavailable");
+        },
       });
     }
   });
@@ -194,7 +196,7 @@ describe("WP-04 Outbox lease integration", () => {
     }
   });
 
-  it("counts a lost lease when dispatch completes after the lease is replaced", async () => {
+  it("counts dispatches that lose their lease", async () => {
     const id = await insertPendingEvent();
     configureOutboxDispatchPort({
       isReady: () => true,
@@ -255,6 +257,8 @@ describe("WP-04 Outbox lease integration", () => {
 
 afterAll(async () => {
   if (createdIds.length > 0) {
-    await writeSql`DELETE FROM outbox_events WHERE id = ANY(${createdIds}::uuid[])`;
+    await writeSql`
+      DELETE FROM outbox_events WHERE id = ANY(${createdIds}::uuid[])
+    `;
   }
 });
