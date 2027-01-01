@@ -134,15 +134,3 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 | GAP-019 | 形成 endpoint group、并发、幂等、故障恢复、只读模式和 DB branch integration matrix | 文档设计已补齐；测试未实现 | 每个 endpoint/DB branch 有 HTTP + DB 业务断言；PostgreSQL 16 CI 集成测试全绿 |
 
 用户确认的安全边界：API 身份认证、用户授权、角色权限、管理 API 访问控制和业务审计统一延期至后续用户 3A 系统接入；WP-04 仅实现对象存储直传的短效对象级签名约束和审校内容私有/加密/一次性 Ticket 保护。3A 接入前不得宣称 API 可安全暴露至不可信网络。WP-04 仍是唯一开放工作包。
-
-
-## WP-04 文档先行设计补充（2027-01-01）
-
-| GAP | 本轮证据与设计更新 | 当前状态 | 后续验收 |
-|---|---|---|---|
-| GAP-002 | WP-03 已有 Asset/Upload/QoE/Worker schema；WP-04 完成 23 个 endpoint 主要请求/响应契约，路由级 Zod schema 随实现 | 文档设计已补齐；代码未实现 | 每个 Route Handler 的 query/path/body/response 均由 Zod 校验；DTO 不暴露 Object Key、provider uploadId、密钥和永久签名 URL |
-| GAP-006 | API 清单核对为 23 个 endpoint；已定义错误 envelope、响应规则、中间件顺序、限流、健康探针、只读模式和测试矩阵 | 文档设计已补齐；Route Handler 未实现 | 全部 23 个 endpoint 有实现与集成测试；HTTP + DB 双重断言；健康探针、错误映射、只读例外和限流通过测试 |
-| GAP-012 | 明确 REVIEW 私有、PUBLISHED 前禁止公开分享、分享只读取 PUBLIC、P0 票据与 ClearKey 边界 | WP-04 设计已补齐；实现依赖 WP-04/WP-05/WP-08 | 状态与资源用途共同校验；REVIEW/SOURCE/ARCHIVE 不进入 Public；发布部分失败不泄漏 |
-| GAP-019 | 形成 endpoint group、并发、幂等、故障恢复、只读模式和 DB branch integration matrix | 文档设计已补齐；测试未实现 | 每个 endpoint/DB branch 有 HTTP + DB 业务断言；PostgreSQL 16 CI 集成测试全绿 |
-
-用户确认的安全边界：API 身份认证、用户授权、角色权限、管理 API 访问控制和业务审计统一延期至后续用户 3A 系统接入；WP-04 仅实现对象存储直传的短效对象级签名约束和审校内容私有/加密/一次性 Ticket 保护。3A 接入前不得宣称 API 可安全暴露至不可信网络。WP-04 仍是唯一开放工作包。
