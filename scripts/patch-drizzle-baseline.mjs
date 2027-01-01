@@ -15,7 +15,7 @@ const migrationPath = join(migrationDirectory, `${entries[0].tag}.sql`);
 let migration = await readFile(migrationPath, "utf8");
 
 if (!migration.startsWith("SET lock_timeout = '3s';")) {
-  migration = "SET lock_timeout = '3s';\\n\\n--> statement-breakpoint\\n" + migration;
+  migration = "SET lock_timeout = '3s';\n\n--> statement-breakpoint\n" + migration;
 }
 
 const kernelStatements = [
@@ -50,12 +50,12 @@ CREATE TRIGGER trg_prevent_media_asset_delete
 
 for (const statement of kernelStatements) {
   if (!migration.includes(statement.marker)) {
-    migration += `\\n${statement.sql}`;
+    migration += `\n${statement.sql}`;
   }
 }
 
-if (!migration.endsWith("RESET lock_timeout;\\n")) {
-  migration += "\\n--> statement-breakpoint\\nRESET lock_timeout;\\n";
+if (!migration.endsWith("RESET lock_timeout;\n")) {
+  migration += "\n--> statement-breakpoint\nRESET lock_timeout;\n";
 }
 
 await writeFile(migrationPath, migration);
