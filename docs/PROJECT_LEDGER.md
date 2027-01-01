@@ -753,3 +753,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added PostgreSQL-backed integration tests. Manual Abort state mismatch retains `ABORTING` and the independently changed Asset state; after restoring the precondition, retry reaches `ABORTED`. Sweeper retains `ABORTING` when Asset finalization misses, then retries to `ABORTED` after the Asset is returned to `UPLOADING`.
 - Shared CI run `53148814696` for head `a2fdef639ddf53938c6573a5270c831898cc1c16` passed all quality gates. Web API/upload PostgreSQL integration 64/64 across 11 files (uploads 18/18, control-plane 21/21, Outbox 12/12); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
 - This closes the specific partial-abort transition gap only; GAP-019 remains open globally. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## WP-04 Finalizer Handoff consumption state guard — verified 2027-01-01
+
+- Source-to-test audit found the Finalizer previously updated associated Handoff tickets from CLAIMED to CONSUMED without checking the affected-row count or rejecting an associated ticket already in another terminal state. In that inconsistent state, upload completion could commit while Handoff remained REVOKED.
+- Finalizer now locks associated Handoff rows with `FOR UPDATE`, permits no Handoff for ordinary uploads or exactly one CLAIMED ticket for Handoff uploads, and rejects multiple or non-CLAIMED rows. The CLAIMED → CONSUMED update is checked with `RETURNING`; any mismatch throws 409 and rolls back UploadSession, Asset and Outbox changes together.
+- Added real PostgreSQL integration coverage for the stale Handoff state: REVOKED ticket causes 409, preserves UploadSession COMPLETING and Asset UPLOADING, and emits no START_MASTER. After restoring CLAIMED, retry succeeds with UploadSession COMPLETED, Asset TRANSCODING, Handoff CONSUMED and exactly one START_MASTER.
+- Shared CI run `53150261177` for head `7120be0772d18cbd9e5f0bc0f1332fab8e6c3cfa` passed all quality gates. Web API/upload PostgreSQL integration 65/65 across 11 files; uploads 19/19; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
+- This closes only the identified Handoff finalization consistency branch. GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
