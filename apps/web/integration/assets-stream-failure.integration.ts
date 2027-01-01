@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { GET as assetStream } from "../src/app/api/assets/stream/route";
 
 vi.mock("@video/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@video/db")>();
@@ -10,8 +11,6 @@ vi.mock("@video/db", async (importOriginal) => {
     ),
   };
 });
-
-import { GET as assetStream } from "../src/app/api/assets/stream/route";
 
 describe("Asset SSE dependency failures", () => {
   it(
