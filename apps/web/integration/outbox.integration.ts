@@ -138,9 +138,7 @@ describe("WP-04 Outbox lease integration", () => {
 
     const claimed = await claimOutboxBatch(1);
     expect(claimed).toEqual([]);
-    const rows = await readSql<
-      { status: string; attempts: number }[]
-    >`
+    const rows = await readSql<{ status: string; attempts: number }[]>`
       SELECT status, attempts FROM outbox_events WHERE id = ${id}::uuid
     `;
     expect(rows[0]).toEqual({ status: "PENDING", attempts: 0 });
