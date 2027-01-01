@@ -24,8 +24,8 @@ export const POST = withApiHandler(
     JOIN media_assets a ON a.id = ta.asset_id
     WHERE ta.asset_id = ${assetId}::uuid
       AND ta.logical_track_id = ${parsed.data.trackId}::uuid
-      AND sm.purpose = 'ARCHIVE'
-      AND sm.validation = 'VALID'
+      AND sm.storage_purpose = 'ARCHIVE'
+      AND sm.validation_status = 'VALID'
     LIMIT 1
   `;
     const row = rows[0];

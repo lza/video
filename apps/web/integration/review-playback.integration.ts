@@ -135,7 +135,7 @@ describe("WP-04 review content security", () => {
     `;
     await writeSql`
       INSERT INTO storage_mappings
-        (id, logical_resource_id, object_key, purpose, byte_size, sha256, validation, validated_at)
+        (id, logical_resource_id, object_key, storage_purpose, byte_size, sha256, validation_status, validated_at)
       VALUES
         (${mappingId}::uuid, ${resourceId}::uuid, ${objectKey}, 'REVIEW', 1024,
          ${"a".repeat(64)}, 'VALID', now())

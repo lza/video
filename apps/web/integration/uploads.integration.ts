@@ -143,6 +143,10 @@ describe("WP-04 upload and handoff API integration", () => {
     expect((await claimResponse.json()).valid).toBe(true);
 
     const clientRequestId = uuidv7();
+    const handoffState = await readSql<{ status: string; claimed_asset_id: string | null }[]>\`SELECT status, claimed_asset_id FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid\`;
+    expect(handoffState[0]?.status).toBe("ACTIVE");
+    expect(handoffState[0]?.claimed_asset_id).toBeNull();
+
     const initializedResponse = await initializeUpload(post("http://localhost/api/uploads/init", {
       clientRequestId,
       originalFilename: "handoff.mp4",
@@ -150,8 +154,9 @@ describe("WP-04 upload and handoff API integration", () => {
       byteSize: 1024,
       handoffToken: handoff.token,
     }, { "idempotency-key": clientRequestId }));
-    expect(initializedResponse.status).toBe(201);
-    const initialized = await initializedResponse.json();
+    const initializedPayload = await initializedResponse.json();
+    expect(initializedResponse.status, JSON.stringify(initializedPayload)).toBe(201);
+    const initialized = initializedPayload;
 
     const claimed = await readSql<{ status: string; token_digest: string }[]>`SELECT status, token_digest FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid`;
     expect(claimed[0]?.status).toBe("CLAIMED");
