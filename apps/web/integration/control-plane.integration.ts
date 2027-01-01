@@ -995,7 +995,9 @@ describe("WP-04 remaining control-plane routes", () => {
       `;
     }
 
-    const retried = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    const retried = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
     expect(retried.status).toBe(200);
     const recovered = await readSql<
       {
@@ -1280,12 +1282,8 @@ describe("WP-04 remaining control-plane routes", () => {
     const siblingState = await readSql<{ status: string }[]>`
       SELECT status FROM upload_sessions WHERE id = ${sibling.uploadSessionId}::uuid
     `;
-    expect(pending[0]?.status).toBe(
-      "ABORTING",
-    );
-    expect(siblingState[0]?.status).toBe(
-      "ABORTED",
-    );
+    expect(pending[0]?.status).toBe("ABORTING");
+    expect(siblingState[0]?.status).toBe("ABORTED");
 
     storage.failedAbortUploadIds.delete(failedUploadId!);
     await writeSql`
