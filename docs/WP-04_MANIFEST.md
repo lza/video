@@ -219,7 +219,7 @@
 - Source-to-test audit found that two identical initialization requests could both pass the initial idempotency lookup and create separate provider multipart uploads. The first transaction committed; the second hit the unique `media_assets.client_request_id` constraint, compensated its provider upload, but returned 409 despite a usable session already existing.
 - After provider compensation, initialization now performs a narrow fallback lookup for the active UPLOADING Asset + ACTIVE UploadSession for the same `clientRequestId`. If the competing request committed, the loser returns the winner's exact Asset/session response. If no matching active session exists, or the fallback read fails, the original error semantics are preserved.
 - Added a deterministic PostgreSQL integration race test with a StoragePort barrier ensuring both requests pass the initial lookup before multipart creation. Both HTTP requests return 201 with identical response bodies; the database contains exactly one Asset and one UploadSession; the losing provider multipart upload is aborted and the winning upload remains active.
-- Shared CI run `53156363625` for head `b3bb7ceb5703c9831f6d798fb9f499f6af72a0c6` passed all quality gates. Web API/upload PostgreSQL integration is 69/69 across 11 files; uploads 22/22; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- Shared CI run `53156687819` for head `b3bb7ceb5703c9831f6d798fb9f499f6af72a0c6` passed all quality gates. Web API/upload PostgreSQL integration is 69/69 across 11 files; uploads 22/22; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 
 
@@ -228,3 +228,6 @@
 - Added a deterministic PostgreSQL integration race at the boundary after the completion request has successfully listed provider parts but before it claims ACTIVE → COMPLETING. Manual Abort is allowed to win ACTIVE → ABORTING, abort the provider multipart upload and commit UploadSession/Asset as ABORTED.
 - After the barrier releases, the stale completion request must fail its conditional ACTIVE → COMPLETING update with 409; it must not call multipart completion, create START_MASTER, or overwrite the ABORTED terminal state. The test asserts the HTTP outcomes, both persisted DB states and zero Outbox events.
 - This closes only the tested completion/abort interleaving if the current-head Shared CI passes. GAP-019 remains open pending the complete source-to-test branch reconciliation; WP-05 remains blocked.
+
+
+- Shared CI run `53157274855` for the first completion-versus-abort race commit stopped at `Check formatting`; all later gates were skipped. The test assertion was reformatted to the repository's Prettier rules. The test remains pending a fresh current-head CI run.

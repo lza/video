@@ -541,7 +541,9 @@ describe("WP-04 upload and handoff API integration", () => {
       asset_status: "ABORTED",
       event_count: 0,
     });
-    expect([...storage.uploads.values()].some((upload) => upload.completed)).toBe(false);
+    expect(
+      [...storage.uploads.values()].some((upload) => upload.completed),
+    ).toBe(false);
   });
 
   it("allows only one concurrent completion claim", async () => {

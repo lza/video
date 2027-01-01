@@ -794,7 +794,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - A source-to-test concurrency audit reproduced an idempotency race: two identical requests both observed no existing Asset before creating provider multipart uploads. The winning transaction committed; the other transaction failed the unique `client_request_id` constraint and previously returned 409 even though a valid active session now existed.
 - Initialization now compensates the losing provider multipart upload, then re-reads the same idempotency key. When an UPLOADING Asset and ACTIVE UploadSession have been committed by the competing request, the loser returns the exact same Asset/session result. Otherwise the original conflict/persistence error remains.
 - A deterministic PostgreSQL integration test barriers both StoragePort multipart-create calls after the initial DB lookup. It verifies both requests return 201 with equal response bodies, exactly one Asset and UploadSession persist, and exactly one of the two provider multipart uploads is aborted.
-- Shared CI run `53156363625` for head `b3bb7ceb5703c9831f6d798fb9f499f6af72a0c6` passed all quality gates. Web API/upload PostgreSQL integration 69/69 across 11 files (uploads 22/22, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
+- Shared CI run `53156687819` for head `b3bb7ceb5703c9831f6d798fb9f499f6af72a0c6` passed all quality gates. Web API/upload PostgreSQL integration 69/69 across 11 files (uploads 22/22, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
 - GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 
 
@@ -803,3 +803,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added a deterministic PostgreSQL integration race at the boundary after the completion request has successfully listed provider parts but before it claims ACTIVE → COMPLETING. Manual Abort is allowed to win ACTIVE → ABORTING, abort the provider multipart upload and commit UploadSession/Asset as ABORTED.
 - After the barrier releases, the stale completion request must fail its conditional ACTIVE → COMPLETING update with 409; it must not call multipart completion, create START_MASTER, or overwrite the ABORTED terminal state. The test asserts the HTTP outcomes, both persisted DB states and zero Outbox events.
 - This closes only the tested completion/abort interleaving if the current-head Shared CI passes. GAP-019 remains open pending the complete source-to-test branch reconciliation; WP-05 remains blocked.
+
+
+- Shared CI run `53157274855` for the first completion-versus-abort race commit stopped at `Check formatting`; all later gates were skipped. The test assertion was reformatted to the repository's Prettier rules. The test remains pending a fresh current-head CI run.
