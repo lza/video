@@ -29,7 +29,9 @@ describe("Asset SSE dependency failures", () => {
       );
       const reader = response.body?.getReader();
       expect(reader).toBeDefined();
-      if (reader === undefined) throw new Error("SSE response body is missing");
+      if (reader === undefined) {
+        throw new Error("SSE response body is missing");
+      }
 
       const decoder = new TextDecoder();
       const connected = await reader.read();
