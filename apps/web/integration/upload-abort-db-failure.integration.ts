@@ -5,7 +5,6 @@ import { POST as abortUpload } from "../src/app/api/uploads/abort/route";
 import { storagePort } from "@/server/storage-runtime";
 
 const sessionId = "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a45";
-const assetId = "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a46";
 
 vi.mock("@video/db", () => ({
   readSql: vi.fn().mockResolvedValue([
