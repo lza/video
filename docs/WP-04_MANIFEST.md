@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `05e202cc219e01a5fe9707bec68919f26c553c50`
-**最近一次已同步文档提交：** `eb132ccd3d1f3a54ca662538a82f1ebadcdb0f90`
-**最新 Shared CI：** Run `53151529584`（head `05e202cc219e01a5fe9707bec68919f26c553c50`）全部通过。
+**当前代码提交：** `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8`
+**最近一次已同步文档提交：** `9f6a010e501fe195087f5e21224f92dc471646f0`
+**最新 Shared CI：** Run `53153556093`（head `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8`）全部通过。
 
 ## 目标与范围
 
@@ -25,7 +25,7 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 67/67 tests，11 files |
+| Web API / Upload PostgreSQL integration | 68/68 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
@@ -194,4 +194,13 @@
 - Both cleanup transactions now lock Handoff rows associated with the Asset using `FOR UPDATE`, permit no Handoff for ordinary uploads or exactly one CLAIMED ticket, and reject multiple or non-CLAIMED rows. The CLAIMED → REVOKED update uses `RETURNING` and must affect exactly one row when a ticket is associated; otherwise the whole DB finalization transaction rolls back.
 - Added PostgreSQL integration coverage for Manual Abort and Sweeper. In both cases, a REVOKED ticket leaves UploadSession ABORTING and Asset UPLOADING; Manual Abort returns 409, while Sweeper counts an item-level cleanup failure. After restoring CLAIMED, retries atomically reach UploadSession ABORTED, Asset ABORTED and Handoff REVOKED.
 - Shared CI run `53151529584` for head `05e202cc219e01a5fe9707bec68919f26c553c50` passed all quality gates. Web API/upload PostgreSQL integration is 67/67 across 11 files; uploads 20/20; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Concurrent Manual Abort idempotency — verified
+
+- Source-to-test concurrency audit identified a valid interleaving: request A reads ACTIVE, moves the session to ABORTING and pauses during provider abort; request B reads ABORTING, successfully aborts and commits UploadSession/Asset as ABORTED; request A then resumes. Previously request A's final conditional update returned zero rows and incorrectly surfaced 409 although the requested terminal state was already committed.
+- Manual Abort now recognizes an already committed ABORTED/ABORTED pair (and, when present, its REVOKED Handoff ticket) as idempotent success both before state validation and after a lost conditional-update race. Inconsistent terminal combinations still fail closed.
+- Added a deterministic PostgreSQL integration race test using a one-shot StoragePort barrier: first abort pauses after ABORTING, second abort completes, first resumes; both HTTP requests return 200 and persisted UploadSession/Asset remain ABORTED.
+- Shared CI run `53153556093` for head `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8` passed all quality gates. Web API/upload PostgreSQL integration is 68/68 across 11 files; uploads 21/21; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

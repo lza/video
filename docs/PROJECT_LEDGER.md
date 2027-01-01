@@ -771,3 +771,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - PostgreSQL integration tests force the Handoff to REVOKED before Manual Abort and Sweeper finalization. Manual Abort preserves ABORTING/UPLOADING/REVOKED and succeeds after restoring CLAIMED; Sweeper likewise records cleanupFailed=1, preserves the state, and succeeds on a later retry. Final state is ABORTED/ABORTED/REVOKED.
 - Shared CI run `53151529584` for head `05e202cc219e01a5fe9707bec68919f26c553c50` passed all quality gates. Web API/upload PostgreSQL integration 67/67 across 11 files (uploads 20/20, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
 - These checks close only the identified Handoff abort consistency branches; GAP-019 remains open globally. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## WP-04 Concurrent Manual Abort idempotency — verified 2027-01-01
+
+- A deterministic PostgreSQL integration race reproduced two abort requests interleaving: the first had already changed ACTIVE → ABORTING and paused inside StoragePort abort; the second observed ABORTING and committed ABORTED; the first then resumed and previously returned 409 despite the desired terminal state already being committed.
+- Manual Abort now treats a persisted ABORTED UploadSession + ABORTED Asset, with either no Handoff or exactly one associated REVOKED Handoff, as idempotent success. It also rechecks persisted terminal state when its conditional UploadSession update loses a race. Other mismatched states remain conflicts.
+- The new barrier-controlled integration test asserts both concurrent requests return 200 and database state is ABORTED/ABORTED. Shared CI run `53153556093` for head `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8` passed all gates; Web API/upload PostgreSQL integration 68/68 across 11 files (uploads 21/21, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
+- This closes the reproduced Manual Abort race only. GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
