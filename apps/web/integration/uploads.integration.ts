@@ -933,6 +933,136 @@ describe("WP-04 upload and handoff API integration", () => {
     }
   });
 
+  it("rolls back Finalizer state when START_MASTER insertion fails", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "wp04-finalizer-outbox-failure.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const rows = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const upload = storage.uploads.get(rows[0]!.provider_upload_id);
+    if (upload === undefined) {
+      throw new Error("Expected provider multipart upload to exist");
+    }
+    upload.completed = true;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_finalizer_outbox_insert()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF NEW.event_type = 'START_MASTER' AND EXISTS (
+          SELECT 1 FROM media_assets
+          WHERE id = NEW.aggregate_id
+            AND original_filename = 'wp04-finalizer-outbox-failure.mp4'
+        ) THEN
+          RAISE EXCEPTION 'injected Finalizer Outbox insert failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_finalizer_outbox_insert
+      BEFORE INSERT ON outbox_events
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_finalizer_outbox_insert()
+    `;
+    try {
+      const failed = await completeUpload(
+        post("http://localhost/api/uploads/complete", {
+          uploadSessionId: initialized.uploadSessionId,
+          parts: [{ partNumber: 1, etag: "etag-1" }],
+        }),
+      );
+      expect(failed.status).toBe(500);
+      expect((await failed.json()).error.code).toBe("INTERNAL_ERROR");
+
+      const rolledBack = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          ticket_status: string;
+          claimed_asset_id: string | null;
+          event_count: number;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS ticket_status, h.claimed_asset_id,
+          (SELECT count(*)::int FROM outbox_events
+           WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(rolledBack[0]).toEqual({
+        session_status: "COMPLETING",
+        asset_status: "UPLOADING",
+        ticket_status: "CLAIMED",
+        claimed_asset_id: initialized.assetId,
+        event_count: 0,
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_finalizer_outbox_insert ON outbox_events
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_finalizer_outbox_insert()
+      `;
+    }
+
+    const recovered = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(recovered.status).toBe(200);
+    expect((await recovered.json()).status).toBe("TRANSCODING");
+
+    const completed = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        ticket_status: string;
+        event_count: number;
+      }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        h.status AS ticket_status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(completed[0]).toEqual({
+      session_status: "COMPLETED",
+      asset_status: "TRANSCODING",
+      ticket_status: "CONSUMED",
+      event_count: 1,
+    });
+  });
+
   it("consumes a claimed Handoff ticket atomically with upload completion", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
