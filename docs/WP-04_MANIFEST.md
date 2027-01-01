@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `67dab4b7c62a1eeba478c74cf0997197c459d6f0`
+**当前代码提交：** `98524f6c66061e756404f000c6f876838c8bc755`
 **最新文档树提交：** `3959d343f736223733e86009ec1c16454fa49ca9`
-**最新 Shared CI：** Run `53142996617`（head `67dab4b7c62a1eeba478c74cf0997197c459d6f0`）全部通过。
+**最新 Shared CI：** Run `53144498096`（head `98524f6c66061e756404f000c6f876838c8bc755`）全部通过。
 
 ## 目标与范围
 
@@ -133,4 +133,12 @@
 - Handoff `status` and `claim` now catch database read failures, log them without exposing the underlying exception, and return `503 DEPENDENCY_UNAVAILABLE`, matching the dependency semantics already used by Handoff creation.
 - Added isolated Route Handler tests with a rejected `readSql` boundary for both endpoints. These tests verify the HTTP status and stable error envelope; they are mocked dependency-failure tests, not claims of real PostgreSQL outage simulation.
 - Shared CI run `53142996617` for head `67dab4b7c62a1eeba478c74cf0997197c459d6f0` passed all quality gates. Web PostgreSQL/API integration: 61/61 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Sweeper per-item cleanup failure isolation — verified
+
+- Strengthened the expired-upload Sweeper integration case to select two uploads in one run while injecting an abort failure for only one provider upload ID. The failed item remains `ABORTING`; the sibling is still cleaned successfully to `ABORTED`, proving one provider cleanup failure does not stop later items in the selected batch.
+- After removing the item-specific failure and making the failed row eligible for retry, a subsequent Sweeper run moves it to `ABORTED`. This is a strengthened existing test, so the Web integration count remains 61/61 across 11 files.
+- Shared CI run `53144498096` for head `98524f6c66061e756404f000c6f876838c8bc755` passed all quality gates, including format, lint, typecheck, Drizzle baseline/history, empty PostgreSQL migration, DB unit/integration, Web API/upload integration, coverage, security audit, license inventory and Next.js build.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

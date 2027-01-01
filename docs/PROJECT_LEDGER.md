@@ -78,7 +78,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 | WP-01 | Monorepo、Node/pnpm、Next.js、严格 TS、基础质量门禁 | 工程骨架、Dockerfile、Actions CI | PR #4/#5/#6 对应 CI 成功；main Ruleset `30985442` active，required `Quality gates` | PR #4/#5/#6 已合并 | 已完成并关闭 |
 | WP-02 | PostgreSQL 16 / Drizzle / drizzle-zod、无审计版 17 表 baseline | schema、validation、连接池、唯一 baseline migration、DB tests | PR #7 Shared CI `53079380198` success；空 PostgreSQL 16 migration 与 DB unit/integration 通过 | PR #7 merge commit `6b2e862dcf1557b47a071446493973360ac1b273` | 已完成并关闭 |
 | WP-03 | 共享契约、环境校验、密钥环、加解密、日志脱敏、路径与 W3C trace context | `packages/shared`、DB safe projection 回归、共享 DTO/Worker contracts | PR #9 Shared CI `53084097817` success；shared 100% coverage、PostgreSQL 16 migration/integration、Next build 全绿 | PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9` | 已完成并关闭 |
-| WP-04 | 23 个 REST API、业务状态控制面、Drizzle 事务/Outbox 与 PostgreSQL 集成测试 | 23/23 Route Handler 有直接 integration 入口；Web API/upload PostgreSQL integration 61/61（11 files），Shared contracts 48/48，DB unit 17/17，DB integration 4/4，unit coverage 100%；剩余 DB branch reconciliation 继续按 GAP-019 收敛 | 最新 Shared CI run `53142996617`（head `67dab4b7c62a1eeba478c74cf0997197c459d6f0`）success；Web API/upload integration 61/61（11 files） | PR #17 Open / Draft，分支 `feat/wp04-control-plane` | 进行中（实现与集成验收） |
+| WP-04 | 23 个 REST API、业务状态控制面、Drizzle 事务/Outbox 与 PostgreSQL 集成测试 | 23/23 Route Handler 有直接 integration 入口；Web API/upload PostgreSQL integration 61/61（11 files），Shared contracts 48/48，DB unit 17/17，DB integration 4/4，unit coverage 100%；剩余 DB branch reconciliation 继续按 GAP-019 收敛 | 最新 Shared CI run `53144498096`（head `98524f6c66061e756404f000c6f876838c8bc755`）success；Web API/upload integration 61/61（11 files） | PR #17 Open / Draft，分支 `feat/wp04-control-plane` | 进行中（实现与集成验收） |
 
 ## 继续工作时的恢复协议
 
@@ -712,3 +712,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added two isolated Route Handler tests that reject the `readSql` boundary and assert the 503 response/error envelope. These are mocked database-dependency tests, not real PostgreSQL outage tests.
 - Shared CI run `53142996617` for head `67dab4b7c62a1eeba478c74cf0997197c459d6f0` passed all quality gates. Web API/upload integration: 61/61 tests across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
 - GAP-019 remains open pending exhaustive DB-state branch reconciliation. PR #17 remains Open / Draft / not merged. WP-05 remains blocked; API identity/authentication/authorization/audit remain deferred until future 3A integration.
+
+
+## WP-04 Sweeper per-item cleanup failure isolation — verified 2027-01-01
+
+- Strengthened the existing Sweeper expired-upload integration case to process two selected uploads in one batch with an item-specific provider abort failure. The failed upload remains `ABORTING`, while the sibling reaches `ABORTED` in the same run; a later retry completes the failed item.
+- This proves the route's per-item catch boundary isolates provider cleanup failures and preserves retryability without blocking unrelated expired uploads. The existing test was strengthened; Web API/upload integration remains 61/61 across 11 files.
+- Shared CI run `53144498096` for head `98524f6c66061e756404f000c6f876838c8bc755` passed all quality gates. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; Web API/upload integration 61/61; unit tests 18/18 with statements/branches/functions/lines all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged. WP-05 remains blocked; no real cloud Lifecycle or browser E2E claims are made.
