@@ -50,9 +50,16 @@
 - `DATABASE_POOL_URL` 为写连接；可选 `DATABASE_READ_POOL_URL` 为只读连接，未配置时回退写连接。
 - `DATABASE_MIGRATION_URL` 必须指向 PostgreSQL 直连地址，不经过 transaction pool；迁移使用单连接、串行执行。
 - WP-02 验证应用客户端的 PgBouncer transaction-mode 兼容设置（`max: 1`、`prepare: false`）及直连迁移边界；PgBouncer 代理进程的认证、连接池容量、饱和与故障恢复测试在 WP-05 基础设施验收中执行。
-- `SAFE_ASSET_COLUMNS` 与对应 Zod safe projection 显式排除幂等请求 ID、文件指纹、内部失败阶段/原因和扩展 metadata；API 不得直接序列化完整 Asset row。
+- `SAFE_ASSET_COLUMNS` 与对应 Zod safe projection 显式包含 `failureStage`，并排除幂等请求 ID、文件指纹、内部失败原因和扩展 metadata；API 不得直接序列化完整 Asset row。
 - 数据库事务只包含 PostgreSQL 读写。外部 HTTP / 对象存储副作用必须由事务外工作流执行，并通过 Outbox 保证可靠触发。
 - 迁移遵循 Expand & Contract；DDL 锁等待上限 3 秒。失败必须中止，不得无限等待锁或在 CI 中连到生产库。
+
+### 4.1 WP-03 共享 DTO 与安全投影
+
+- `packages/shared/src/contracts.ts` 定义跨 Web/Worker 使用的 Asset、Resource、Track DTO，以及上传、QoE 和 Worker 消息的 Zod contracts；尚未实现的 Route Handler 不提前虚构请求/响应字段。
+- `packages/db/src/validation.ts` 继续使用 drizzle-zod 从 Drizzle 表派生数据库 insert/select schemas；`SAFE_ASSET_COLUMNS` 与 `selectSafeAssetSchema` 是数据库查询层的显式最小列投影。
+- Asset DTO 与安全投影允许暴露必要的 `failureStage`，但不得暴露 `clientRequestId`、`sourceSha256`、内部失败原因、扩展 metadata、物理 Object Key、bucket、存储凭证或永久签名 URL。
+- 完整 API Route Handler 请求/响应 schema 与业务结果测试在 WP-04 随实际接口实现同步落地。
 
 ## 5. 索引依据
 
