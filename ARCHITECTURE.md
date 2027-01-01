@@ -1061,3 +1061,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 新增的 Sweeper PostgreSQL 场景覆盖过期 UploadSession 清理成功、对象存储 abort 失败后保持 ABORTING、超过 fencing 窗口后重试成功；Review playback 增加 Asset missing、非 REVIEW_READY、Review manifest missing 分支。上述扩展的 CI 结果待当前提交运行。
+
+
+- 最新完整 Shared CI run `53104986772`（head `ced2dcb49932aee938cfe69edbb15082e130e696`）全部通过。Web PostgreSQL integration 为 23 tests：control-plane 14、uploads 2、review-playback 4、outbox 3。新增 Sweeper expired upload cleanup/retry 和 Review playback missing Asset / state conflict / missing manifest 场景。

@@ -131,7 +131,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 | GAP-002 | WP-03 共享 DTO 已接入 23 个 Route Handler；实际实现端点的 body/query/path 均执行 Zod 校验，安全投影与错误 envelope 已落地 | 实现进行中；等待本轮 Shared CI | 每个 Route Handler 的 query/path/body/response 均由 Zod 校验；DTO 不暴露 Object Key、provider uploadId、密钥和永久签名 URL |
 | GAP-006 | 架构清单 23 个 endpoint 均已有 Route Handler；3 份 Web PostgreSQL integration suites 直接导入覆盖全部 23 个路由，已覆盖主要成功路径及部分状态冲突/无效输入/依赖失败 | 基本路径 Shared CI 已通过；剩余错误分支/并发边界继续核验 | 全部 23 个 endpoint 有实现与集成测试；HTTP + DB 双重断言；健康探针、错误映射、只读例外和限流通过测试 |
 | GAP-012 | 明确 REVIEW 私有、PUBLISHED 前禁止公开分享、分享只读取 PUBLIC、P0 票据与 ClearKey 边界 | WP-04 设计已补齐；实现依赖 WP-04/WP-05/WP-08 | 状态与资源用途共同校验；REVIEW/SOURCE/ARCHIVE 不进入 Public；发布部分失败不泄漏 |
-| GAP-019 | uploads、review-playback、control-plane 三组 PostgreSQL Route Handler integration suites 直接覆盖全部 23 个 endpoint；新增状态冲突、invalid input、dependency unavailable 与 Worker callback 分支断言 | 基线 Shared CI run `53104342410` success（Web integration 22 tests）；完整错误分支、并发竞态及 DB branch 100% 仍未验收 | 每个 endpoint/DB branch 有 HTTP + DB 业务断言；PostgreSQL 16 CI 集成测试全绿 |
+| GAP-019 | uploads、review-playback、control-plane 三组 PostgreSQL Route Handler integration suites 直接覆盖全部 23 个 endpoint；新增状态冲突、invalid input、dependency unavailable 与 Worker callback 分支断言 | 最新 Shared CI run `53104986772` success（Web integration 23 tests）；完整错误分支、并发竞态及 DB branch 100% 仍未验收 | 每个 endpoint/DB branch 有 HTTP + DB 业务断言；PostgreSQL 16 CI 集成测试全绿 |
 
 用户确认的安全边界：API 身份认证、用户授权、角色权限、管理 API 访问控制和业务审计统一延期至后续用户 3A 系统接入；WP-04 仅实现对象存储直传的短效对象级签名约束和审校内容私有/加密/一次性 Ticket 保护。3A 接入前不得宣称 API 可安全暴露至不可信网络。WP-04 仍是唯一开放工作包。
 
@@ -154,4 +154,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - 最新验证：Shared CI run `53104139157` success；Web integration 22 tests 全部通过。新增 REVIEW StoragePort grant failure → 503 DEPENDENCY_UNAVAILABLE 的 Route Handler 集成断言。
 
 
-- 新增 Sweeper 过期 UploadSession 清理与 cleanup retry 业务结果断言，以及 Review playback 的 Asset missing / status conflict / manifest missing 分支断言；本轮扩展提交对应 Shared CI 待运行。
+- 新增 Sweeper 过期 UploadSession 清理与 cleanup retry 业务结果断言，以及 Review playback 的 Asset missing / status conflict / manifest missing 分支断言；本轮扩展提交对应 Shared CI run `53104986772` 已全部通过。
+
+
+- 最新验证：Shared CI run `53104986772` success；Web PostgreSQL integration 23 tests 全部通过。Sweeper 过期 UploadSession abort 成功、abort 失败保留 ABORTING 并在 fencing 窗口后重试成功；Review playback 的 missing Asset / 非 REVIEW_READY / missing manifest 均有 DB-backed HTTP 断言。

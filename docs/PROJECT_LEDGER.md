@@ -78,7 +78,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 | WP-01 | Monorepo、Node/pnpm、Next.js、严格 TS、基础质量门禁 | 工程骨架、Dockerfile、Actions CI | PR #4/#5/#6 对应 CI 成功；main Ruleset `30985442` active，required `Quality gates` | PR #4/#5/#6 已合并 | 已完成并关闭 |
 | WP-02 | PostgreSQL 16 / Drizzle / drizzle-zod、无审计版 17 表 baseline | schema、validation、连接池、唯一 baseline migration、DB tests | PR #7 Shared CI `53079380198` success；空 PostgreSQL 16 migration 与 DB unit/integration 通过 | PR #7 merge commit `6b2e862dcf1557b47a071446493973360ac1b273` | 已完成并关闭 |
 | WP-03 | 共享契约、环境校验、密钥环、加解密、日志脱敏、路径与 W3C trace context | `packages/shared`、DB safe projection 回归、共享 DTO/Worker contracts | PR #9 Shared CI `53084097817` success；shared 100% coverage、PostgreSQL 16 migration/integration、Next build 全绿 | PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9` | 已完成并关闭 |
-| WP-04 | 23 个 REST API、业务状态控制面、Drizzle 事务/Outbox 与 PostgreSQL 集成测试 | 23 个 Route Handler 已实现；三组 integration suites 直接覆盖全部路由，错误分支/并发与 DB branch 验收继续补齐 | 基线 Shared CI run `53104342410`（head `58e4d478`）success；Web PostgreSQL integration 22 tests 全部通过 | PR #17 Open / Draft，分支 `feat/wp04-control-plane` | 进行中（实现与集成验收） |
+| WP-04 | 23 个 REST API、业务状态控制面、Drizzle 事务/Outbox 与 PostgreSQL 集成测试 | 23 个 Route Handler 已实现；三组 integration suites 直接覆盖全部路由，错误分支/并发与 DB branch 验收继续补齐 | 最新 Shared CI run `53104986772`（head `ced2dcb4`）success；Web PostgreSQL integration 23 tests 全部通过 | PR #17 Open / Draft，分支 `feat/wp04-control-plane` | 进行中（实现与集成验收） |
 
 ## 继续工作时的恢复协议
 
@@ -364,10 +364,14 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 该基线验证覆盖格式、Lint、TypeScript、Drizzle migration drift、空 PostgreSQL baseline、Shared contracts/security、DB unit、PostgreSQL integration、Web API/upload integration、unit coverage、dependency audit、license inventory 与 Next.js build。
 - 23 个 REST endpoint 均已存在 Route Handler，并在三组 PostgreSQL integration suites 中有直接导入测试入口。当前继续补齐无效输入、状态冲突、依赖不可用、READ_ONLY_MODE 和 Worker 回调失败分支；不将 route import 覆盖误记为 100% DB branch 覆盖。
 - StoragePort 签发 Archive URL 与 REVIEW directory grant 的失败已明确映射为 503 DEPENDENCY_UNAVAILABLE；Asset list、SSE、Handoff status 及分页游标统一兼容 PostgreSQL timestamp 返回 Date 或字符串。
-- 基线 Shared CI run `53104342410`（head `58e4d478`）全部通过，Web PostgreSQL integration 22 tests 全部通过。完整错误分支、并发竞态及 DB branch 100% 仍需按矩阵完成；只有剩余验收矩阵完成后，才进入 WP-04 最终关闭评审；PR #17 保持 Draft，WP-05 不启动。
+- 最新 Shared CI run `53104986772`（head `ced2dcb4`）全部通过，Web PostgreSQL integration 23 tests 全部通过。完整错误分支、并发竞态及 DB branch 100% 仍需按矩阵完成；只有剩余验收矩阵完成后，才进入 WP-04 最终关闭评审；PR #17 保持 Draft，WP-05 不启动。
 
 
 - 补充验证：`review-playback.integration.ts` 新增 REVIEW StoragePort grant failure 断言，确认异常被映射为 503 `DEPENDENCY_UNAVAILABLE`；对应 Shared CI run `53104139157` 已全部通过。
 
 
-- 后续扩展：Sweeper 过期上传清理成功/失败重试，以及 Review playback missing Asset / invalid state / missing manifest 的 PostgreSQL 断言已加入；本轮代码提交的 Shared CI 待运行。
+- 后续扩展：Sweeper 过期上传清理成功/失败重试，以及 Review playback missing Asset / invalid state / missing manifest 的 PostgreSQL 断言已加入；本轮代码提交的 Shared CI run `53104986772` 已全部通过。
+
+
+- 最新分支验收记录：Shared CI run `53104986772`，head `ced2dcb49932aee938cfe69edbb15082e130e696`，结论 success。Web PostgreSQL integration 23 tests 全部通过；23/23 API Route Handler 均有直接集成测试入口。
+- 当前仍未宣称 WP-04 完成：需继续核验尚未覆盖的 ClearKey 密钥/票据异常分支、上传 multipart provider failure、SSE 并发限制及所有 DB branch 的完整矩阵；PR #17 继续保持 Draft。
