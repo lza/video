@@ -1064,3 +1064,7 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 最新完整 Shared CI run `53104986772`（head `ced2dcb49932aee938cfe69edbb15082e130e696`）全部通过。Web PostgreSQL integration 为 23 tests：control-plane 14、uploads 2、review-playback 4、outbox 3。新增 Sweeper expired upload cleanup/retry 和 Review playback missing Asset / state conflict / missing manifest 场景。
+
+
+- Upload StoragePort 的 sign-part、list-parts、head-object 与 complete-multipart 调用统一映射为 `503 DEPENDENCY_UNAVAILABLE`；初始化 multipart 和 abort 清理沿用既有 503 语义。失败后 UploadSession 保留可恢复的 ACTIVE/COMPLETING/ABORTING 状态，重试必须遵循现有状态机。
+- 对应 PostgreSQL integration 新增 provider create/sign/list/head/complete/abort failure 场景；ClearKey 新增 malformed/unknown ticket、缺少 P0 decryption material、Master Key Ring 缺失、密文损坏和非 16-byte clear key 场景。当前 follow-up CI 尚待验证。

@@ -88,7 +88,8 @@ class TestStoragePort implements StoragePort {
       readonly etag: string;
     }[];
   }): Promise<{ etag: string }> {
-    if (this.failCompleteMultipart) throw new Error("Complete multipart failed");
+    if (this.failCompleteMultipart)
+      throw new Error("Complete multipart failed");
     const upload = this.uploads.get(input.uploadId);
     if (upload === undefined || upload.aborted) throw new Error("NoSuchUpload");
     upload.completed = true;
@@ -146,7 +147,11 @@ function post(
 ) {
   return new NextRequest(url, {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": uuidv7(),
+      ...headers,
+    },
     body: JSON.stringify(body),
   });
 }

@@ -307,7 +307,10 @@ describe("WP-04 review content security", () => {
       WHERE asset_id = ${invalidCipherAsset}::uuid AND stage = 'P0'
     `;
     const invalidCipherSession = await createReviewSession(
-      post(`http://localhost/api/assets/${invalidCipherAsset}/play-session`, {}),
+      post(
+        `http://localhost/api/assets/${invalidCipherAsset}/play-session`,
+        {},
+      ),
     );
     const invalidCipherTicket = await invalidCipherSession.json();
     expect(
@@ -328,7 +331,7 @@ describe("WP-04 review content security", () => {
     await writeSql`
       UPDATE packaging_plans
       SET output_config = jsonb_build_object(
-        'encryptedClearKey', ${shortEncryptedKey},
+        'encryptedClearKey', ${shortEncryptedKey}::text,
         'keyId', 'short-key'
       )
       WHERE asset_id = ${shortKeyAsset}::uuid AND stage = 'P0'

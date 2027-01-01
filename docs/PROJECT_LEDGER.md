@@ -375,3 +375,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - 最新分支验收记录：Shared CI run `53104986772`，head `ced2dcb49932aee938cfe69edbb15082e130e696`，结论 success。Web PostgreSQL integration 23 tests 全部通过；23/23 API Route Handler 均有直接集成测试入口。
 - 当前仍未宣称 WP-04 完成：需继续核验尚未覆盖的 ClearKey 密钥/票据异常分支、上传 multipart provider failure、SSE 并发限制及所有 DB branch 的完整矩阵；PR #17 继续保持 Draft。
+
+
+- 上传依赖错误语义加固：StoragePort signUploadPart、listParts、headObject、completeMultipart 异常映射为 503 `DEPENDENCY_UNAVAILABLE`；PostgreSQL 状态仍保留可恢复的 COMPLETING/ABORTING，以便后续幂等重试。
+- 新增 upload provider failure + retry、ClearKey invalid ticket / missing plan / missing keyring / invalid ciphertext / invalid key-size 的 DB-backed integration assertions。基线 Shared CI run `53105216546` 已 success；本轮修复与测试扩展对应 CI 待运行。

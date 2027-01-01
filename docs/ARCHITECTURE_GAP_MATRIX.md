@@ -158,3 +158,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 最新验证：Shared CI run `53104986772` success；Web PostgreSQL integration 23 tests 全部通过。Sweeper 过期 UploadSession abort 成功、abort 失败保留 ABORTING 并在 fencing 窗口后重试成功；Review playback 的 missing Asset / 非 REVIEW_READY / missing manifest 均有 DB-backed HTTP 断言。
+
+
+- Upload StoragePort provider failures（sign/list/head/complete/abort）与 ClearKey ticket/keyring/ciphertext/clear-key-length failure branches 已加入集成测试；当前 follow-up Shared CI 待运行。
