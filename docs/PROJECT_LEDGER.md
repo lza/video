@@ -623,10 +623,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - GAP-019 remains open until remaining state transitions are reconciled; PR #17 remains Open / Draft. No merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
 
 
-## WP-04 Finalizer / Handoff / Sweeper rollback branches — awaiting CI (2027-01-01)
+## WP-04 Finalizer / Handoff / Sweeper rollback branches — verified (2027-01-01)
 
 - Tightened `finalizeCompletedUpload`: when a session is COMPLETING, its Asset must transition from UPLOADING exactly once. A pre-existing non-UPLOADING state now returns 409 and rolls back instead of treating TRANSCODING as an acceptable concurrent result and inserting another START_MASTER event.
 - Added PostgreSQL integration coverage for this inconsistent Asset state, asserting the session remains COMPLETING, the Asset remains unchanged, and no START_MASTER event is inserted.
 - Added PostgreSQL Handoff completion coverage for CLAIMED → CONSUMED, asserting the Handoff Ticket, UploadSession, Asset and unique START_MASTER event reach their expected committed states together.
 - Added Sweeper failure injection with a temporary PostgreSQL trigger: Provider abort succeeds, the final DB transaction fails, and the session/Asset remain ABORTING/UPLOADING; after trigger removal, the next Sweeper run recovers to ABORTED/ABORTED.
-- Source, tests and governance records are one pending coherent change set. CI evidence is not yet available. GAP-019 remains open; PR #17 remains Open / Draft; do not merge or start WP-05. API identity/authentication/authorization/audit remain deferred to future 3A integration.
+- Shared CI run `53133877703` for head `b86aee8827d050c9209b742006f6cdf7b22d4161` passed every quality gate. Web PostgreSQL/API integration: 51/51 tests across 10 files (control-plane 19, uploads 12, review-playback 5, outbox 9, plus five one-test failure-boundary suites); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 and statement/branch/function/line coverage all 100%. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, security audit, license inventory and Next.js build all passed.
+- The trigger-based Sweeper test uses a PostgreSQL function with a named dollar-quote delimiter; the injected finalization failure rolls back while preserving ABORTING/UPLOADING, and a later run recovers to ABORTED/ABORTED. The Asset conflict test leaves COMPLETING/TRANSCODING unchanged and inserts no START_MASTER; the Handoff completion test commits CLAIMED→CONSUMED with the completed session, transcoding Asset and exactly one START_MASTER event.
+- This is incremental branch evidence, not exhaustive DB branch coverage. GAP-019 remains open; PR #17 remains Open / Draft; do not merge or start WP-05. API identity/authentication/authorization/audit remain deferred to future 3A integration.
