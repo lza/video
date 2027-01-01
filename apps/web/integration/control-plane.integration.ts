@@ -34,6 +34,7 @@ if (process.env["DATABASE_POOL_URL"] === undefined) {
 
 class ControlPlaneStoragePort implements StoragePort {
   readonly archiveKeys: string[] = [];
+  readonly abortedUploadIds: string[] = [];
   healthy = true;
   failHealth = false;
   failArchiveSigning = false;
@@ -55,8 +56,9 @@ class ControlPlaneStoragePort implements StoragePort {
   async completeMultipart() {
     return { etag: "etag-complete" };
   }
-  async abortMultipart() {
+  async abortMultipart(input: Parameters<StoragePort["abortMultipart"]>[0]) {
     if (this.failAbort) throw new Error("Multipart abort failed");
+    this.abortedUploadIds.push(input.uploadId);
   }
   async headObject() {
     if (this.failHeadObject) throw new Error("Head object failed");
@@ -872,6 +874,10 @@ describe("WP-04 remaining control-plane routes", () => {
   });
 
   it("keeps ABORTING after Sweeper finalization rolls back and retries", async () => {
+    const handoffResponse = await createHandoff(post("http://localhost/api/handoff/create", {}));
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const abortedBefore = storage.abortedUploadIds.length;
     const clientRequestId = uuidv7();
     const initialized = await initializeUpload(
       post(
@@ -881,6 +887,7 @@ describe("WP-04 remaining control-plane routes", () => {
           originalFilename: "sweeper-db-finalization-failure.mp4",
           mimeType: "video/mp4",
           byteSize: 1024,
+          handoffToken: handoff.token,
         },
         { "idempotency-key": clientRequestId },
       ),
@@ -916,16 +923,21 @@ describe("WP-04 remaining control-plane routes", () => {
       expect(failed.status).toBe(200);
       expect((await failed.json()).cleanupFailed).toBe(1);
       const rolledBack = await readSql<
-        { session_status: string; asset_status: string }[]
+        { session_status: string; asset_status: string; handoff_status: string; claimed_asset_id: string | null }[]
       >`
-          SELECT s.status AS session_status, a.status AS asset_status
+          SELECT s.status AS session_status, a.status AS asset_status,
+            h.status AS handoff_status, h.claimed_asset_id
           FROM upload_sessions s JOIN media_assets a ON a.id = s.asset_id
+          JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
           WHERE s.id = ${upload.uploadSessionId}::uuid
         `;
       expect(rolledBack[0]).toEqual({
         session_status: "ABORTING",
         asset_status: "UPLOADING",
+        handoff_status: "CLAIMED",
+        claimed_asset_id: upload.assetId,
       });
+      expect(storage.abortedUploadIds.length).toBe(abortedBefore + 1);
     } finally {
       await writeSql`
           DROP TRIGGER IF EXISTS test_reject_sweeper_upload_finalize
@@ -944,15 +956,19 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(retried.status).toBe(200);
     expect((await retried.json()).uploadsAborted).toBe(1);
     const recovered = await readSql<
-      { session_status: string; asset_status: string }[]
+      { session_status: string; asset_status: string; handoff_status: string; claimed_asset_id: string | null }[]
     >`
-        SELECT s.status AS session_status, a.status AS asset_status
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status, h.claimed_asset_id
         FROM upload_sessions s JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
         WHERE s.id = ${upload.uploadSessionId}::uuid
       `;
     expect(recovered[0]).toEqual({
       session_status: "ABORTED",
       asset_status: "ABORTED",
+      handoff_status: "REVOKED",
+      claimed_asset_id: upload.assetId,
     });
   });
 
