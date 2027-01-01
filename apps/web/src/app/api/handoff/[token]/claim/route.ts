@@ -41,4 +41,4 @@ export const GET = withApiHandler(async (_request, context) => {
       },
     },
   );
-});
+}, { rateLimit: { limit: 40, windowMs: 60_000 } });
