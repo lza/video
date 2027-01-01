@@ -14,9 +14,9 @@ const mocks = vi.hoisted(() => ({
       status: "ACTIVE",
     },
   ]),
-  writeSql: vi.fn().mockResolvedValue([
-    { id: "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a45" },
-  ]),
+  writeSql: vi
+    .fn()
+    .mockResolvedValue([{ id: "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a45" }]),
   begin: vi.fn().mockRejectedValue(new Error("db failure")),
   abortMultipart: vi.fn().mockResolvedValue(undefined),
 }));
