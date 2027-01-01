@@ -995,9 +995,7 @@ describe("WP-04 remaining control-plane routes", () => {
       `;
     }
 
-    const retried = await runSweeper(
-      post("http://localhost/api/cron/sweeper"),
-    );
+    const retried = await runSweeper(post("http://localhost/api/cron/sweeper"));
     expect(retried.status).toBe(200);
     const recovered = await readSql<
       {
