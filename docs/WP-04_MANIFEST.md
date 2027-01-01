@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `4004576e518ca32daec20a50dc279a9c1280c54b`
-**最新文档树提交：** `3959d343f736223733e86009ec1c16454fa49ca9`
-**最新 Shared CI：** Run `53145764452`（head `4004576e518ca32daec20a50dc279a9c1280c54b`）全部通过。
+**当前代码提交：** `cc1ccb65664a5e0e56eb003a5aab2d70ec918545`
+**最近一次已同步文档提交：** `7c6a93b025d0fd91631141d4fa25c6fb4ca0f790`
+**最新 Shared CI：** Run `53146804122`（head `cc1ccb65664a5e0e56eb003a5aab2d70ec918545`）全部通过。
 
 ## 目标与范围
 
@@ -149,4 +149,13 @@
 - Extended the Sweeper reconciliation integration scenario with two stale `COMPLETING` uploads in the same batch. A targeted StoragePort HEAD failure leaves one UploadSession `COMPLETING`; the sibling is still finalized to `COMPLETED`, its Asset becomes `TRANSCODING`, and exactly one START_MASTER event is persisted.
 - After removing the targeted HEAD failure and making the failed row eligible again, a later Sweeper run completes it. This strengthens the existing reconciliation test without increasing the Web integration test count.
 - Shared CI run `53145764452` for head `4004576e518ca32daec20a50dc279a9c1280c54b` passed all quality gates. Web API/upload PostgreSQL integration: 61/61 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Outbox mid-batch completion persistence failure recovery — verified
+
+- Strengthened the existing successful-dispatch completion persistence test to claim a two-event batch ordered by creation time, then inject a PostgreSQL trigger failure when persisting the first event as `COMPLETED`.
+- The first event's external dispatch has occurred, but completion persistence throws; the drain exits before dispatching the second event. Both rows remain `PROCESSING` with attempts=1 and valid leases, proving the unprocessed tail of the claimed batch is not silently returned to `PENDING` or lost.
+- After removing the trigger and expiring both leases, the next drain reclaims both events, dispatches them, and persists both as `COMPLETED` with attempts=2. This is a strengthened existing Outbox integration case; test count is unchanged (Outbox 12/12, Web API/upload integration 61/61 across 11 files).
+- Shared CI run `53146804122` for head `cc1ccb65664a5e0e56eb003a5aab2d70ec918545` passed all quality gates. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

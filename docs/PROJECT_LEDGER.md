@@ -728,3 +728,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Removing the targeted failure and retrying the stale session completes it successfully. This proves per-item reconciliation isolation and retryability while preserving the existing 61/61 Web API/upload integration test count.
 - Shared CI run `53145764452` for head `4004576e518ca32daec20a50dc279a9c1280c54b` passed all quality gates. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; Web API/upload integration 61/61; unit tests 18/18 with statements/branches/functions/lines all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged. WP-05 remains blocked; real cloud Lifecycle and browser E2E remain outside WP-04.
+
+
+## WP-04 Outbox mid-batch completion persistence failure recovery — verified 2027-01-01
+
+- Strengthened the existing successful-dispatch completion persistence integration test to claim two Outbox events in one batch. A PostgreSQL trigger rejects the first event's `PROCESSING → COMPLETED` persistence after its dispatch succeeds; the drain aborts before dispatching the second event.
+- Both claimed rows remain `PROCESSING`, attempts=1, with valid leases. After removing the trigger and expiring the leases, the next drain reclaims and dispatches both events; both reach `COMPLETED`, attempts=2. This demonstrates lease-based recovery of the whole claimed batch, including the unprocessed tail, after a mid-batch persistence exception.
+- The existing test was strengthened, not duplicated. Outbox integration remains 12/12; Web API/upload PostgreSQL integration remains 61/61 across 11 files. Shared CI run `53146804122` for head `cc1ccb65664a5e0e56eb003a5aab2d70ec918545` passed all quality gates; Shared contracts 48/48, DB unit 17/17, DB integration 4/4, unit tests 18/18 with 100% statements/branches/functions/lines.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged. WP-05 remains blocked; do not infer real worker idempotency or external execution semantics from this WP-04 lease-state test.
