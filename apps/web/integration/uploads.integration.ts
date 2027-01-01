@@ -689,9 +689,7 @@ describe("WP-04 upload and handoff API integration", () => {
     ).toBe(409);
   });
 
-  it(
-    "keeps manual abort retryable when provider cleanup succeeds but DB finalization rolls back",
-    async () => {
+  it("keeps manual abort retryable when provider cleanup succeeds but DB finalization rolls back", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
     );
