@@ -13,6 +13,28 @@ export const POST = withApiHandler(
       const playback = await tx<{ id: string }[]>`
       DELETE FROM playback_tickets WHERE expires_at <= now() RETURNING id
     `;
+      const archived = await tx<{ id: string }[]>`
+      WITH candidates AS (
+        SELECT id, aggregate_id, event_type, payload, created_at
+        FROM outbox_events
+        WHERE status = 'COMPLETED'
+          AND processed_at <= now() - interval '7 days'
+        ORDER BY processed_at
+        LIMIT 100
+        FOR UPDATE SKIP LOCKED
+      ),
+      copied AS (
+        INSERT INTO outbox_history_archive
+          (id, aggregate_id, event_type, payload, original_created_at)
+        SELECT id, aggregate_id, event_type, payload, created_at
+        FROM candidates
+        ON CONFLICT (id) DO UPDATE SET archived_at = now()
+        RETURNING id
+      )
+      DELETE FROM outbox_events
+      WHERE id IN (SELECT id FROM copied)
+      RETURNING id
+    `;
       const handoff = await tx<{ id: string }[]>`
       DELETE FROM mobile_handoff_tickets
       WHERE expires_at <= now() AND status IN ('ACTIVE', 'REVOKED')
@@ -41,7 +63,12 @@ export const POST = withApiHandler(
         WHERE id = ANY(${ids}::uuid[])
       `;
       }
-      return { playback: playback.length, handoff: handoff.length, expired };
+      return {
+        playback: playback.length,
+        handoff: handoff.length,
+        archived: archived.length,
+        expired,
+      };
     });
 
     let aborted = 0;
@@ -77,6 +104,7 @@ export const POST = withApiHandler(
       {
         playbackTicketsDeleted: selected.playback,
         handoffTicketsDeleted: selected.handoff,
+        outboxEventsArchived: selected.archived,
         expiredUploadsFound: selected.expired.length,
         uploadsAborted: aborted,
         cleanupFailed,
