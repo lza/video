@@ -335,9 +335,7 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     expect(response.status).toBe(200);
     expect((await response.json()).jobId).toBe(persistedJobId);
-    const events = await readSql<
-      { payload: Record<string, unknown> }[]
-    >`
+    const events = await readSql<{ payload: Record<string, unknown> }[]>`
       SELECT payload FROM outbox_events
       WHERE aggregate_id = ${initialized.assetId}::uuid
         AND event_type = 'START_MASTER'

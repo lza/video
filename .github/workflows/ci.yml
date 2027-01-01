@@ -62,10 +62,6 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
-      - name: Format diagnostic target
-        run: |
-          pnpm exec prettier apps/web/integration/uploads.integration.ts --write
-          git diff -- apps/web/integration/uploads.integration.ts
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
