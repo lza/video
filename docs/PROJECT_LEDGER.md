@@ -387,3 +387,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 文档状态更新：最新 Shared CI run `53106082616`（head `594f1f0b90d01ee058faab8d14700e29bd43d6b5`）全部通过。上传 StoragePort 依赖失败及 ClearKey 密钥/票据异常分支测试均已进入该 run；Web PostgreSQL integration 26 tests 全部通过。
+
+
+- 基线 Shared CI run `53106289006`（head `6cc50184`）success。新增 share view counter、Worker chunk duplicate callback、Handoff token 单次 claim 的并发 PostgreSQL 断言；本轮并发扩展提交对应 Shared CI 待运行。SSE 连接上限与释放并发仍为剩余验收项。

@@ -381,6 +381,51 @@ describe("WP-04 upload and handoff API integration", () => {
     expect((await retried.json()).status).toBe("ABORTED");
   });
 
+  it("serializes concurrent handoff claims to one upload session", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    const handoff = await handoffResponse.json();
+    const clientRequestIds = [uuidv7(), uuidv7()];
+    const responses = await Promise.all(
+      clientRequestIds.map((clientRequestId) =>
+        initializeUpload(
+          post(
+            "http://localhost/api/uploads/init",
+            {
+              clientRequestId,
+              originalFilename: "concurrent-handoff.mp4",
+              mimeType: "video/mp4",
+              byteSize: 1024,
+              handoffToken: handoff.token,
+            },
+            { "idempotency-key": clientRequestId },
+          ),
+        ),
+      ),
+    );
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      201,
+      409,
+    ]);
+    const successful = responses.find((response) => response.status === 201);
+    expect(successful).toBeDefined();
+    const upload = await successful!.json();
+    const ticket = await readSql<
+      { status: string; claimed_asset_id: string | null }[]
+    >`
+      SELECT status, claimed_asset_id FROM mobile_handoff_tickets
+      WHERE id = ${handoff.ticketId}::uuid
+    `;
+    expect(ticket[0]?.status).toBe("CLAIMED");
+    expect(ticket[0]?.claimed_asset_id).toBe(upload.assetId);
+    const sessions = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM upload_sessions
+      WHERE asset_id = ${upload.assetId}::uuid
+    `;
+    expect(sessions[0]?.count).toBe(1);
+  });
+
   it("validates handoff, claims on upload initialization and revokes on abort", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),

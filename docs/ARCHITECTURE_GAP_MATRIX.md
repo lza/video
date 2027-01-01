@@ -164,3 +164,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 最新验证：Shared CI run `53105850979` success；Web PostgreSQL integration 26 tests 全部通过。上传 StoragePort provider failure 均按 503 映射，UploadSession 保留可恢复状态；ClearKey 的 ticket/keyring/ciphertext/key-size 失败分支有数据库断言。
+
+
+- 新增 DB concurrency assertions：ShareLink maxViews 原子消费、Worker chunk callback 幂等并发、Handoff token 单次 claim。SSE connection ceiling / abort release 的完整并发场景仍待验收；本轮 Shared CI 待运行。

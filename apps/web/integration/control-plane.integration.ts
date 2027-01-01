@@ -384,6 +384,26 @@ describe("WP-04 remaining control-plane routes", () => {
         .status,
     ).toBe(404);
 
+    const raceLinkResponse = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    const raceLink = await raceLinkResponse.json();
+    const raceResults = await Promise.all([
+      playShare(post(`http://localhost/api/share/${raceLink.token}/play`)),
+      playShare(post(`http://localhost/api/share/${raceLink.token}/play`)),
+    ]);
+    expect(raceResults.map((response) => response.status).sort()).toEqual([
+      200,
+      404,
+    ]);
+    const raceState = await readSql<{ view_count: number }[]>`
+      SELECT view_count FROM asset_share_links WHERE id = ${raceLink.shareLinkId}::uuid
+    `;
+    expect(raceState[0]?.view_count).toBe(1);
+
     const secondLink = await createShareLink(
       post(`http://localhost/api/assets/${assetId}/share`, {
         maxViews: 2,
@@ -481,15 +501,18 @@ describe("WP-04 remaining control-plane routes", () => {
       chunkIndex,
       totalChunks: 2,
     });
-    const first = await chunkComplete(
-      post("http://localhost/api/worker/chunk-complete", payload(0)),
+    const concurrent = await Promise.all([
+      chunkComplete(post("http://localhost/api/worker/chunk-complete", payload(0))),
+      chunkComplete(post("http://localhost/api/worker/chunk-complete", payload(0))),
+    ]);
+    expect(concurrent.map((response) => response.status)).toEqual([200, 200]);
+    const concurrentBodies = await Promise.all(
+      concurrent.map((response) => response.json()),
     );
-    expect(first.status).toBe(200);
-    expect((await first.json()).completed).toBe(false);
-    const duplicate = await chunkComplete(
-      post("http://localhost/api/worker/chunk-complete", payload(0)),
-    );
-    expect((await duplicate.json()).duplicate).toBe(true);
+    expect(concurrentBodies.filter((body) => body.duplicate)).toHaveLength(1);
+    expect(
+      concurrentBodies.filter((body) => body.completed === false),
+    ).toHaveLength(1);
     const last = await chunkComplete(
       post("http://localhost/api/worker/chunk-complete", payload(1)),
     );

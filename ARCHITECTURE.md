@@ -1074,3 +1074,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 最新 Shared CI run `53106082616`（head `594f1f0b90d01ee058faab8d14700e29bd43d6b5`）全部通过。该 run 包含前述 26 项 Web PostgreSQL integration tests，并验证 upload provider failure 503 映射及失败后状态可恢复；format、lint、typecheck、Drizzle baseline、DB tests、coverage、audit、license 与 Next build 全绿。
+
+
+- 并发验收继续扩展：分享链接 maxViews=1 的并发播放必须只成功一次；同一 Worker chunk 的并发 callback 必须幂等；同一 Handoff token 的并发 Upload 初始化必须只允许一个事务 claim 成功。SSE 最大连接数/并发释放仍单独列为未关闭项。当前新增并发断言待本轮 CI 验证。
