@@ -427,7 +427,8 @@ describe("WP-04 upload and handoff API integration", () => {
   it("rejects expired ACTIVE sessions without mutating upload state", async () => {
     const clientRequestId = uuidv7();
     const initializedResponse = await initializeUpload(
-      post("http://localhost/api/uploads/init",
+      post(
+        "http://localhost/api/uploads/init",
         {
           clientRequestId,
           originalFilename: "expired-upload.mp4",
