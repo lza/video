@@ -10,7 +10,7 @@
   "scripts": {
     "build": "pnpm --filter @video/web build",
     "check:runtime": "node scripts/check-runtime.mjs",
-    "format:check": "prettier --write apps/web/integration/control-plane.integration.ts && git diff -- apps/web/integration/control-plane.integration.ts",
+    "format:check": "prettier --check .",
     "lint": "eslint .",
     "security:audit": "pnpm audit --audit-level=high",
     "security:licenses": "pnpm licenses list --prod",

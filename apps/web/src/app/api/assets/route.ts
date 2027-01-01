@@ -117,7 +117,7 @@ export const GET = withApiHandler(
       hasMore && last !== undefined
         ? Buffer.from(
             JSON.stringify({
-              createdAt: last.created_at.toISOString(),
+              createdAt: timestampToIso(last.created_at),
               id: last.id,
             }),
           ).toString("base64url")

@@ -132,9 +132,7 @@ describe("WP-04 remaining control-plane routes", () => {
     const uploading = await createAsset("UPLOADING");
     await createAsset("FAILED");
     const listed = await listAssets(
-      new NextRequest(
-        "http://localhost/api/assets?status=UPLOADING&limit=10",
-      ),
+      new NextRequest("http://localhost/api/assets?status=UPLOADING&limit=10"),
     );
     expect(listed.status).toBe(200);
     const body = await listed.json();
@@ -306,9 +304,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(created.status).toBe(201);
     const ticket = await created.json();
     const response = await handoffStatus(
-      new NextRequest(
-        `http://localhost/api/handoff/${ticket.token}/status`,
-      ),
+      new NextRequest(`http://localhost/api/handoff/${ticket.token}/status`),
     );
     expect(response.status).toBe(200);
     const status = await response.json();
