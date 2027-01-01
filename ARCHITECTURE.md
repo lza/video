@@ -1128,3 +1128,8 @@ The system health endpoint now treats a rejected StoragePort health probe as an 
 ## WP-04 Sweeper and Outbox recovery evidence (2027-01-01)
 
 Shared CI run 53118736558 passed with 31 Web PostgreSQL integration tests (control-plane 17, uploads 6, review-playback 5, outbox 3). Sweeper reconciliation now has DB-backed outcomes for missing source objects, storage HEAD failures, byte-size mismatch, and successful source-object recovery with a single START_MASTER event and Asset transition to TRANSCODING. Health-probe healthy/cache/degraded/provider-exception behavior passed run 53118011274. The next increment adds expired Outbox PROCESSING lease reclamation and stale-token fencing; it awaits CI. GAP-019 remains open.
+
+
+## WP-04 Outbox dispatcher branch evidence (2027-01-01)
+
+Shared CI run 53120341623 passed all quality gates and 33 Web integration tests, including the isolated SSE polling-query failure event and cancellation. The Outbox suite now additionally covers expired PROCESSING lease reclamation, attempts increment, replacement token fencing, dispatch success, worker dispatch failure/backoff, and lease loss during dispatch. This increment awaits its own Shared CI run; GAP-019 remains open.

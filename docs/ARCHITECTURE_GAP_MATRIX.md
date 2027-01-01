@@ -220,3 +220,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - stale `COMPLETING` Session 的 Sweeper 分支已由 Shared CI run `53118736558` 验证：对象不存在时保持 COMPLETING 且不计失败；HEAD 依赖异常计入失败并保留状态；对象存在但大小不匹配不完成；对象存在且大小匹配时完成 Session、Asset 并创建唯一 START_MASTER 事件。
 - 同一 run 的 Web PostgreSQL integration 31 tests 全部通过（control-plane 17、uploads 6、review-playback 5、outbox 3）。健康探针异常降级及 30 秒缓存分支由 run `53118011274` 验证。下一批补充 Outbox 过期 PROCESSING lease 回收与旧 lease token fencing，当前提交待 CI。
+
+
+### WP-04 Outbox dispatcher 分支审计增量（2027-01-01）
+
+- Shared CI run `53120341623` 已通过 SSE polling DB failure 测试，Web integration 共 33 tests / 5 files；SSE stream 在 read query reject 时发送 `DEPENDENCY_UNAVAILABLE` 并完成 cancel cleanup。
+- 当前新增 Outbox dispatcher ready/success、worker dispatch failure/backoff、安全错误码，以及 dispatch 期间 lease 被替换后的 `leaseLost` 计数与 DB 状态断言。过期 PROCESSING lease 回收和旧 token fencing 已随本提交一并等待 CI 验证。

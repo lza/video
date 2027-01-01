@@ -2,6 +2,10 @@ import { afterAll, describe, expect, it } from "vitest";
 import { v7 as uuidv7 } from "uuid";
 import { readSql, writeSql } from "@video/db";
 import {
+  configureOutboxDispatchPort,
+  drainOutboxBatch,
+} from "../src/server/outbox-dispatch";
+import {
   claimOutboxBatch,
   completeOutboxEvent,
   failOutboxEvent,
@@ -122,6 +126,108 @@ describe("WP-04 Outbox lease integration", () => {
     expect(new Date(rows[0]!.next_attempt_at).getTime()).toBeGreaterThan(
       Date.now(),
     );
+  });
+
+  it("dispatches ready events and marks them completed", async () => {
+    const id = await insertPendingEvent();
+    const dispatched: string[] = [];
+    configureOutboxDispatchPort({
+      isReady: () => true,
+      async dispatch(event) {
+        dispatched.push(event.id);
+      },
+    });
+    try {
+      const result = await drainOutboxBatch(1);
+      expect(result).toEqual({
+        deferred: false,
+        claimed: 1,
+        delivered: 1,
+        failed: 0,
+        leaseLost: 0,
+      });
+      expect(dispatched).toEqual([id]);
+      const rows = await readSql<{ status: string }[]>`
+        SELECT status FROM outbox_events WHERE id = ${id}::uuid
+      `;
+      expect(rows[0]?.status).toBe("COMPLETED");
+    } finally {
+      configureOutboxDispatchPort({
+        isReady: () => false,
+        async dispatch() { throw new Error("Dispatch is unavailable"); },
+      });
+    }
+  });
+
+  it("releases failed dispatches with a safe code", async () => {
+    const id = await insertPendingEvent();
+    configureOutboxDispatchPort({
+      isReady: () => true,
+      async dispatch() {
+        throw new Error("Worker dispatch failed");
+      },
+    });
+    try {
+      const result = await drainOutboxBatch(1);
+      expect(result).toEqual({
+        deferred: false,
+        claimed: 1,
+        delivered: 0,
+        failed: 1,
+        leaseLost: 0,
+      });
+      const rows = await readSql<
+        { status: string; last_error_code: string | null }[]
+      >`
+        SELECT status, last_error_code
+        FROM outbox_events WHERE id = ${id}::uuid
+      `;
+      expect(rows[0]).toEqual({
+        status: "PENDING",
+        last_error_code: "WORKER_DISPATCH_FAILED",
+      });
+    } finally {
+      configureOutboxDispatchPort({
+        isReady: () => false,
+        async dispatch() { throw new Error("Dispatch is unavailable"); },
+      });
+    }
+  });
+
+  it("counts a lost lease when dispatch completes after the lease is replaced", async () => {
+    const id = await insertPendingEvent();
+    configureOutboxDispatchPort({
+      isReady: () => true,
+      async dispatch(event) {
+        await writeSql`
+          UPDATE outbox_events
+          SET status = 'PENDING', lease_token = NULL, lease_expires_at = NULL
+          WHERE id = ${event.id}::uuid
+        `;
+      },
+    });
+    try {
+      const result = await drainOutboxBatch(1);
+      expect(result).toEqual({
+        deferred: false,
+        claimed: 1,
+        delivered: 0,
+        failed: 0,
+        leaseLost: 1,
+      });
+      const rows = await readSql<
+        { status: string; lease_token: string | null }[]
+      >`
+        SELECT status, lease_token
+        FROM outbox_events WHERE id = ${id}::uuid
+      `;
+      expect(rows[0]).toEqual({ status: "PENDING", lease_token: null });
+    } finally {
+      configureOutboxDispatchPort({
+        isReady: () => false,
+        async dispatch() { throw new Error("Dispatch is unavailable"); },
+      });
+    }
   });
 
   it("moves an exhausted event to terminal FAILED state", async () => {

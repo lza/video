@@ -478,3 +478,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added a dedicated SSE route integration test with an isolated mocked PostgreSQL read boundary. When the Asset polling query rejects, the established stream emits the documented `DEPENDENCY_UNAVAILABLE` event and the test cancels the stream to exercise lifecycle cleanup. No shared PostgreSQL service, table permissions, or other integration tests are disrupted.
 - Shared CI run `53120341623` for head `4307728f38f222f4669b4ad5954d23571d87141d` passed all quality gates. Web API/upload integration: 33 tests across 5 files (control-plane 17, uploads 6, review-playback 5, outbox 4, SSE failure 1). Format, lint, typecheck, Drizzle checks, PostgreSQL integration, unit coverage, vulnerability audit, license inventory, and Next build all passed.
 - The current Web API inventory remains 23/23 direct route-handler integration entry points; 33 integration assertions are not a claim of exhaustive DB branch coverage. GAP-019 remains open. PR #17 remains Open / Draft and is not ready to merge.
+
+
+## WP-04 Outbox dispatcher branch audit（2027-01-01）
+
+- SSE polling DB failure 分支已由 Shared CI run `53120341623` 验证，Web PostgreSQL/API integration 33 tests 全部通过（control-plane 17、uploads 6、review-playback 5、outbox 4、SSE failure 1）。
+- Outbox lease recovery 已补过期 PROCESSING lease reset/reclaim、attempts 递增、新 lease token 及旧 token complete/renew/fail 全部拒绝的 DB 断言；本轮继续补 dispatcher ready success、dispatch failure/backoff、安全错误码及 lease lost 分支。本提交 CI 待核验，GAP-019 继续开放。
