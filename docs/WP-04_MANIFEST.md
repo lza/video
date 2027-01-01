@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `995886178166a13486ba6cc3ae1cc67c62df4971`
-**最新文档树提交：** `e977ddbe215b114299573f15f869ea3579a25cf4`
-**最新 Shared CI：** Run `53130556640`（文档树）通过；代码树 Run `53130152140` 通过。
+**当前代码提交：** `67dab4b7c62a1eeba478c74cf0997197c459d6f0`
+**最新文档树提交：** `3959d343f736223733e86009ec1c16454fa49ca9`
+**最新 Shared CI：** Run `53142996617`（head `67dab4b7c62a1eeba478c74cf0997197c459d6f0`）全部通过。
 
 ## 目标与范围
 
@@ -25,7 +25,7 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 48/48 tests，10 files |
+| Web API / Upload PostgreSQL integration | 61/61 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
@@ -126,3 +126,11 @@
 - Added a real PostgreSQL failure-injection test that rejects insertion into `outbox_history_archive` after the Sweeper maintenance transaction has already attempted expired playback-ticket deletion. The transaction also contains expired Handoff deletion and expired-upload selection/ABORTING transition.
 - Before retry, assertions verify complete rollback: the expired playback ticket and Handoff remain, the aged Outbox event remains `COMPLETED` with no archive row, and the expired upload remains `ACTIVE` while its Asset remains `UPLOADING`. After removing the trigger, the next Sweeper run archives the event, deletes expired tickets, and completes the upload abort path (`UploadSession` and Asset both `ABORTED`).
 - CI run 53141985505 for head 56d0f4e528f63e9be853111d580fc38ca7c979bc passed all quality gates. Web API/upload PostgreSQL integration is now 59/59 across 10 files; control-plane integration is 20/20 and Outbox integration 12/12. GAP-019 remains open pending exhaustive DB-state branch reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
+
+
+## 2027-01-01 — Handoff read dependency failure mapping — verified
+
+- Handoff `status` and `claim` now catch database read failures, log them without exposing the underlying exception, and return `503 DEPENDENCY_UNAVAILABLE`, matching the dependency semantics already used by Handoff creation.
+- Added isolated Route Handler tests with a rejected `readSql` boundary for both endpoints. These tests verify the HTTP status and stable error envelope; they are mocked dependency-failure tests, not claims of real PostgreSQL outage simulation.
+- Shared CI run `53142996617` for head `67dab4b7c62a1eeba478c74cf0997197c459d6f0` passed all quality gates. Web PostgreSQL/API integration: 61/61 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
