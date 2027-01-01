@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { v7 as uuidv7 } from "uuid";
 
-const url = process.env.DATABASE_POOL_URL;
+const url = process.env["DATABASE_POOL_URL"];
 if (!url) {
   throw new Error("DATABASE_POOL_URL is required for database integration tests");
 }

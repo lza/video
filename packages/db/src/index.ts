@@ -18,8 +18,8 @@ const databaseEnvironmentSchema = z.object({
 });
 
 const environment = databaseEnvironmentSchema.parse({
-  DATABASE_POOL_URL: process.env.DATABASE_POOL_URL,
-  DATABASE_READ_POOL_URL: process.env.DATABASE_READ_POOL_URL,
+  DATABASE_POOL_URL: process.env["DATABASE_POOL_URL"],
+  DATABASE_READ_POOL_URL: process.env["DATABASE_READ_POOL_URL"],
 });
 
 function createClient(url: string): Sql {
