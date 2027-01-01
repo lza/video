@@ -387,8 +387,7 @@ describe("WP-04 upload and handoff API integration", () => {
     ]);
     storage.beforeListParts = undefined;
     expect(responses.map((response) => response.status).sort()).toEqual([
-      200,
-      409,
+      200, 409,
     ]);
     const events = await readSql<{ count: number }[]>`
       SELECT count(*)::int AS count FROM outbox_events
