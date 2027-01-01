@@ -19,18 +19,18 @@ export const POST = withApiHandler(async (_request, context) => {
   const expiresAt = new Date(Date.now() + context.body.expiresInHours * 60 * 60_000);
   const id = uuidv7();
   await writeSql.begin(async (tx) => {
-    const asset = await tx<{ status: string }[]>\`
+    const asset = await tx<{ status: string }[]>`
       SELECT status FROM media_assets WHERE id = ${assetId}::uuid FOR UPDATE
-    \`;
+    `;
     if (asset[0] === undefined) throw new ApiError(404, "NOT_FOUND", "Asset not found");
     if (asset[0].status !== "PUBLISHED") {
       throw new ApiError(409, "CONFLICT", "Share links can only be created for published Assets");
     }
-    await tx\`
+    await tx`
       INSERT INTO asset_share_links (id, asset_id, token_digest, max_views, view_count, expires_at)
       VALUES (${id}::uuid, ${assetId}::uuid, ${token.digest},
         ${context.body.maxViews}, 0, ${expiresAt})
-    \`;
+    `;
   });
   return NextResponse.json({
     shareLinkId: id,

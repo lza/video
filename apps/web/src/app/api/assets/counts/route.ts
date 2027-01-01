@@ -15,11 +15,11 @@ const statuses = [
 ] as const;
 
 export const GET = withApiHandler(async () => {
-  const rows = await readSql<{ status: (typeof statuses)[number]; count: number }[]>\`
+  const rows = await readSql<{ status: (typeof statuses)[number]; count: number }[]>`
     SELECT status, count(*)::int AS count
     FROM media_assets
     GROUP BY status
-  \`;
+  `;
   const counts = Object.fromEntries(statuses.map((status) => [status, 0])) as Record<
     (typeof statuses)[number],
     number
