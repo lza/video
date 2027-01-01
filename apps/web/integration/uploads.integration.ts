@@ -715,7 +715,9 @@ describe("WP-04 upload and handoff API integration", () => {
       SELECT provider_upload_id FROM upload_sessions
       WHERE id = ${initialized.uploadSessionId}::uuid
     `;
-    const providerUpload = storage.uploads.get(sessionRows[0]!.provider_upload_id);
+    const providerUpload = storage.uploads.get(
+      sessionRows[0]!.provider_upload_id,
+    );
     if (providerUpload === undefined) {
       throw new Error("Expected provider multipart upload to exist");
     }
@@ -743,7 +745,9 @@ describe("WP-04 upload and handoff API integration", () => {
         }),
       );
       expect(failed.status).toBe(503);
-      expect((await failed.json()).error.code).toBe("DEPENDENCY_UNAVAILABLE");
+      expect((await failed.json()).error.code).toBe(
+        "DEPENDENCY_UNAVAILABLE",
+      );
       expect(providerUpload.aborted).toBe(true);
 
       const rolledBack = await readSql<
