@@ -398,10 +398,13 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - SSE 生命周期修复：consumer cancel 不再仅递减 connection counter，而是执行完整 close，清除 poll interval、移除 request abort listener、阻止关闭后的 poll enqueue。新增同 IP cancel/reconnect 集成断言；300 并发连接上限压力测试仍待验收。基线 Shared CI run `53107124193` success，本轮提交 CI 待运行。
 
 
-- 最新 SSE 生命周期验收：Shared CI run `53107364497` success，Web PostgreSQL integration 28 tests 全部通过。consumer cancel 会清除轮询 interval、移除 abort listener 并幂等释放连接；同 IP 随后可重新建立 stream。SSE 300 concurrent connection ceiling 压力测试仍待验收。
+- 历史 SSE 生命周期验收：Shared CI run `53107364497` success，Web PostgreSQL integration 28 tests 全部通过。consumer cancel 会清除轮询 interval、移除 abort listener 并幂等释放连接；同 IP 随后可重新建立 stream。
 
 
 - 基线 Shared CI run `53107590437`（head `d63bb071`）success，Web PostgreSQL integration 28 tests。新增 SSE 300 concurrent connection ceiling、overflow 429、cancel 后 slot reuse 压力测试；当前扩展提交对应 Shared CI 待运行。
 
 
-- SSE connection ceiling 最终压力验证：300 个同 IP stream 全部成功，第 301 个返回 429；全部 cancel 后 slot 正确释放，同 IP reconnect 成功。对应 Shared CI run `53107798643` success，Web PostgreSQL integration 29 tests 全部通过。
+- SSE connection ceiling 最终压力验证：300 个同 IP stream 全部成功，第 301 个返回 429；全部 cancel 后 slot 正确释放，同 IP reconnect 成功。对应 Shared CI run `53108003689` success，Web PostgreSQL integration 29 tests 全部通过。
+
+
+- 最新 WP-04 Shared CI：run `53108003689`，head `17eb476af83c50600dd8ba9cd85631623a976661`，结论 success。Web PostgreSQL integration 29 tests 全部通过；SSE 300 connection ceiling、overflow rejection、cancel/reconnect 已验证。

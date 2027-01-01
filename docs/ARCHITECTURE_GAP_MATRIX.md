@@ -131,7 +131,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 | GAP-002 | WP-03 共享 DTO 已接入 23 个 Route Handler；实际实现端点的 body/query/path 均执行 Zod 校验，安全投影与错误 envelope 已落地 | 实现进行中；等待本轮 Shared CI | 每个 Route Handler 的 query/path/body/response 均由 Zod 校验；DTO 不暴露 Object Key、provider uploadId、密钥和永久签名 URL |
 | GAP-006 | 架构清单 23 个 endpoint 均已有 Route Handler；3 份 Web PostgreSQL integration suites 直接导入覆盖全部 23 个路由，已覆盖主要成功路径及部分状态冲突/无效输入/依赖失败 | 基本路径 Shared CI 已通过；剩余错误分支/并发边界继续核验 | 全部 23 个 endpoint 有实现与集成测试；HTTP + DB 双重断言；健康探针、错误映射、只读例外和限流通过测试 |
 | GAP-012 | 明确 REVIEW 私有、PUBLISHED 前禁止公开分享、分享只读取 PUBLIC、P0 票据与 ClearKey 边界 | WP-04 设计已补齐；实现依赖 WP-04/WP-05/WP-08 | 状态与资源用途共同校验；REVIEW/SOURCE/ARCHIVE 不进入 Public；发布部分失败不泄漏 |
-| GAP-019 | uploads、review-playback、control-plane 三组 PostgreSQL Route Handler integration suites 直接覆盖全部 23 个 endpoint；新增状态冲突、invalid input、dependency unavailable 与 Worker callback 分支断言 | 最新 Shared CI run `53107798643` success（Web integration 29 tests）；完整错误分支、并发竞态及 DB branch 100% 仍未验收 | 每个 endpoint/DB branch 有 HTTP + DB 业务断言；PostgreSQL 16 CI 集成测试全绿 |
+| GAP-019 | uploads、review-playback、control-plane 三组 PostgreSQL Route Handler integration suites 直接覆盖全部 23 个 endpoint；新增状态冲突、invalid input、dependency unavailable 与 Worker callback 分支断言 | 最新 Shared CI run `53108003689` success（Web integration 29 tests）；完整错误分支、并发竞态及 DB branch 100% 仍未验收 | 每个 endpoint/DB branch 有 HTTP + DB 业务断言；PostgreSQL 16 CI 集成测试全绿 |
 
 用户确认的安全边界：API 身份认证、用户授权、角色权限、管理 API 访问控制和业务审计统一延期至后续用户 3A 系统接入；WP-04 仅实现对象存储直传的短效对象级签名约束和审校内容私有/加密/一次性 Ticket 保护。3A 接入前不得宣称 API 可安全暴露至不可信网络。WP-04 仍是唯一开放工作包。
 
@@ -139,7 +139,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 ## WP-04 实现与测试状态更新（2027-01-01）
 
 - 正式工作分支：`feat/wp04-control-plane`；PR #17，当前 Open / Draft。格式化清理提交 `e0bb180dc7603448ca13c3a19b7023bf0d3d9462` 的 Shared CI run `53101778462` 已 success。
-- 当前代码已实现架构定义的 23 个 REST endpoint。集成测试分为 `uploads.integration.ts`、`review-playback.integration.ts` 和新增 `control-plane.integration.ts`，按路由直接导入覆盖 23 个 endpoint；本轮源码与测试修正对应的 Shared CI run `53104139157` 已全部通过。
+- 当前代码已实现架构定义的 23 个 REST endpoint。集成测试分为 `uploads.integration.ts`、`review-playback.integration.ts` 和新增 `control-plane.integration.ts`，按路由直接导入覆盖 23 个 endpoint；本轮源码与测试修正对应的 Shared CI run `53108003689` 已全部通过。
 - 源码审查发现并修正 share-play 的 storage mapping SQL 列名不匹配；同时修正 Asset list、SSE 和 Handoff status 对 PostgreSQL timestamp 字符串返回值的处理。
 - **不得将 23 个路由均有集成测试入口等同于完整验收。** 仍需逐项完成错误响应、状态冲突、依赖失败、READ_ONLY_MODE 例外、幂等/并发与数据库分支的业务结果断言，并更新最终证据。API 身份认证/授权/审计仍延期至未来 3A 系统接入；WP-05 不提前启动。
 
@@ -148,10 +148,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - 基线 CI run `53103045181`：head `87bbc75731cb66ff407b5a00834e67fc136e6564`，结论 success。该 run 的 format、lint、typecheck、Drizzle history、空 PostgreSQL baseline、shared tests、DB unit/integration、Web API/upload integration、unit coverage、audit、license 和 Next build 全部通过。
 - 在此基线上继续补充 archive-url storage dependency failure / invalid query / published-state conflict、publish READ_ONLY_MODE、retry missing source rollback、share invalid body / non-published / CDN unavailable / Asset state conflict、Handoff missing token、deep health degraded、QoE invalid body、Worker missing/failed segment 等数据库业务分支测试。
-- Archive URL 签名和 REVIEW directory grant 的 StoragePort 异常现已映射为 503 DEPENDENCY_UNAVAILABLE。当前分支最新 Shared CI run `53104139157` 已全部通过；不得将其外推为完整错误分支、并发竞态及 DB branch 100% 已验收。
+- Archive URL 签名和 REVIEW directory grant 的 StoragePort 异常现已映射为 503 DEPENDENCY_UNAVAILABLE。当前分支最新 Shared CI run `53108003689` 已全部通过；不得将其外推为完整错误分支及 DB branch 100% 已验收。
 
 
-- 最新验证：Shared CI run `53104139157` success；Web integration 22 tests 全部通过。新增 REVIEW StoragePort grant failure → 503 DEPENDENCY_UNAVAILABLE 的 Route Handler 集成断言。
+- 历史验证：Shared CI run `53104139157` success；Web integration 22 tests 全部通过。新增 REVIEW StoragePort grant failure → 503 DEPENDENCY_UNAVAILABLE 的 Route Handler 集成断言。
 
 
 - 新增 Sweeper 过期 UploadSession 清理与 cleanup retry 业务结果断言，以及 Review playback 的 Asset missing / status conflict / manifest missing 分支断言；本轮扩展提交对应 Shared CI run `53104986772` 已全部通过。
@@ -172,13 +172,13 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - 并发验证结果：ShareLink maxViews=1 两个并发播放仅一个成功；同一 Worker chunk 的并发 callback 仅一个首次接受、另一个 duplicate；同一 Handoff token 的并发 Upload 初始化仅一个成功 claim。Shared CI run `53106954704` success。SSE connection ceiling 与并发 abort release 仍未关闭。
 
 
-- SSE consumer cancel cleanup 已修正并加入 reconnect integration test；timer 清理、abort listener 移除与 connection counter release 统一走幂等 close。300 concurrent connections ceiling 压力测试已通过；本轮 Shared CI run `53107798643` 已全部通过。
+- SSE consumer cancel cleanup 已修正并加入 reconnect integration test；timer 清理、abort listener 移除与 connection counter release 统一走幂等 close。300 concurrent connections ceiling 压力测试已通过；本轮 Shared CI run `53108003689` 已全部通过。
 
 
-- 最新验证：Shared CI run `53107364497` success；Web PostgreSQL integration 28 tests 全部通过。SSE consumer cancel 清理与同 IP reconnect 已有测试，仍需完成 300 并发连接上限压力测试。
+- 历史验证：Shared CI run `53107364497` success；Web PostgreSQL integration 28 tests 全部通过。SSE consumer cancel 清理与同 IP reconnect 已有测试。
 
 
 - SSE 并发上限压力测试已加入：300 个同 IP stream 应成功，第 301 个返回 429，全部 cancel 后同 IP 可重新连接；本轮 Shared CI 待运行。
 
 
-- 最新 SSE ceiling 验收：300 个同 IP stream 返回 200，第 301 个返回 429；取消 300 个 stream 后同 IP reconnect 成功。Shared CI run `53107798643` success，Web PostgreSQL integration 29 tests 全部通过。
+- 最新 SSE ceiling 验收：300 个同 IP stream 返回 200，第 301 个返回 429；取消 300 个 stream 后同 IP reconnect 成功。Shared CI run `53108003689` success，Web PostgreSQL integration 29 tests 全部通过。

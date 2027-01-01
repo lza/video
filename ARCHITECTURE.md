@@ -1082,13 +1082,16 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 - 最新 Shared CI run `53106954704`（head `f4ec2a9f699da3440eee368aa2d176f2f1432b81`）全部通过。Web PostgreSQL integration 共 27 tests；ShareLink maxViews 并发消费、Worker chunk 并发幂等、Handoff token 并发单次 claim 均通过数据库结果断言。SSE connection ceiling / abort under concurrent clients 仍待单独验收。
 
 
-- SSE stream 生命周期修复：消费者主动 cancel 时执行与 request abort 相同的 close/cleanup，清除 interval、移除 abort listener 并幂等释放连接计数；轮询完成后若 stream 已关闭则不再 enqueue。新增 consumer cancel + 同 IP reconnect 集成断言；300-connection ceiling 的压力边界仍待验收。
+- SSE stream 生命周期修复：消费者主动 cancel 时执行与 request abort 相同的 close/cleanup，清除 interval、移除 abort listener 并幂等释放连接计数；轮询完成后若 stream 已关闭则不再 enqueue。新增 consumer cancel + 同 IP reconnect 集成断言；300-connection ceiling 已由压力测试验收。
 
 
-- 最新 Shared CI run `53107364497`（head `6febb2367fe366692543ad00bdf25d7f8730f41c`）全部通过。Web PostgreSQL integration 28 tests 全部通过（control-plane 15、uploads 5、review-playback 5、outbox 3）。SSE consumer cancel 已执行 interval/abort-listener/connection counter 完整清理；300-connection ceiling 压力测试仍未完成。
+- 历史 Shared CI run `53107364497`（head `6febb2367fe366692543ad00bdf25d7f8730f41c`）全部通过。Web PostgreSQL integration 28 tests 全部通过（control-plane 15、uploads 5、review-playback 5、outbox 3）。SSE consumer cancel 已执行 interval/abort-listener/connection counter 完整清理。
 
 
 - 基线 Shared CI run `53107590437`（head `d63bb07103ce0109b826049f6945c5a82e39d499`）全部通过，Web integration 28 tests。新增 300 个同 IP SSE 连接的 ceiling / 301st 429 / cancel 后 slot reuse 压力测试；该扩展对应 CI 待运行。
 
 
 - 最新 Shared CI run `53107798643`（head `4f2d10a963698bfc971eade64a02578cf8436fdf`）全部通过。Web PostgreSQL integration 29 tests 全部通过；SSE 300 个同 IP stream 均成功，第 301 个返回 429，全部 cancel 后可重新连接，验证 connection ceiling 和 slot release。
+
+
+- 最新 Shared CI run `53108003689`（head `17eb476af83c50600dd8ba9cd85631623a976661`）全部通过。Web PostgreSQL integration 29 tests 全部通过（control-plane 16、uploads 5、review-playback 5、outbox 3）；300 SSE concurrent connection ceiling / 301st 429 / cancel slot reuse 全部通过。
