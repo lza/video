@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { writeSql } from "@video/db";
 import { withApiHandler } from "@/server/api";
 import { storagePort } from "@/server/storage-runtime";
+import { reconcileCompletingUploads } from "@/server/uploads";
 
 export const dynamic = "force-dynamic";
 
 export const POST = withApiHandler(async () => {
+  const completing = await reconcileCompletingUploads();
   const selected = await writeSql.begin(async (tx) => {
     const playback = await tx<{ id: string }[]>\`
       DELETE FROM playback_tickets WHERE expires_at <= now() RETURNING id
@@ -74,6 +76,8 @@ export const POST = withApiHandler(async () => {
     expiredUploadsFound: selected.expired.length,
     uploadsAborted: aborted,
     cleanupFailed,
+    completingUploadsReconciled: completing.completed,
+    completingUploadFailures: completing.failed,
   }, {
     headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
   });

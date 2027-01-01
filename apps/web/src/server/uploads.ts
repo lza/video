@@ -322,6 +322,19 @@ export async function completeUpload(input: UploadCompleteInput) {
     throw new ApiError(409, "CONFLICT", "Upload session has expired");
   }
 
+  if (session.status === "COMPLETING") {
+    const existingObject = await storagePort.headObject({
+      bucketPurpose: "SOURCE",
+      objectKey: session.object_key,
+    });
+    if (existingObject.exists) {
+      if (existingObject.byteSize !== Number(session.expected_byte_size)) {
+        throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Completed source object failed integrity verification");
+      }
+      return finalizeCompletedUpload(session);
+    }
+  }
+
   const submitted = [...input.parts].sort((a, b) => a.partNumber - b.partNumber);
   const actualParts = await storagePort.listParts({
     bucketPurpose: "SOURCE",
