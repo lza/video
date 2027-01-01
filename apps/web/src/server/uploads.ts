@@ -355,7 +355,7 @@ async function finalizeCompletedUpload(session: {
   expected_byte_size: string;
 }): Promise<{ assetId: string; status: "TRANSCODING"; jobId: string }> {
   const jobId = uuidv7();
-  await writeSql.begin(async (tx) => {
+  const finalizedJobId = await writeSql.begin(async (tx) => {
     const completed = await tx<{ id: string }[]>`
       UPDATE upload_sessions
       SET status = 'COMPLETED', completed_at = now(), updated_at = now()
@@ -366,7 +366,25 @@ async function finalizeCompletedUpload(session: {
       const current = await tx<{ status: string }[]>`
         SELECT status FROM upload_sessions WHERE id = ${session.id}::uuid
       `;
-      if (current[0]?.status === "COMPLETED") return;
+      if (current[0]?.status === "COMPLETED") {
+        const existingEvent = await tx<{ job_id: string | null }[]>`
+          SELECT payload->>'jobId' AS job_id
+          FROM outbox_events
+          WHERE aggregate_id = ${session.asset_id}::uuid
+            AND event_type = 'START_MASTER'
+          ORDER BY created_at DESC
+          LIMIT 1
+        `;
+        const existingJobId = existingEvent[0]?.job_id;
+        if (existingJobId !== undefined && existingJobId !== null) {
+          return existingJobId;
+        }
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Completed upload has no persisted worker event",
+        );
+      }
       throw new ApiError(
         409,
         "CONFLICT",
@@ -409,8 +427,13 @@ async function finalizeCompletedUpload(session: {
       UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
       WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
     `;
+    return jobId;
   });
-  return { assetId: session.asset_id, status: "TRANSCODING", jobId };
+  return {
+    assetId: session.asset_id,
+    status: "TRANSCODING",
+    jobId: finalizedJobId,
+  };
 }
 
 export async function completeUpload(input: UploadCompleteInput) {

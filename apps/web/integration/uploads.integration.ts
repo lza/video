@@ -107,11 +107,18 @@ class TestStoragePort implements StoragePort {
     if (upload !== undefined) upload.aborted = true;
   }
 
+  beforeHeadObject: (() => Promise<void>) | undefined = undefined;
+
   async headObject(input: {
     readonly bucketPurpose: "SOURCE";
     readonly objectKey: string;
   }) {
     if (this.failHeadObject) throw new Error("Head object failed");
+    if (this.beforeHeadObject !== undefined) {
+      const callback = this.beforeHeadObject;
+      this.beforeHeadObject = undefined;
+      await callback();
+    }
     const upload = [...this.uploads.values()].find(
       (candidate) => candidate.objectKey === input.objectKey,
     );
@@ -252,6 +259,92 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(events[0]?.payload["rawExtension"]).toBe(".mp4");
   });
 
+  it("reuses the persisted job id when another finalizer wins", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "concurrent-finalization.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const sessionRows = await readSql<
+      { object_key: string; provider_upload_id: string }[]
+    >`
+      SELECT object_key, provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const session = sessionRows[0];
+    if (session === undefined) {
+      throw new Error("Expected upload session to exist");
+    }
+    const upload = storage.uploads.get(session.provider_upload_id);
+    if (upload === undefined) {
+      throw new Error("Expected provider multipart upload to exist");
+    }
+    upload.completed = true;
+    await writeSql`
+      UPDATE upload_sessions SET status = 'COMPLETING', updated_at = now()
+      WHERE id = ${initialized.uploadSessionId}::uuid AND status = 'ACTIVE'
+    `;
+
+    const persistedJobId = uuidv7();
+    storage.beforeHeadObject = async () => {
+      await writeSql.begin(async (tx) => {
+        await tx`
+          UPDATE upload_sessions
+          SET status = 'COMPLETED', completed_at = now(), updated_at = now()
+          WHERE id = ${initialized.uploadSessionId}::uuid
+            AND status = 'COMPLETING'
+        `;
+        await tx`
+          UPDATE media_assets
+          SET status = 'TRANSCODING', progress_percent = 0, updated_at = now()
+          WHERE id = ${initialized.assetId}::uuid AND status = 'UPLOADING'
+        `;
+        await tx`
+          INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
+          VALUES (
+            ${uuidv7()}::uuid,
+            ${initialized.assetId}::uuid,
+            'START_MASTER',
+            ${JSON.stringify({
+              assetId: initialized.assetId,
+              jobId: persistedJobId,
+              rawKey: session.object_key,
+              rawExtension: ".mp4",
+              rawFileSize: 1024,
+            })}::jsonb
+          )
+        `;
+      });
+    };
+
+    const response = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).jobId).toBe(persistedJobId);
+    const events = await readSql<
+      { payload: Record<string, unknown> }[]
+    >`
+      SELECT payload FROM outbox_events
+      WHERE aggregate_id = ${initialized.assetId}::uuid
+        AND event_type = 'START_MASTER'
+    `;
+    expect(events).toHaveLength(1);
+    expect(events[0]?.payload["jobId"]).toBe(persistedJobId);
+  });
   it("maps upload provider failures and resumes COMPLETING sessions safely", async () => {
     const clientRequestId = uuidv7();
     const requestBody = {
