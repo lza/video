@@ -64,10 +64,21 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: wp02-generated-lockfile-and-migrations
+          name: wp02-prettier-formatted-sources
           path: |
             pnpm-lock.yaml
             packages/db/drizzle/**
+            packages/db/drizzle.config.ts
+            packages/db/integration/database.integration.test.ts
+            packages/db/package.json
+            packages/db/src/index.ts
+            packages/db/src/schema.ts
+            packages/db/src/uuid.test.ts
+            packages/db/src/validation.ts
+            packages/db/tsconfig.json
+            packages/db/vitest.config.ts
+            packages/db/vitest.integration.config.ts
+            scripts/patch-drizzle-baseline.mjs
           if-no-files-found: warn
       - name: Install workspace dependencies with frozen lockfile
         run: pnpm install --frozen-lockfile --strict-peer-dependencies

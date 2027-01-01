@@ -30,6 +30,12 @@ describe("PostgreSQL 16 persistence invariants", () => {
     for (const table of expectedTables) {
       expect(names.has(table), `missing table ${table}`).toBe(true);
     }
+    expect(names.has("asset_audit_logs")).toBe(false);
+    expect(names.has("asset_audit_log_identity")).toBe(false);
+
+    const extensions = await sql<{ extname: string }[]>`SELECT extname
+      FROM pg_extension WHERE extname = 'pg_trgm'`;
+    expect(extensions.map((row) => row.extname)).toContain("pg_trgm");
 
     const archiveColumns = await sql<{ column_name: string }[]>`SELECT column_name
       FROM information_schema.columns
