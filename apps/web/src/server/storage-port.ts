@@ -35,10 +35,19 @@ export interface StoragePort {
     readonly objectKey: string;
     readonly uploadId: string;
   }): Promise<void>;
-  signPrivateRead(input: {
-    readonly bucketPurpose: "REVIEW" | "ARCHIVE";
+  createReviewDirectoryGrant(input: {
+    readonly assetId: string;
+    readonly objectPrefix: string;
+    readonly expiresInSeconds: 1800;
+  }): Promise<{
+    readonly accessKeyId: string;
+    readonly secretAccessKey: string;
+    readonly sessionToken: string;
+    readonly expiresAt: string;
+  }>;
+  signArchiveRead(input: {
     readonly objectKey: string;
-    readonly expiresInSeconds: 30;
+    readonly expiresInSeconds: 60;
   }): Promise<string>;
   health(): Promise<{ readonly healthy: boolean; readonly detail?: string }>;
 }
@@ -63,7 +72,15 @@ export class UnavailableStoragePort implements StoragePort {
   async abortMultipart(): Promise<void> {
     return this.unavailable();
   }
-  async signPrivateRead(): Promise<string> {
+  async createReviewDirectoryGrant(): Promise<{
+    accessKeyId: string;
+    secretAccessKey: string;
+    sessionToken: string;
+    expiresAt: string;
+  }> {
+    return this.unavailable();
+  }
+  async signArchiveRead(): Promise<string> {
     return this.unavailable();
   }
   async health(): Promise<{ healthy: boolean; detail: string }> {
