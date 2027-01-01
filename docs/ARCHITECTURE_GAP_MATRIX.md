@@ -18,7 +18,7 @@
 | GAP-003 | PostgreSQL 16 + Drizzle + PgBouncer 事务连接池；UUIDv7 主键、NUMERIC(19,4) 金额、逻辑外键及高频复合索引 | PR #7 已合并；Drizzle schema、Postgres.js 连接边界、无审计版 17 表 baseline、唯一 migration stream、DB 单测与 PostgreSQL 16 集成测试均有 CI 证据；PgBouncer 代理实测仍归 WP-05 | WP-02 已完成；代理实测待 WP-05 | 影响 API、任务、并发和数据完整性；UUIDv7 并不保证零页分裂，索引成本需实测 | 空库初始化成功；UUIDv7 生成与时钟回拨/并发行为测试；金额精度与字符串序列化测试；逻辑引用并发完整性测试；复合索引 EXPLAIN (ANALYZE, BUFFERS) 与写入压测；事务池约束、超时、锁、读写边界和连接关闭均有测试 |
 | GAP-004 | 数据库内核保护：Asset 物理删除防护与必要数据不变量 | `media_assets` 物理删除保护函数/trigger 在 PostgreSQL 16 集成测试通过；无审计表、identity registry、分区或审计 trigger；Outbox 与归档保留 | WP-02 已完成 | 需先确定 schema 与业务状态不变量；触发器错误可能破坏数据 | DDL 可重复部署；Asset 物理删除被拒绝；其他约束通过真实 PostgreSQL 测试；审计功能延期至接入用户系统后设计 |
 | GAP-005 | 环境变量、密钥环、加解密、敏感日志脱敏与安全运行时 | WP-03 实现 Fail-Fast env parser、静态 S3 凭证成对可选/IAM Role 默认凭证链规则、最多三个活动版本 AES-256-GCM keyring、safeLogger 脱敏与安全 Object Key builders；正式 PR CI 待全绿 | WP-03 实现已完成；正式 CI 待验收 | 依赖共享包和密钥生命周期；密钥泄露为高风险 | Fail-fast 环境校验；密钥版本/互异性校验；加解密闭环；日志脱敏测试；无默认生产密钥 |
-| GAP-006 | REST API 契约、Route Handlers、统一中间件、健康探针、Ticket 与限流 | 无 Next.js app、Route Handlers、API schema 或 API 测试 | 已决策 / 未实现证据 | 依赖 DB、契约、安全底座；24 个 API 必须保持契约一致 | 架构列出的全部 API 有契约与业务结果测试；Liveness/Deep Health 分离；认证、限流、幂等和错误码一致 |
+| GAP-006 | REST API 契约、Route Handlers、统一中间件、健康探针、Ticket 与限流 | 无 Next.js app、Route Handlers、API schema 或 API 测试 | 已决策 / 未实现证据 | 依赖 DB、契约、安全底座；23 个 API 必须保持契约一致 | 架构列出的全部 API 有契约与业务结果测试；Liveness/Deep Health 分离；认证、限流、幂等和错误码一致 |
 | GAP-007 | 上传前端、Uppy、Web Worker 预检/指纹、队列与断点续传 | 无前端页面、Uppy 依赖、Worker 或浏览器测试 | 已决策 / 未实现证据 | 依赖 API、存储、Asset 状态机；浏览器内存与弱网行为风险高 | Worker 隔离、指纹、防重入、并发退避、断点恢复、跨标签页互斥和失败提示通过浏览器测试 |
 | GAP-008 | 对象存储双桶、S3 兼容客户端、CDN、CORS、白名单、生命周期和 IAM | 无 infra、S3 client、bucket setup、IAM policy 或对象存储测试 | 已决策 / 未实现证据 | 依赖资源路径与生命周期规范；错误生命周期可能误删 SOURCE / REVIEW / ARCHIVE / VISUAL | 私有/公开边界、路径白名单、CORS、生命周期、权限、复制和清理规则按资源类别验证；禁止桶匿名公开 |
 | GAP-009 | 媒体探测、输入准入、标准化、时间轴映射与音画同步 | 无媒体 Worker、FFmpeg 配置、探测器、标准化实现或媒体样本测试 | 已决策 / 未实现证据 | 依赖存储、任务模型、输入兼容矩阵；时间戳漂移和不兼容输入为核心风险 | 准入矩阵、标准化规则、时间戳映射和 A/V 同步有确定性样本及边界测试 |
@@ -122,3 +122,15 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 | Integration tests | API route 与 DB branch 测试 | 所有已实现 API route 和 DB branch 有集成覆盖；每项同时断言 HTTP status 与数据库业务结果 |
 
 明确边界：用户认证/授权和业务审计不在 WP-04；对象存储/CDN/IAM 属于 WP-05；浏览器上传 UX 属于 WP-06；媒体处理与转码属于 WP-07。WP-04 先完成 endpoint inventory、状态机、事务/Outbox 与测试矩阵的文档审查，再开始代码实现。
+
+
+## WP-04 文档先行设计补充（2027-01-01）
+
+| GAP | 本轮证据与设计更新 | 当前状态 | 后续验收 |
+|---|---|---|---|
+| GAP-002 | WP-03 已有 Asset/Upload/QoE/Worker schema；WP-04 完成 23 个 endpoint 主要请求/响应契约，路由级 Zod schema 随实现 | 文档设计已补齐；代码未实现 | 每个 Route Handler 的 query/path/body/response 均由 Zod 校验；DTO 不暴露 Object Key、provider uploadId、密钥和永久签名 URL |
+| GAP-006 | API 清单核对为 23 个 endpoint；已定义错误 envelope、响应规则、中间件顺序、限流、健康探针、只读模式和测试矩阵 | 文档设计已补齐；Route Handler 未实现 | 全部 23 个 endpoint 有实现与集成测试；HTTP + DB 双重断言；健康探针、错误映射、只读例外和限流通过测试 |
+| GAP-012 | 明确 REVIEW 私有、PUBLISHED 前禁止公开分享、分享只读取 PUBLIC、P0 票据与 ClearKey 边界 | WP-04 设计已补齐；实现依赖 WP-04/WP-05/WP-08 | 状态与资源用途共同校验；REVIEW/SOURCE/ARCHIVE 不进入 Public；发布部分失败不泄漏 |
+| GAP-019 | 形成 endpoint group、并发、幂等、故障恢复、只读模式和 DB branch integration matrix | 文档设计已补齐；测试未实现 | 每个 endpoint/DB branch 有 HTTP + DB 业务断言；PostgreSQL 16 CI 集成测试全绿 |
+
+用户确认的安全边界：API 身份认证、用户授权、角色权限、管理 API 访问控制和业务审计统一延期至后续用户 3A 系统接入；WP-04 仅实现对象存储直传的短效对象级签名约束和审校内容私有/加密/一次性 Ticket 保护。3A 接入前不得宣称 API 可安全暴露至不可信网络。WP-04 仍是唯一开放工作包。
