@@ -313,3 +313,38 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 ### 当前下一步
 
 先完成 endpoint inventory、Asset/Ticket 状态机、事务/Outbox 与测试矩阵的文档审查；在该设计工作包内部完成全部相关源码证据审查和文档更新后，再进入实现，不另开并行工作包。
+
+
+## WP-04 文档先行设计基线补充（2027-01-01）
+
+本次源码核对基线为 main c41539175a4b6c5fc255bde14fb97c68e675f2f5，核对时开放 PR 为 0。本次仅完成文档先行设计，不代表 Route Handler 或业务代码已实现。
+
+### 用户确认的安全边界
+
+- 当前不建设 API 身份认证、用户授权、角色权限、管理 API 访问控制和业务审计；统一延期至后续用户 3A 系统接入。
+- 当前只落实前端直连对象存储安全和审校期间视频资源内容安全。
+- 不引入临时 API Capability、VPN allowlist 或伪造操作者身份。对象存储短效预签名 URL 仅代表限定对象操作的临时能力，不是用户身份。
+- REVIEW/SOURCE/ARCHIVE/VISUAL 保持私有；审校资源不进入 Public CDN。PUBLISHED 前不创建公开分享链接；分享播放只访问 PUBLIC 映射。
+- 3A 接入前 API 无身份认证保护，不得宣称可以安全暴露到不可信互联网。
+
+### 源码证据审查结果
+
+- ARCHITECTURE.md 现有 REST API 表列出 23 个不同 endpoint，标题误写 24，本次纠正。
+- packages/shared/src/contracts.ts 已有 Asset DTO、列表/计数、Upload init/sign/complete/abort、QoE、Worker contracts 和统一错误 envelope；Handoff、播放、分享、发布、重试和 Sweeper 的具体路由 schema 随实现补充。
+- packages/db/src/schema.ts 已有 Asset、Source/LogicalResource、Ticket、ShareLink、Outbox；缺少 UploadSession；ShareLink 缺少 maxViews/viewCount；PlaybackTicket 的 status/consumedAt 与架构 DELETE ... RETURNING 核销语义冲突。
+- Outbox 缺少 lease token/expiry 和失败元数据；必须增加租约 fencing，防止过期 Worker 覆盖新领取者结果。
+- 当前没有 Next.js Route Handler、API Service 或 API integration tests；WP-04 是第一批 API 实现。
+
+### 文档先行验收
+
+- [x] 23 个 endpoint inventory 与主要请求/响应契约已整理。
+- [x] 用户 3A 延期边界、对象存储直传安全和审校内容安全已写入架构。
+- [x] Asset 状态迁移、READ_ONLY_MODE 例外和 Ticket 生命周期已明确。
+- [x] UploadSession、ShareLink 计数、PlaybackTicket 核销和 Outbox lease schema 差距已明确。
+- [x] Outbox 至少一次投递、租约 fencing、重试与补偿策略已明确。
+- [x] 逐路由组 integration matrix 与 HTTP + DB 双重断言要求已明确。
+- [ ] Route Handler、Service、Drizzle migration 与 integration tests 尚未实现。
+
+### 下一步
+
+进入 WP-04 代码实现：同一工作包内补齐 schema/migration 与 shared route contracts，再实现 Service、Route Handler、Outbox、状态迁移和测试；StoragePort 仅定义/注入边界，真实 S3/COS adapter 留 WP-05。完成源码与文档后统一一个完整提交、正式 PR 和 Shared CI；CI 通过后才关闭 WP-04。

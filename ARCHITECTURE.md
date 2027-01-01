@@ -271,7 +271,7 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
   - **实现机制**：并行探测 `PgBouncer` 连通性（`SELECT 1`）、私有桶与公开桶连通性（`HeadBucket`），并从 `dbRead` 聚合返回**累计原始资产总容量、归档压缩后总容量、AV1 平均存储节省率（%）、近 7 天新增容量趋势及当前构建版本指纹（`NEXT_PUBLIC_BUILD_SHA`）**；
   - **防刷保护**：内置 **30 秒服务端内存短缓存**（30 秒内多次访问复用同一次探测结果），既保证管理员巡检数据鲜活，又防止多人同时打开看板打爆 S3 API 配额。
 
-### 2. 全量 24 个 REST API 接口契约表
+### 2. 全量 23 个 REST API 接口契约表
 
 | 接口路径                        | HTTP 方法 | 请求体上限 | 限流桶     | 核心职责与契约说明                                                                                                        |
 | :------------------------------ | :-------- | :--------- | :--------- | :------------------------------------------------------------------------------------------------------------------------ |
@@ -946,3 +946,100 @@ P1 发布成功前，必须确认：
 - 所有容器构建阶段及运行阶段统一使用官方镜像标签 `node:26.15.0-bookworm-slim`。不得继续使用 `node:20.18.1-bookworm-slim` 或其他 Node 20 镜像。
 - GitHub Actions 的 PR 质量门禁运行于 `node:26.15.0-bookworm-slim` 容器，并在安装依赖前断言 Node.js 与 pnpm 的精确版本。
 - 根目录唯一 `pnpm-lock.yaml`；CI 使用冻结锁文件安装。此工程基线不提前引入 WP-02 的 Drizzle schema、迁移或数据库运行时实现。
+
+
+## 二十六、WP-04 后端 API 与业务状态控制面执行规范
+
+### 1. 当前阶段的安全边界
+
+- 当前阶段不建设 API 用户身份认证、用户授权、角色权限、管理 API 访问控制或业务审计；全部延期至后续接入用户 3A 系统时统一设计。不得以临时账号、VPN allowlist、独立 API Capability、临时 RBAC 或伪造操作者身份替代。
+- 当前阶段仍须落实前端直连对象存储安全和审校期间视频资源内容安全。
+- 对象存储桶及源站保持私有并阻止公共 ACL/匿名访问。服务端只签发短时、限定对象 Key、HTTP 方法、multipart uploadId 与 partNumber 的预签名 URL；每次最多 10 个分片 URL，单个 URL 有效期 5 分钟。前端不得持有长期云凭证或自行构造 Object Key。签名仅允许访问当前上传会话对应的 SOURCE 对象。
+- 私有桶 CORS 严格限定 APP_ORIGIN；CORS 不是身份认证或授权机制。对象存储签名 URL 是特定对象操作的短期能力，不是用户身份凭证。
+- 上传完成前，服务端通过 ListParts 校验真实分片、顺序、大小总和及 ETag；不得仅相信浏览器提交的分片清单或前端文件大小。上传会话过期、取消或失败时，必须幂等 AbortMultipartUpload 并清理临时分片。
+- REVIEW、SOURCE、ARCHIVE、VISUAL 均不得匿名公开；审校资源不进入 Public CDN。P0 审校访问必须验证 Asset 当前状态和资源用途，使用现有 30 分钟目录级临时访问凭证、30 秒一次性 Playback Ticket、AES-256-GCM 密钥环及 ClearKey 流程；响应采用 no-store、nosniff，禁止缓存私有审校内容。
+- PUBLISHED 之前不得创建公开分享链接或签发 PUBLIC 资源 URL。分享播放只读取 PUBLIC 映射，不得回退到 SOURCE、REVIEW 或 ARCHIVE。
+- 3A 接入前 API 本身尚无身份认证保护，因此当前版本不是可对不可信互联网开放的完整生产安全边界；不得宣称已经通过 API 身份认证保护。
+
+### 2. API 清单与统一处理契约
+
+架构接口表逐项核对为 23 个不同 endpoint，原表标题误写 24，现已纠正。GET /api/handoff/[token]/claim 只验证令牌和剩余 TTL，不修改 Ticket；真正的 CLAIMED 状态变更发生在 POST /api/uploads/init 成功创建上传会话的事务内。
+
+统一处理顺序：requestId / traceparent 提取或创建 → 请求体大小限制 → 限流（health ping 豁免）→ path/query/body 解析 → Zod 校验 → Service → 数据库事务 → 提交后外部存储/队列副作用 → 统一响应与日志。SSE 使用独立 text/event-stream，不包装 JSON。
+
+成功响应使用 endpoint 自身定义的 JSON 对象，不额外增加 data 包装层，以兼容 WP-03 既有 AssetList、AssetCounts 和 Upload contracts；错误统一使用 WP-03 的 { error: { code, message, requestId?, details? } }。health ping 返回 204，无响应体。响应不得泄露内部 Object Key、provider multipart uploadId、密钥材料或数据库 metadata。
+
+| Endpoint group | 关键契约 |
+|---|---|
+| health ping / system health | ping 为 204、no-store、无 DB/S3 依赖；deep health 缓存 30 秒，WP-05 未提供 storage health port 时必须返回 unavailable/degraded，不得伪报健康。 |
+| uploads init/status/sign-parts/complete/abort | init 要求 Idempotency-Key 与 body.clientRequestId 一致；status/sign/complete/abort 只接受 uploadSessionId；provider uploadId 仅服务端使用；签名最多 10 片、5 分钟；complete 先 ListParts 校验，再更新 Asset 并写 Outbox。 |
+| handoff create/claim/status | Handoff 有效期 5 分钟；claim GET 只读；uploads/init 事务内原子认领；token 仅单次上传，不提供列表/审校/发布能力。 |
+| assets/list/counts/stream | SAFE_ASSET_COLUMNS 最小投影；游标分页；SSE 支持 Last-Event-ID 续接与断线校准。 |
+| play-session / share-play / ClearKey | REVIEW 播放只访问私有 REVIEW 资源；share-play 只允许 PUBLISHED Asset 且只返回 PUBLIC 资源；Ticket 绑定 Asset 与资源用途，ClearKey 不得跨 Asset/用途复用。 |
+| archive-url / share / publish / retry | archive-url 仅 Archive 保留阶段可签发；share 仅 PUBLISHED 可创建；publish 仅 REVIEW_READY 可迁移 PUBLISHING；retry 仅 FAILED 可迁移 TRANSCODING 并写 START_MASTER。 |
+| worker chunk-complete / QoE / sweeper | Worker 回调幂等；QoE 不改变 Asset 状态；Sweeper 每 2 分钟运行并用 advisory lock 900001 保护数据库领取/清理工作。 |
+
+### 3. Asset 状态迁移与只读模式
+
+| 当前状态 | 目标状态 | 条件与事务要求 |
+|---|---|---|
+| UPLOADING | TRANSCODING | 服务端核验 multipart 完整；Asset 条件更新与 START_MASTER Outbox 同事务提交。 |
+| UPLOADING | ABORTED | 先记录 ABORTING；事务外 AbortMultipartUpload；成功或确认不存在后更新 ABORTED；清理可重试。 |
+| TRANSCODING | REVIEW_READY | P0 加密封装及所有必需资源完整性校验成功后才允许迁移。 |
+| TRANSCODING | FAILED | 最终处理失败或重试耗尽；记录 failureStage/reason 并执行对应阶段清理。 |
+| REVIEW_READY | PUBLISHING | 显式发布触发；状态条件更新与 START_PUBLISHER Outbox 同事务提交。 |
+| PUBLISHING | PUBLISHED | Public 白名单资源复制、完整性和引用校验全部成功后迁移；之后才清理 Archive。 |
+| PUBLISHING | FAILED | 发布最终失败；不得留下可公开的部分发布，执行阶段化补偿。 |
+| FAILED | TRANSCODING | 仅 FAILED 可重试；按既有架构重新执行 START_MASTER，不增加 publish-only retry。 |
+
+ABORTED 与 PUBLISHED 为终态；FAILED 不是终态。所有迁移使用带当前 status 条件的 UPDATE 并检查 affected rows；并发冲突返回 409。重复 complete、publish、retry 和 Worker callback 必须幂等。
+
+READ_ONLY_MODE 按业务副作用而非 HTTP method 分类。init、sign-parts、complete、handoff/create、share、publish、retry 返回 503；查询与播放保持正常。health probes、play-session/share-play/DRM Ticket 核销、上传 abort 清理、Worker 回调、Cron/Sweeper、QoE 遥测和只读 archive-url 继续允许。只读模式不得阻止必要清理或系统任务。
+
+### 4. Ticket、UploadSession 与 ShareLink
+
+- Mobile Handoff：ACTIVE → CLAIMED（仅 uploads/init 成功时，与 Asset / UploadSession 创建同事务）→ CONSUMED（上传完成）或 REVOKED；有效期 5 分钟。claim GET 无副作用。
+- Playback Ticket：30 秒有效；遵循架构既定 DELETE ... RETURNING 原子核销，成功后物理删除；过期记录由 Sweeper 清理。不得改用 status=CONSUMED 的 UPDATE 语义。
+- AssetShareLink：新增 maxViews 与 viewCount；CHECK maxViews > 0、viewCount >= 0、viewCount <= maxViews。share-play 使用带 revokedAt、expiresAt、viewCount < maxViews 条件的原子递增 RETURNING；只有成功取得行后才创建 Playback Ticket，两者同事务提交。只保存 token digest。
+- 新增 upload_sessions：UUIDv7 session ID、Asset/LogicalResource 逻辑引用、对象 Key、provider multipart upload ID、状态、partSize、预期总字节数/分片数、expiresAt、completedAt、abortedAt 和时间戳；无物理 FK。session ID 仅为引用标识，不是身份认证。状态 ACTIVE → COMPLETING → COMPLETED，或 ACTIVE → ABORTING → ABORTED；超时 EXPIRED 并触发幂等清理。provider upload ID 仅服务端使用，不返回浏览器。
+- PlaybackTicket schema 移除与 DELETE 核销冲突的 status / consumedAt 字段；Mobile Handoff 继续使用 ticketStatus。上述调整与 UploadSession、ShareLink 计数约束在 WP-04 Drizzle migration 一次性落地。
+
+### 5. Outbox 领取、投递与恢复
+
+- 业务状态与 Outbox 在同一 DB 事务提交；事务内不调用 S3、HTTP、队列或 Worker。
+- advisory transaction lock 900001 只保护领取、lease 回收和归档数据库阶段，不跨外部网络请求持锁。
+- 领取事务使用 FOR UPDATE SKIP LOCKED 选择到期 PENDING，原子设置 PROCESSING、attempts+1、leaseToken(UUIDv7)、leaseExpiresAt（默认 2 分钟）后提交；外部 dispatch 在事务外执行。
+- 完成/失败更新必须同时匹配 event ID 与 leaseToken，防止旧 Worker 覆盖新领取者结果。lease 到期的 PROCESSING 回收为 PENDING。
+- 外部 dispatch 成功而 DB 标记前崩溃时允许至少一次投递；消费者必须按 event ID 幂等。
+- 默认最多 8 次；指数退避 5 秒起步、上限 15 分钟并加入 ±20% jitter。记录 lastErrorCode/lastErrorAt，不记录密钥、完整 URL 或敏感 payload。耗尽后转 FAILED 并执行对应补偿/告警。
+- COMPLETED 事件 7 天后归档；FAILED 保留待处置，不自动归档或静默丢弃。Outbox 不是审计日志。
+
+### 6. 限流、请求限制和健康探针
+
+- 保留进程内滑动窗口：write 60/min、burst 15/10s；票据请求 40/min；read_sse 600/min；单 IP SSE 软上限 300。原架构 auth bucket 在本章按 ticket bucket 理解；限流不是身份认证或授权。
+- 限流是进程本地，不是多实例全局配额；不引入 Redis，不宣称 Serverless 全局精确限流。
+- health ping 不限流，204、no-store、无 DB/S3 依赖；<2ms 是设计目标，需真实测量。deep health 缓存 30 秒，存储状态由 WP-05 注入，未配置时不得伪报健康。
+- 常规 JSON body 上限 64KB；uploads/complete 上限 2MB；超限 413。统一错误码至少覆盖 VALIDATION_ERROR、NOT_FOUND、CONFLICT、RATE_LIMITED、READ_ONLY、PAYLOAD_TOO_LARGE、INTERNAL_ERROR、DEPENDENCY_UNAVAILABLE。
+- WORKER_WEBHOOK_SECRET 原用于 Worker/Cron API 身份验证；因用户明确延期 API 安全，本阶段不实施该 API 身份验证。相关端点不得被描述为已受身份认证保护，3A 接入时统一补齐。
+
+### 7. 事务与集成测试验收矩阵
+
+| 路由/事务组 | 关键失败与并发场景 | 必须断言 |
+|---|---|---|
+| uploads/init | 同幂等键并发、过期 Handoff、重复 claim | HTTP 状态；仅一份 Asset/session；Handoff 状态正确 |
+| sign-parts/status | 过期 session、非法 part、abort 竞争 | URL 数量/状态正确；DB session 不越界 |
+| uploads/complete | 缺片、ETag 错误、重复 complete、存储成功后 DB 失败 | Asset/UploadSession/Outbox 一致；失败不误入 TRANSCODING |
+| uploads/abort | 重复 abort、Complete/Abort 竞争、存储失败 | HTTP 与最终状态一致；只清理当前 session |
+| publish/retry | 非法状态、并发双击、重复事件 | 仅一个请求成功；目标状态与 Outbox 数量正确 |
+| handoff | 过期、重放、两端并发 claim | 仅一个 Asset 绑定；claim GET 无副作用 |
+| play/share/ClearKey | 过期/重放/跨 Asset、maxViews 竞态、撤销并发 | Ticket 只消费一次；viewCount 不超限；REVIEW 不进入 Public |
+| worker callback | 重复/乱序/末片并发回调 | HTTP 与 DB 完成数、Outbox 数量一致 |
+| sweeper | 两实例并发、进程崩溃、lease 过期、外部清理失败 | 领取唯一；过期 lease 可恢复；无重复归档/误删 |
+| list/count/stream/health | 无效 cursor、断线重连、连接上限、依赖失败 | HTTP/响应结构、DB 结果、SSE 游标正确 |
+| read-only | 所有 route 在开关开/关时执行 | 允许的查询/播放/清理/系统任务仍成功；普通写入 503 且 DB 不变 |
+
+每条 Route Handler 必须有成功、schema invalid、not found、state conflict、依赖失败及适用的并发/幂等测试；每个 DB branch 必须断言真实数据库业务结果。WP-04 通过可注入 StoragePort 测试边界；真实 S3/COS、桶策略和 CORS 属于 WP-05，浏览器真实上传流程属于 WP-06。
+
+### 8. 工作包边界
+
+WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务控制、API integration tests、Drizzle schema/migration 和三份治理文档。WP-05 负责真实 S3/COS adapter、IAM、CORS、双桶与生命周期；WP-06 负责 Uppy/浏览器上传 UX；WP-07 负责媒体处理。用户 3A、API 身份认证/授权和业务审计不在本工作包实现。
