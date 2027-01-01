@@ -261,8 +261,9 @@
 - Shared CI run `53159784159` passed on head `af30a25544dd3ac4eef72d6c2c7d850ee380cd10`. Web API/upload PostgreSQL integration: 72/72 across 11 files; control-plane 24/24. The injected PlaybackTicket insert failure rolled back view_count and ticket persistence; retry committed exactly one view and one ticket. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 
 
-## 2027-01-01 — Worker callback Asset-reference and state guard — pending CI
+## 2027-01-01 — Worker callback Asset-reference and state guard — verified
 
 - Source audit found the Worker chunk callback trusted the Segment row without validating its logical Asset reference or current Asset lifecycle state. With no physical foreign keys, an orphan Segment could otherwise complete and emit `START_PACKAGER`; a callback could also advance a Segment after its Asset had left `TRANSCODING`.
 - The callback now locks and verifies the Asset row first (`FOR SHARE`), returns 404 for a missing Asset, preserves successful Segment duplicate idempotency, and rejects non-duplicate callbacks unless the Asset is `TRANSCODING`. Added PostgreSQL coverage for orphan Segment and FAILED Asset, asserting Segment remains PENDING and no START_PACKAGER is written.
 - Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+- Shared CI run `53160347293` passed on head `ddbc768a0d8842036a1c7cba30ffe913a80641cf`, verifying both the ShareLink PlaybackTicket rollback and Worker Asset-reference/state guard. Web API/upload PostgreSQL integration: 73/73 across 11 files; control-plane 25/25. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
