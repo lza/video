@@ -57,7 +57,11 @@ describe("versioned AES-256-GCM envelope", () => {
     const encrypted = encryptSecret("payload", ring);
     const parts = encrypted.split(":");
     const ciphertext = parts[3] ?? "";
-    const tampered = `${parts[0]}:${parts[1]}:${parts[2]}:${ciphertext === "" ? "00" : ciphertext.slice(0, -2) + "00"}`;
+    const tamperedCiphertext =
+      ciphertext.slice(0, 2) === "00"
+        ? `01${ciphertext.slice(2)}`
+        : `00${ciphertext.slice(2)}`;
+    const tampered = `${parts[0]}:${parts[1]}:${parts[2]}:${tamperedCiphertext}`;
     expect(() => decryptSecret(tampered, ring)).toThrow(
       "authentication failed",
     );
