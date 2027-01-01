@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z, type ZodType } from "zod";
+import { safeLogger } from "@video/shared/logger";
+import {
+  childTraceParent,
+  createTraceParent,
+  getTraceParent,
+} from "@video/shared/telemetry";
 
 export type ApiErrorCode =
   | "VALIDATION_ERROR"
@@ -18,6 +24,7 @@ export class ApiError extends Error {
     readonly code: ApiErrorCode,
     message: string,
     readonly details?: Record<string, unknown>,
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -34,7 +41,11 @@ export interface ApiContext<TBody> {
 export interface ApiOptions<TBody> {
   readonly body?: ZodType<TBody>;
   readonly maxBodyBytes?: number;
-  readonly rateLimit?: { readonly limit: number; readonly windowMs: number };
+  readonly rateLimit?: {
+    readonly limit: number;
+    readonly windowMs: number;
+    readonly burst?: { readonly limit: number; readonly windowMs: number };
+  };
   readonly readOnlyWrite?: boolean;
 }
 
@@ -51,22 +62,103 @@ const rateBuckets = new Map<string, RateBucket>();
 
 function rateLimit(
   request: NextRequest,
-  limit: number,
-  windowMs: number,
+  config: NonNullable<ApiOptions<unknown>["rateLimit"]>,
 ): void {
   const forwarded = request.headers.get("x-forwarded-for");
   const client = forwarded?.split(",")[0]?.trim() || "unknown";
-  const key = `${client}:${limit}:${windowMs}`;
   const now = Date.now();
-  const bucket = rateBuckets.get(key) ?? { timestamps: [] };
-  const active = bucket.timestamps.filter(
-    (timestamp) => now - timestamp < windowMs,
+  const windows = [
+    { limit: config.limit, windowMs: config.windowMs },
+    ...(config.burst === undefined ? [] : [config.burst]),
+  ];
+  const candidates = windows.map((window) => {
+    const key = `${client}:${window.limit}:${window.windowMs}`;
+    const bucket = rateBuckets.get(key) ?? { timestamps: [] };
+    const active = bucket.timestamps.filter(
+      (timestamp) => now - timestamp < window.windowMs,
+    );
+    const retryAfterSeconds =
+      active.length >= window.limit
+        ? Math.max(
+            1,
+            Math.ceil(
+              ((active[0] ?? now) + window.windowMs - now) / 1000,
+            ),
+          )
+        : null;
+    return { key, window, active, retryAfterSeconds };
+  });
+  const blocked = candidates.find(
+    (candidate) => candidate.retryAfterSeconds !== null,
   );
-  if (active.length >= limit) {
-    throw new ApiError(429, "RATE_LIMITED", "Too many requests");
+  if (blocked !== undefined) {
+    throw new ApiError(
+      429,
+      "RATE_LIMITED",
+      "Too many requests",
+      undefined,
+      blocked.retryAfterSeconds ?? 1,
+    );
   }
-  active.push(now);
-  rateBuckets.set(key, { timestamps: active });
+  for (const candidate of candidates) {
+    candidate.active.push(now);
+    rateBuckets.set(candidate.key, { timestamps: candidate.active });
+  }
+  if (rateBuckets.size > 10_000) {
+    for (const [key, bucket] of rateBuckets) {
+      const window = windows.find(
+        (candidate) => key.endsWith(`:${candidate.limit}:${candidate.windowMs}`),
+      );
+      if (
+        window !== undefined &&
+        bucket.timestamps.every(
+          (timestamp) => now - timestamp >= window.windowMs,
+        )
+      ) {
+        rateBuckets.delete(key);
+      }
+    }
+  }
+}
+
+async function readLimitedBody(
+  request: NextRequest,
+  maxBodyBytes: number,
+): Promise<string> {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBodyBytes) {
+    throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Request body is too large");
+  }
+  if (request.body === null) return "";
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBodyBytes) {
+        await reader.cancel();
+        throw new ApiError(
+          413,
+          "PAYLOAD_TOO_LARGE",
+          "Request body is too large",
+        );
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(body);
 }
 
 async function parseBody<TBody>(
@@ -74,14 +166,7 @@ async function parseBody<TBody>(
   schema: ZodType<TBody>,
   maxBodyBytes: number,
 ): Promise<TBody> {
-  const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > maxBodyBytes) {
-    throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Request body is too large");
-  }
-  const raw = await request.text();
-  if (Buffer.byteLength(raw, "utf8") > maxBodyBytes) {
-    throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Request body is too large");
-  }
+  const raw = await readLimitedBody(request, maxBodyBytes);
   let parsed: unknown;
   try {
     parsed = raw.trim().length === 0 ? {} : JSON.parse(raw);
@@ -104,17 +189,43 @@ async function parseBody<TBody>(
   return result.data;
 }
 
+function validRequestId(value: string | null): string {
+  return value !== null && /^[A-Za-z0-9._-]{1,128}$/.test(value)
+    ? value
+    : randomUUID();
+}
+
+function responseHeaders(
+  source: Headers,
+  requestId: string,
+  traceparent: string,
+): Headers {
+  const headers = new Headers(source);
+  headers.set("cache-control", "no-store");
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-request-id", requestId);
+  headers.set(
+    "x-app-version",
+    process.env["NEXT_PUBLIC_BUILD_SHA"] ?? "unknown",
+  );
+  headers.set("traceparent", traceparent);
+  return headers;
+}
+
 export function withApiHandler<TBody = undefined>(
   handler: ApiHandler<NoInfer<TBody>>,
   options: ApiOptions<TBody> = {},
 ): (request: NextRequest) => Promise<Response> {
   return async (request) => {
-    const requestId =
-      request.headers.get("x-request-id")?.slice(0, 128) || randomUUID();
-    const traceparent = request.headers.get("traceparent");
+    const requestId = validRequestId(request.headers.get("x-request-id"));
+    const parentTraceparent = getTraceParent(request.headers);
+    const responseTraceparent =
+      parentTraceparent === null
+        ? createTraceParent()
+        : childTraceParent(parentTraceparent);
     try {
       if (options.rateLimit !== undefined) {
-        rateLimit(request, options.rateLimit.limit, options.rateLimit.windowMs);
+        rateLimit(request, options.rateLimit);
       }
       if (
         options.readOnlyWrite === true &&
@@ -134,23 +245,34 @@ export function withApiHandler<TBody = undefined>(
       }
       const response = await handler(request, {
         requestId,
-        traceparent,
+        traceparent: parentTraceparent,
         body,
         url: new URL(request.url),
       });
-      const headers = new Headers(response.headers);
-      headers.set("x-request-id", requestId);
-      if (traceparent !== null) headers.set("traceparent", traceparent);
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
-        headers,
+        headers: responseHeaders(
+          response.headers,
+          requestId,
+          responseTraceparent,
+        ),
       });
     } catch (error) {
       const apiError =
         error instanceof ApiError
           ? error
-          : new ApiError(500, "INTERNAL_ERROR", "An unexpected error occurred");
+          : new ApiError(
+              500,
+              "INTERNAL_ERROR",
+              "An unexpected error occurred",
+            );
+      if (!(error instanceof ApiError)) {
+        safeLogger.error("api.unhandled", {
+          requestId,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+      }
       const response = NextResponse.json(
         {
           error: {
@@ -164,12 +286,19 @@ export function withApiHandler<TBody = undefined>(
         },
         { status: apiError.status },
       );
-      response.headers.set("cache-control", "no-store");
-      response.headers.set("x-content-type-options", "nosniff");
-      response.headers.set("x-request-id", requestId);
-      if (traceparent !== null)
-        response.headers.set("traceparent", traceparent);
-      return response;
+      const headers = responseHeaders(
+        response.headers,
+        requestId,
+        responseTraceparent,
+      );
+      if (apiError.retryAfterSeconds !== undefined) {
+        headers.set("retry-after", String(apiError.retryAfterSeconds));
+      }
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
     }
   };
 }
