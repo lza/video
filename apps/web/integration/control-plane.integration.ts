@@ -862,8 +862,8 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(archive).toHaveLength(2);
     expect(archive.every((row) => row.refreshed)).toBe(true);
-  },
   });
+
   it("reconciles expired uploads and retries failed storage cleanup", async () => {
     const empty = await runSweeper(post("http://localhost/api/cron/sweeper"));
     expect(empty.status).toBe(200);
