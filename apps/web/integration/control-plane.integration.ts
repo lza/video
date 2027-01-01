@@ -871,31 +871,29 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(archive.every((row) => row.refreshed)).toBe(true);
   });
 
-  it(
-    "keeps ABORTING after Sweeper finalization rolls back and retries",
-    async () => {
-      const clientRequestId = uuidv7();
-      const initialized = await initializeUpload(
-        post(
-          "http://localhost/api/uploads/init",
-          {
-            clientRequestId,
-            originalFilename: "sweeper-db-finalization-failure.mp4",
-            mimeType: "video/mp4",
-            byteSize: 1024,
-          },
-          { "idempotency-key": clientRequestId },
-        ),
-      );
-      expect(initialized.status).toBe(201);
-      const upload = await initialized.json();
-      await writeSql`
+  it("keeps ABORTING after Sweeper finalization rolls back and retries", async () => {
+    const clientRequestId = uuidv7();
+    const initialized = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "sweeper-db-finalization-failure.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initialized.status).toBe(201);
+    const upload = await initialized.json();
+    await writeSql`
         UPDATE upload_sessions
         SET expires_at = now() - interval '1 minute'
         WHERE id = ${upload.uploadSessionId}::uuid
       `;
 
-      await writeSql`
+    await writeSql`
         CREATE OR REPLACE FUNCTION public.test_reject_sweeper_upload_finalize()
         RETURNS trigger LANGUAGE plpgsql AS $
         BEGIN
@@ -906,60 +904,57 @@ describe("WP-04 remaining control-plane routes", () => {
         END;
         $
       `;
-      await writeSql`
+    await writeSql`
         CREATE TRIGGER test_reject_sweeper_upload_finalize
         BEFORE UPDATE OF status ON upload_sessions
         FOR EACH ROW EXECUTE FUNCTION public.test_reject_sweeper_upload_finalize()
       `;
-      try {
-        const failed = await runSweeper(
-          post("http://localhost/api/cron/sweeper"),
-        );
-        expect(failed.status).toBe(200);
-        expect((await failed.json()).cleanupFailed).toBe(1);
-        const rolledBack = await readSql<
-          { session_status: string; asset_status: string }[]
-        >`
+    try {
+      const failed = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(failed.status).toBe(200);
+      expect((await failed.json()).cleanupFailed).toBe(1);
+      const rolledBack = await readSql<
+        { session_status: string; asset_status: string }[]
+      >`
           SELECT s.status AS session_status, a.status AS asset_status
           FROM upload_sessions s JOIN media_assets a ON a.id = s.asset_id
           WHERE s.id = ${upload.uploadSessionId}::uuid
         `;
-        expect(rolledBack[0]).toEqual({
-          session_status: "ABORTING",
-          asset_status: "UPLOADING",
-        });
-      } finally {
-        await writeSql`
+      expect(rolledBack[0]).toEqual({
+        session_status: "ABORTING",
+        asset_status: "UPLOADING",
+      });
+    } finally {
+      await writeSql`
           DROP TRIGGER IF EXISTS test_reject_sweeper_upload_finalize
           ON upload_sessions
         `;
-        await writeSql`
+      await writeSql`
           DROP FUNCTION IF EXISTS public.test_reject_sweeper_upload_finalize()
         `;
-      }
+    }
 
-      await writeSql`
+    await writeSql`
         UPDATE upload_sessions SET updated_at = now() - interval '3 minutes'
         WHERE id = ${upload.uploadSessionId}::uuid
       `;
-      const retried = await runSweeper(
-        post("http://localhost/api/cron/sweeper"),
-      );
-      expect(retried.status).toBe(200);
-      expect((await retried.json()).uploadsAborted).toBe(1);
-      const recovered = await readSql<
-        { session_status: string; asset_status: string }[]
-      >`
+    const retried = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    expect(retried.status).toBe(200);
+    expect((await retried.json()).uploadsAborted).toBe(1);
+    const recovered = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
         SELECT s.status AS session_status, a.status AS asset_status
         FROM upload_sessions s JOIN media_assets a ON a.id = s.asset_id
         WHERE s.id = ${upload.uploadSessionId}::uuid
       `;
-      expect(recovered[0]).toEqual({
-        session_status: "ABORTED",
-        asset_status: "ABORTED",
-      });
-    },
-  );
+    expect(recovered[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
+  });
 
   it("reconciles expired uploads and retries failed storage cleanup", async () => {
     const empty = await runSweeper(post("http://localhost/api/cron/sweeper"));
