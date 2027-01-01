@@ -906,7 +906,9 @@ describe("WP-04 upload and handoff API integration", () => {
         claimed_asset_id: null,
       });
 
-      const persisted = await readSql<{ asset_count: number; session_count: number }[]>`
+      const persisted = await readSql<
+        { asset_count: number; session_count: number }[]
+      >`
         SELECT
           (SELECT count(*)::int FROM media_assets
            WHERE client_request_id = ${clientRequestId}::uuid) AS asset_count,
