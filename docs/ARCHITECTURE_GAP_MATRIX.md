@@ -13,11 +13,11 @@
 
 | ID | 架构域 / 目标能力 | 当前仓库证据与差距 | 状态 | 依赖 / 风险 | 后续验收条件 |
 |---|---|---|---|---|---|
-| GAP-001 | Monorepo 工程根基：TypeScript、pnpm workspace、Next.js、Tailwind、shadcn/ui、共享包 | 无 `package.json`、lockfile、workspace、tsconfig、Next 配置、apps/packages 目录 | 已决策 / 未实现证据 | 全部工程工作的前置；根配置错误会污染所有包 | 可重复安装；workspace 解析正确；严格类型检查、lint、format、build 门禁可运行；应用与包边界明确 |
-| GAP-002 | 数据契约与运行时校验：Zod、drizzle-zod、DTO 与安全投影 | 无 Zod schema、DTO、drizzle-zod 派生 schema 或 SAFE_ASSET_COLUMNS 实现 | 已决策 / 未实现证据 | 依赖数据库模型和共享包边界；字段投影错误可能泄露密钥 | DB schema、输入输出契约与 DTO 派生关系明确；所有外部输入运行时校验；敏感字段不可被 API 投影 |
-| GAP-003 | PostgreSQL 16 + Drizzle + PgBouncer 事务连接池；UUIDv7 主键、NUMERIC(19,4) 金额、逻辑外键及高频复合索引 | 无 drizzle config、schema、迁移、连接池代码、PgBouncer 配置或 SQL；数据库设计规范已在 ARCHITECTURE.md 第五章明确 | 已决策 / 未实现证据 | 影响 API、任务、并发和数据完整性；UUIDv7 并不保证零页分裂，索引成本需实测 | 空库初始化成功；UUIDv7 生成与时钟回拨/并发行为测试；金额精度与字符串序列化测试；逻辑引用并发完整性测试；复合索引 EXPLAIN (ANALYZE, BUFFERS) 与写入压测；事务池约束、超时、锁、读写边界和连接关闭均有测试 |
-| GAP-004 | 数据库内核保护：Asset 物理删除防护与必要数据不变量 | 无 DDL、trigger、partition、数据库测试 | 已决策 / 未实现证据 | 需先确定 schema 与业务状态不变量；触发器错误可能破坏数据 | DDL 可重复部署；Asset 物理删除被拒绝；其他约束通过真实 PostgreSQL 测试；审计功能延期至接入用户系统后设计 |
-| GAP-005 | 环境变量、密钥环、加解密、敏感日志脱敏与安全运行时 | 无 env schema、crypto、logger、密钥管理或测试 | 已决策 / 未实现证据 | 依赖共享包和密钥生命周期；密钥泄露为高风险 | Fail-fast 环境校验；密钥版本/互异性校验；加解密闭环；日志脱敏测试；无默认生产密钥 |
+| GAP-001 | Monorepo 工程根基：TypeScript、pnpm workspace、Next.js、Tailwind、shadcn/ui、共享包 | `pnpm-workspace.yaml`、根锁文件、Node 26.15.0 / pnpm 12.31.0、严格 TS、Next.js、Tailwind/shadcn/ui、Dockerfile 与 Actions CI 已合并 | WP-01 已完成 | 全部工程工作的前置；根配置错误会污染所有包 | 可重复安装；workspace 解析正确；严格类型检查、lint、format、build 门禁可运行；应用与包边界明确 |
+| GAP-002 | 数据契约与运行时校验：Zod、drizzle-zod、DTO 与安全投影 | WP-02 已建立 drizzle-zod DB insert/select schemas 与 SAFE_ASSET_COLUMNS；WP-03 增加 Asset/Resource/Track DTO、上传/QoE/Worker Zod contracts 和安全投影回归测试；逐路由 API 契约仍待 WP-04 | 部分完成（WP-02/WP-03） | 依赖数据库模型和共享包边界；字段投影错误可能泄露密钥 | DB schema、输入输出契约与 DTO 派生关系明确；所有外部输入运行时校验；敏感字段不可被 API 投影 |
+| GAP-003 | PostgreSQL 16 + Drizzle + PgBouncer 事务连接池；UUIDv7 主键、NUMERIC(19,4) 金额、逻辑外键及高频复合索引 | PR #7 已合并；Drizzle schema、Postgres.js 连接边界、无审计版 17 表 baseline、唯一 migration stream、DB 单测与 PostgreSQL 16 集成测试均有 CI 证据；PgBouncer 代理实测仍归 WP-05 | WP-02 已完成；代理实测待 WP-05 | 影响 API、任务、并发和数据完整性；UUIDv7 并不保证零页分裂，索引成本需实测 | 空库初始化成功；UUIDv7 生成与时钟回拨/并发行为测试；金额精度与字符串序列化测试；逻辑引用并发完整性测试；复合索引 EXPLAIN (ANALYZE, BUFFERS) 与写入压测；事务池约束、超时、锁、读写边界和连接关闭均有测试 |
+| GAP-004 | 数据库内核保护：Asset 物理删除防护与必要数据不变量 | `media_assets` 物理删除保护函数/trigger 在 PostgreSQL 16 集成测试通过；无审计表、identity registry、分区或审计 trigger；Outbox 与归档保留 | WP-02 已完成 | 需先确定 schema 与业务状态不变量；触发器错误可能破坏数据 | DDL 可重复部署；Asset 物理删除被拒绝；其他约束通过真实 PostgreSQL 测试；审计功能延期至接入用户系统后设计 |
+| GAP-005 | 环境变量、密钥环、加解密、敏感日志脱敏与安全运行时 | WP-03 实现 Fail-Fast env parser、静态 S3 凭证成对可选/IAM Role 默认凭证链规则、最多三个活动版本 AES-256-GCM keyring、safeLogger 脱敏与安全 Object Key builders；正式 PR CI 待全绿 | WP-03 实现已完成；正式 CI 待验收 | 依赖共享包和密钥生命周期；密钥泄露为高风险 | Fail-fast 环境校验；密钥版本/互异性校验；加解密闭环；日志脱敏测试；无默认生产密钥 |
 | GAP-006 | REST API 契约、Route Handlers、统一中间件、健康探针、Ticket 与限流 | 无 Next.js app、Route Handlers、API schema 或 API 测试 | 已决策 / 未实现证据 | 依赖 DB、契约、安全底座；24 个 API 必须保持契约一致 | 架构列出的全部 API 有契约与业务结果测试；Liveness/Deep Health 分离；认证、限流、幂等和错误码一致 |
 | GAP-007 | 上传前端、Uppy、Web Worker 预检/指纹、队列与断点续传 | 无前端页面、Uppy 依赖、Worker 或浏览器测试 | 已决策 / 未实现证据 | 依赖 API、存储、Asset 状态机；浏览器内存与弱网行为风险高 | Worker 隔离、指纹、防重入、并发退避、断点恢复、跨标签页互斥和失败提示通过浏览器测试 |
 | GAP-008 | 对象存储双桶、S3 兼容客户端、CDN、CORS、白名单、生命周期和 IAM | 无 infra、S3 client、bucket setup、IAM policy 或对象存储测试 | 已决策 / 未实现证据 | 依赖资源路径与生命周期规范；错误生命周期可能误删 SOURCE / REVIEW / ARCHIVE / VISUAL | 私有/公开边界、路径白名单、CORS、生命周期、权限、复制和清理规则按资源类别验证；禁止桶匿名公开 |
@@ -29,10 +29,10 @@
 | GAP-014 | 字幕轨道、格式转换、时间轴映射、加密、发布和失败级联 | 无 Subtitle 模型、处理器、WebVTT 转换或播放清单集成 | 已决策 / 未实现证据 | 依赖媒体时间轴、封装、发布；字幕不得因局部失败破坏其他资源 | 字幕来源、语言、轨道、默认标记、时间同步、清理与 P1 发布验收均有测试 |
 | GAP-015 | Data Analytics Module 与可追溯分析建议 | 无独立分析模块、分析记录、结果 schema 或配置建议流 | 已决策 / 未实现证据 | 依赖媒体处理数据和权限边界；分析不能直接越权改业务配置 | 执行隔离、输入数据来源、分析记录可追溯；建议与正式业务配置写入边界符合架构 |
 | GAP-016 | 前端列表、审校工作台、播放器 UX、通知与可访问性 | 无页面、组件、查询状态或浏览器交互测试 | 已决策 / 未实现证据 | 依赖 API、上传、审核发布和播放器能力 | 页面状态、游标分页、取消请求、SSE 校准、通知、半屏适配和错误恢复可验收 |
-| GAP-017 | 可观测性：OpenTelemetry、W3C traceparent、指标、日志与脱敏 | 无 telemetry、OTLP exporter、collector 配置或 SLO 仪表盘 | 已决策 / 未实现证据 | 横跨所有异步边界；需与密钥和个人信息保护一致 | 跨请求/队列/Worker trace 连通；敏感信息脱敏；SLO 指标可计算和告警 |
+| GAP-017 | 可观测性：OpenTelemetry、W3C traceparent、指标、日志与脱敏 | WP-03 提供 W3C traceparent 校验、创建与 child-span 传播 primitives；OTLP exporter 生命周期在实际 Web/Worker runtime 接入时验收，Collector/metrics/SLO dashboard 尚未实现 | 部分完成（trace context primitives） | 横跨所有异步边界；需与密钥和个人信息保护一致 | 跨请求/队列/Worker trace 连通；敏感信息脱敏；SLO 指标可计算和告警 |
 | GAP-018 | 基础设施：Docker Compose 沙盒、AWS S3/CloudFront、Serverless Worker、腾讯云映射 | 无 Dockerfile、Compose、IAM、部署配置或环境映射 | 已决策 / 待核实 / 未实现证据 | 依赖运行时和服务边界；云账号、区域、配额、密钥未核实 | 本地沙盒可重复启动；首期部署按最小权限运行；二期映射有可验证兼容性，不推断云资源已存在 |
-| GAP-019 | 自动化测试：单元、集成、E2E、真实 PostgreSQL、对象存储和故障注入 | 无测试目录、测试框架配置、fixtures 或 CI test job | 未实现证据 | 所有实现工作包必须带相应测试；测试环境不能误连生产 | 每个 API/状态迁移/资源清理/恢复流程有业务结果断言；CI 可重复执行 |
-| GAP-020 | CI/CD、类型检查、Drizzle migration check、依赖审计、许可证、Multi-Arch、Trivy | 无 `.github/workflows/**`、package scripts 或供应链策略文件 | 未实现证据 | WP-01 必须建立最低质量门禁；生产镜像与部署验证需按架构阶段执行 | PR workflow 可重复运行；typecheck、lint、test、migration check、audit、许可证及镜像扫描按阶段生效 |
+| GAP-019 | 自动化测试：单元、集成、E2E、真实 PostgreSQL、对象存储和故障注入 | WP-02 PostgreSQL 16 migration/DB unit/integration tests 已通过；WP-03 临时验证 run `53083666223` 的 shared tests、DB tests、coverage 全部通过；API/E2E/对象存储/媒体故障注入按后续工作包实施 | 部分完成（按工作包递进） | 所有实现工作包必须带相应测试；测试环境不能误连生产 | 每个 API/状态迁移/资源清理/恢复流程有业务结果断言；CI 可重复执行 |
+| GAP-020 | CI/CD、类型检查、Drizzle migration check、依赖审计、许可证、Multi-Arch、Trivy | main Ruleset `30985442` active，required `Quality gates`；完整 CI 使用 GitHub 托管 `ubuntu-24.04`、固定 Node/pnpm、PostgreSQL 16 service；`ubuntu-slim` 仅预留给未来独立轻量 Job；Multi-Arch/Trivy/SBOM 留至生产化 | WP-01/WP-02 已完成；持续执行 | WP-01 必须建立最低质量门禁；生产镜像与部署验证需按架构阶段执行 | PR workflow 可重复运行；typecheck、lint、test、migration check、audit、许可证及镜像扫描按阶段生效 |
 | GAP-021 | 工程文档、RUNBOOK、灾备、备份演练、成本熔断与上线准入 | 除架构/治理/台账外，无 README、RUNBOOK、GO_LIVE_CHECKLIST、DR 演练脚本 | 已决策 / 未实现证据 | 依赖实际服务、部署和监控；不能编造运行手册参数 | 文档与真实部署配置一致；备份恢复、灾备演练、成本保护和上线准入有实际证据 |
 
 ## 依赖顺序建议（WP-00 关闭后执行）
@@ -88,10 +88,23 @@
 
 | GAP | WP-02 当前证据 | 状态 | WP-02 验收条件 |
 |---|---|---|---|
-| GAP-002 | 正式 PR #7 head `acd784172e631910a3016402d05728eb7415ee08` 的 CI run `53079123456` 已通过 drizzle-zod / Zod 契约、金额字符串和 UUIDv7 类型检查 | 待合并 | 所有数据库插入/读取契约由 Drizzle schema 派生；敏感字段使用安全投影；严格类型检查通过 |
-| GAP-003 | 正式 PR #7 CI run `53079123456` 已通过 PostgreSQL 16 空库 migration、DB 单测、集成测试和索引查询计划检查；运行时客户端配置 `max: 1` / `prepare: false` 符合 PgBouncer transaction mode | 待合并 | 空库 migration 成功；UUIDv7 并发唯一性；NUMERIC(19,4) 契约；无物理 FK；PgBouncer 客户端兼容设置通过类型/配置检查；实际代理服务、认证与池容量测试由 WP-05 基础设施验收完成 |
-| GAP-004 | Asset 物理删除保护函数/触发器已在正式 PR #7 CI run `53079123456` 的 PostgreSQL 16 集成测试中通过；审计表、身份登记、分区和审计触发器整体延期 | 待合并 | 空库迁移可重复执行；物理删除 `media_assets` 被数据库拒绝；明确验证审计相关表不存在 |
-| GAP-019 | 正式 PR #7 CI run `53079123456` 的数据库单测、PostgreSQL 集成测试和 unit coverage 均通过 | 待合并 | CI 从空数据库执行 migration；集成测试验证数据库实际结果；事务测试完成后回滚 |
-| GAP-020 | 正式 PR #7 CI run `53079123456` 在 `ubuntu-24.04` hosted runner 上全绿；冻结安装、migration drift、format、lint、typecheck、DB tests、coverage、security audit、license 和 Next build 均通过 | 待合并 | PR Quality gates 全绿，lockfile 冻结安装和 migration snapshot 检查通过 |
+| GAP-002 | PR #7 已合并；DB drizzle-zod / Zod 契约、金额字符串和 UUIDv7 类型检查通过 | WP-02 部分完成 | 所有数据库插入/读取契约由 Drizzle schema 派生；敏感字段使用安全投影；严格类型检查通过 |
+| GAP-003 | PR #7 合并后 CI run `53079380198` success；PostgreSQL 16 空库 migration、DB 单测、集成测试和索引查询计划检查通过；客户端 `max: 1` / `prepare: false` | WP-02 已完成 | 空库 migration 成功；UUIDv7 并发唯一性；NUMERIC(19,4) 契约；无物理 FK；PgBouncer 客户端兼容设置通过类型/配置检查；实际代理服务、认证与池容量测试由 WP-05 基础设施验收完成 |
+| GAP-004 | Asset 物理删除保护函数/触发器已在 PostgreSQL 16 集成测试中通过；审计表、身份登记、分区和审计触发器整体延期 | WP-02 已完成 | 空库迁移可重复执行；物理删除 `media_assets` 被数据库拒绝；明确验证审计相关表不存在 |
+| GAP-019 | PR #7 合并后 CI run `53079380198` 的数据库单测、PostgreSQL 集成测试和 unit coverage 均通过 | WP-02 已完成；业务/E2E 测试继续分流 | CI 从空数据库执行 migration；集成测试验证数据库实际结果；事务测试完成后回滚 |
+| GAP-020 | PR #7 合并后 CI run `53079380198` 在 `ubuntu-24.04` hosted runner 上全绿；冻结安装、migration drift、format、lint、typecheck、DB tests、coverage、security audit、license 和 Next build 均通过 | WP-02 已完成；持续执行 | PR Quality gates 全绿，lockfile 冻结安装和 migration snapshot 检查通过 |
 
-WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHITECTURE.md` 第五章。审计功能整体延期至接入用户系统后统一设计。正式 PR #7 Shared CI 已通过，当前待合并；合并后方可启动 WP-03。
+WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHITECTURE.md` 第五章。审计功能整体延期至接入用户系统后统一设计。PR #7 已合并，merge commit `6b2e862dcf1557b47a071446493973360ac1b273`；合并后 CI run `53079380198` success。WP-02 已关闭。
+
+
+## WP-03 执行状态（2027-01-01；本节为当前状态）
+
+| GAP | WP-03 当前基线与目标 | 状态 | WP-03 验收条件 |
+|---|---|---|---|
+| GAP-002 | DB 已有 `SAFE_ASSET_COLUMNS` / `selectSafeAssetSchema`；WP-03 增加最小投影回归测试、共享 Asset/Resource/Track DTO、上传/QoE 与 Worker 消息 Zod schema；Route Handler 仍待 WP-04 | 临时验证 run `53083666223` 全绿；正式 PR CI 待通过 | DTO 不含 Object Key、存储凭证、永久签名 URL、内部 metadata；测试验证投影字段白名单；typecheck 与 schema tests 通过 |
+| GAP-005 | `@video/shared` 实现 env parser、IAM Role 凭证省略规则、最多三个活动版本 AES-256-GCM 密钥环、路径生成、safeLogger 脱敏 | 临时验证 run `53083666223` 全绿；正式 PR CI 待通过 | 成对静态凭证约束；production/non-production 防串环境；最多 3 个互异 32-byte keys；vN envelope 加解密与错误测试；路径 traversal 防护；敏感日志字段/签名 URL 脱敏 |
+| GAP-017 | 提供 W3C traceparent 校验、创建与 child-span 传播 primitives；不在未接入实际服务前宣称 OTLP exporter 已运行 | 共享 primitives 已实现；Exporter/Collector 待 runtime 接入 | 合法/非法 traceparent、zero IDs、sampling flags、header extraction 测试；运行时 exporter 生命周期由后续接入工作包验收 |
+| GAP-019 | 增加 shared 单元测试及 DB safe projection 回归测试；临时验证 run `53083666223` 的 shared tests、DB tests 与 100% coverage 均通过 | 临时验证通过；正式 PR CI 待通过 | Shared unit coverage statements/branches/functions/lines 100%；DB tests 与全套 CI 成功 |
+| GAP-020 | 保持 `ubuntu-24.04` hosted runner；CI 新增 shared package test gate；`ubuntu-slim` 仅预留给未来独立轻量 Job | 临时验证全绿；正式 PR CI 待通过 | frozen install、format、lint、typecheck、shared tests、DB tests、integration、coverage、audit、license、Next build 全绿 |
+
+WP-03 是当前唯一开放工作包；WP-04 不得提前启动。工作包状态仅在正式 PR 合并且对应 Shared CI 全绿后更新为完成。

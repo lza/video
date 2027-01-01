@@ -368,7 +368,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发；事务咨询锁 `900001` 防止 Sweeper 重叠；内核触发器仅保护核心资产禁止物理删除。             |
 | **存储、CDN 与跨云兼容** | **兼容 S3 协议的对象存储 + CDN + VPC 内网 Endpoint**（首期 **AWS S3 + CloudFront**，二期兼容 **腾讯云 COS + CDN**） | 虚拟主机风格 + 严格超时预算熔断（连接 3s / 读取 10s）+ VPC 免费内网通道 + 声明式双桶初始化、FinOps 成本标签与最小权限 IAM 策略模板。                    |
 | **Serverless 转码容器**  | **Multi-Arch Docker (`amd64`/`arm64`, `node:26.15.0-bookworm-slim` + `tini` + `USER node`)**                        | 原生 `glibc` 满血多线程 + ARM64 降本 30%+，静态锁定 FFmpeg 7.1+ & Shaka Packager v3.2+（SHA-256 校验），非特权运行与优雅退出。                          |
-| **本地沙盒与可观测性**   | **Docker Compose 四件套 + OpenTelemetry (`OTLP/HTTP`) + 全套脱敏管道**                                              | 内置 PostgreSQL 16 + PgBouncer + MinIO + Jaeger 本地沙盒；跨异步边界 W3C `traceparent` 追踪、`safeLogger` 正则凭证脱敏。                                |
+| **本地沙盒与可观测性**   | **Docker Compose 四件套 + W3C traceparent primitives + 全套脱敏管道**                                              | 内置 PostgreSQL 16 + PgBouncer + MinIO + Jaeger 本地沙盒；跨异步边界 W3C `traceparent` 追踪、`safeLogger` 正则凭证脱敏。                                |
 
 ---
 
@@ -398,18 +398,20 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
     ├── packages/
     │   ├── shared/                               # 前后端与 Worker 共享核心包
     │   │   ├── src/
+    │   │   │   ├── index.ts                      # 浏览器安全根入口，仅导出 contracts 与 paths
     │   │   │   ├── env.ts                        # Fail-Fast 环境变量强校验 (多环境防串扰 + 默认密钥黑名单 + 密钥互异性)
-    │   │   │   ├── contracts.ts                  # 全量 REST API 请求/响应 DTO 与 Zod 强契约
-    │   │   │   ├── paths.ts                      # 双桶镜像路径生成器 (raw / enc / pub / archive / temp)
-    │   │   │   ├── crypto.ts                     # 多版本密钥环 (v1/v2) AES-256-GCM 信封加解密器
-    │   │   │   ├── logger.ts                     # safeLogger 全局敏感信息正则脱敏管道
-    │   │   │   └── telemetry.ts                  # OpenTelemetry OTLP/HTTP 追踪与 W3C traceparent 透传工具
-    │   │   └── package.json
+    │   │   │   ├── contracts.ts                  # 共享 Asset/Resource/Track DTO、上传/QoE/Worker 消息 Zod 契约
+    │   │   │   ├── paths.ts                      # 安全 Object Key builders (raw / enc / review-visuals / pub / archive / temp)
+    │   │   │   ├── crypto.ts                     # 最多三个活动版本的 AES-256-GCM 信封密钥环
+    │   │   │   ├── logger.ts                     # safeLogger 结构化日志与凭据/签名 URL 脱敏
+    │   │   │   └── telemetry.ts                  # W3C traceparent 校验、创建与 child-span 传播 primitives
+    │   │   └── package.json                      # env/crypto/logger/telemetry 通过显式子路径导入，禁止客户端使用
     │   └── db/                                   # 数据库模型、连接池与内核防护包
     │       ├── migrations/                       # Drizzle 增量迁移 SQL 与快照
     │       ├── src/
     │       │   ├── index.ts                      # dbWrite / dbRead 读写分离路由 + 自适应 TLS + PgBouncer max:1
-    │       │   ├── schema.ts                     # Asset/Resource/Track/Subtitle/Packaging/Outbox 等逻辑模型 + SAFE_ASSET_COLUMNS
+    │       │   ├── schema.ts                     # Asset/Resource/Track/Subtitle/Packaging/Outbox Drizzle 模型
+    │       │   ├── validation.ts                  # drizzle-zod 派生校验与 SAFE_ASSET_COLUMNS
     │       │   ├── triggers.sql                  # pg_trgm 扩展 + media_assets 物理删除保护
     │       │   └── seed.ts                       # pnpm db:seed 一键生成测试视频并填充全状态沙盒数据
     │       └── package.json
@@ -461,6 +463,8 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 
 ---
 
+`@video/shared` 的根入口 `src/index.ts` 只导出浏览器安全的 `contracts` 与 `paths`。Node-only 的 `env`、`crypto`、`logger`、`telemetry` 通过 package exports 中的显式子路径导入，禁止从客户端组件引用。当前 `telemetry.ts` 只提供 W3C `traceparent` primitives；OTLP exporter 的初始化与关闭由 Web/Worker runtime 接入时实现和验收。
+
 ## 九、 全量环境变量清单与 Fail-Fast 校验字典（`packages/shared/src/env.ts`）
 
 | 变量名                        | 必填 | 格式与校验规则                           | 核心用途与安全约束                                                                 |
@@ -470,22 +474,34 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | `DATABASE_READ_POOL_URL`      | 否   | `postgresql://...`                       | 只读副本连接池地址（未配置时自动回退使用 `DATABASE_POOL_URL`）。                   |
 | `S3_REGION`                   | 是   | 字符串（如 `ap-southeast-1`）            | 对象存储区域标识。                                                                 |
 | `S3_ENDPOINT`                 | 否   | `https://...`（本地沙盒可用 `http://`）  | 兼容腾讯云 COS 或本地 MinIO 端点；配置后强制启用虚拟主机风格。                     |
-| `S3_ACCESS_KEY_ID`            | 是   | 非空字符串                               | 对象存储访问密钥 ID（生产环境推荐通过 IAM Role 自动注入）。                        |
-| `S3_SECRET_ACCESS_KEY`        | 是   | 非空字符串                               | 对象存储访问密钥 Secret（禁止使用 `.env.example` 占位符）。                        |
+| `S3_ACCESS_KEY_ID`            | 条件 | 非空字符串                               | 与 `S3_SECRET_ACCESS_KEY` 成对提供；两者同时省略时由 AWS SDK 默认凭证链解析工作负载身份（如 IAM Role）。 |
+| `S3_SECRET_ACCESS_KEY`        | 条件 | 非空字符串                               | 与 `S3_ACCESS_KEY_ID` 成对提供；两者同时省略时不得回退到占位静态密钥。                |
 | `PRIVATE_REVIEW_BUCKET`       | 是   | 小写字母/数字/连字符                     | 私有审校与原始资产桶名称。                                                         |
 | `PUBLIC_CDN_BUCKET`           | 是   | 小写字母/数字/连字符                     | 公开分发桶名称（严禁与私有桶同名）。                                               |
 | `BACKUP_PRIVATE_BUCKET`       | 否   | 小写字母/数字/连字符                     | 异地灾备私有桶名称（开启灾备切换时必填）。                                         |
 | `STORAGE_FAILOVER_MODE`       | 否   | `'true'` / `'false'`（默认 `'false'`）   | 一键切换读取异地灾备桶（内建主桶回退读兜底）。                                     |
 | `PUBLIC_CDN_DOMAIN`           | 是   | `https://...`                            | 公开流分发 CDN 加速域名。                                                          |
 | `PRIVATE_CDN_DOMAIN`          | 是   | `https://...`                            | 私有审校流分发 CDN 域名（支持目录级 Cookie/Token 鉴权）。                          |
-| `MASTER_KEY_CURRENT_VERSION`  | 是   | `v1` / `v2` ...                          | 当前签发新视频 ClearKey 使用的主密钥版本号。                                       |
+| `MASTER_KEY_CURRENT_VERSION`  | 是   | `v1` / `v2` / `v3`                       | 当前签发新视频 ClearKey 使用的主密钥版本号；最多三个活动版本。                       |
 | `MASTER_KEY_V1`               | 是   | 64 位十六进制字符串（32 字节）           | V1 主加密密钥（非开发环境禁止使用 `.env.example` 默认值）。                        |
-| `MASTER_KEY_V2`               | 否   | 64 位十六进制字符串（32 字节）           | 密钥轮换预留密钥（若配置，强制校验必须与 `MASTER_KEY_V1` 不同）。                  |
+| `MASTER_KEY_V2`               | 否   | 64 位十六进制字符串（32 字节）           | 密钥轮换密钥（若配置，必须与其他活动版本不同）。                                    |
+| `MASTER_KEY_V3`               | 否   | 64 位十六进制字符串（32 字节）           | 第三个并行活动密钥版本；最多同时保留三个不同版本。                                   |
 | `WORKER_WEBHOOK_SECRET`       | 是   | `>= 32` 位高熵随机字符串                 | 转码容器回调 `/api/worker/*` 与定时任务接口鉴权密钥。                              |
 | `READ_ONLY_MODE`              | 否   | `'true'` / `'false'`（默认 `'false'`）   | 应急维护只读开关（开启后所有写接口返回 `503`，查询与播放 100% 正常）。             |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否   | `http(s)://...`                          | OpenTelemetry OTLP/HTTP 追踪上报地址。                                             |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否   | `http(s)://...`                          | 预留的 OpenTelemetry OTLP/HTTP 追踪上报地址；Exporter 生命周期在 Web/Worker runtime 接入时验收。 |
 | `OPS_WEBHOOK_URL`             | 否   | `https://...`                            | 可选企业微信 / 飞书运维周报与异常告警推送 Webhook。                                |
 | `NEXT_PUBLIC_BUILD_SHA`       | 否   | Git Commit SHA                           | 构建期注入版本指纹，用于 `/api/system/health` 与 `X-App-Version` 更新提示。        |
+
+### WP-03 共享运行时约束
+
+- `S3_ACCESS_KEY_ID` 与 `S3_SECRET_ACCESS_KEY` 必须同时提供或同时省略。省略时对象存储适配器必须使用 AWS SDK 默认凭证提供链；环境解析不主动访问云端验证 IAM Role 或权限。生产环境不得依赖静态凭证作为唯一身份方案。
+- `S3_ENDPOINT` 的 HTTP 仅允许本地开发沙盒使用；生产端点必须为 HTTPS。生产桶名必须包含 `-prod`，非生产环境不得连接生产桶。
+- 环境解析必须显式调用，不得在模块导入时隐式读取并冻结 `process.env`；未知的进程级环境变量不影响解析。
+- 密钥环最多同时加载三个不同的 32 字节密钥；当前签发版本必须存在。AES-256-GCM 信封采用 `vN:12-byte-IV-hex:16-byte-tag-hex:ciphertext-hex`，解密按信封版本路由，认证失败统一返回不泄露明文/密钥的错误。
+- 对外 Asset DTO 包含必要的失败阶段 `failureStage`，但不包含数据库 Object Key、存储凭证、永久签名 URL、源文件 SHA-256、幂等键、内部失败原因或 metadata。`SAFE_ASSET_COLUMNS` 是数据库查询层的显式最小列投影。
+- 对象路径必须由共享生成器构造，禁止将未校验用户输入直接拼接为对象 Key；PUBLIC、SOURCE、REVIEW、ARCHIVE、VISUAL 与 temp 前缀保持独立。
+- safeLogger 在结构化日志输出前递归脱敏敏感字段、Bearer 凭证及签名 URL 查询参数。W3C traceparent helpers 只负责上下文校验/创建/子 Span 透传；具体服务的 OTLP exporter 生命周期与 instrumentation 在各运行时接入工作包完成。
+- REST API 的稳定 DTO 与已定义的上传/QoE/Worker 消息契约集中于 `packages/shared`。各 Route Handler 的完整请求/响应 schema 必须与 WP-04 的具体接口实现同包验收，不允许为尚未实现的接口臆造业务字段。
 
 ## 十、 PostgreSQL 内核级触发器物理规范（`triggers.sql`）
 
@@ -597,7 +613,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 
 1. **应急切换全站只读维护模式**：设 `READ_ONLY_MODE='true'` 并滚动重启 API，拒绝写操作（`503`），查询与播放 100% 正常。
 2. **批量恢复异常失败任务**：执行 `pnpm repair:failed --since 6h`（每秒 2 个平滑限流）。
-3. **无停机密钥环轮换（`v1 -> v2`）**：新增 `MASTER_KEY_V2` 并将 `MASTER_KEY_CURRENT_VERSION` 改为 `v2`，新资产用 `v2`，旧资产按 `v1:` 前缀无缝解密。
+3. **无停机密钥环轮换（最多三个活动版本）**：按需新增 `MASTER_KEY_V2` / `MASTER_KEY_V3` 并更新 `MASTER_KEY_CURRENT_VERSION`；新资产使用当前版本，旧资产按密文 `vN:` 前缀继续解密。
 4. **单切片时间点快速排查换算**：已知 `seg_00150.m4s`，对应视频物理时间点为 `(150 - 1) × 5 = 745 秒（12 分 25 秒）`。
 5. **开启异地灾备存储桶读取**：设 `STORAGE_FAILOVER_MODE='true'` 并配置 `BACKUP_PRIVATE_BUCKET`，读链路切至灾备桶并内建主桶回退兜底。
 
