@@ -63,7 +63,7 @@ jobs:
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
       - name: Normalize final WP-03 formatting (temporary)
-        run: pnpm exec prettier --write packages/shared/src/contracts.ts packages/shared/src/contracts.test.ts packages/shared/src/env.ts packages/shared/src/env.test.ts packages/shared/src/crypto.ts
+        run: pnpm exec prettier --write packages/shared/src/contracts.ts packages/shared/src/contracts.test.ts packages/shared/src/env.ts packages/shared/src/env.test.ts packages/shared/src/crypto.ts packages/shared/src/logger.ts
       - name: Print final formatted WP-03 sources (temporary)
         run: |
           echo "###WP03_FILE_START:packages/shared/src/contracts.ts"
@@ -81,6 +81,9 @@ jobs:
           echo "###WP03_FILE_START:packages/shared/src/crypto.ts"
           cat "packages/shared/src/crypto.ts"
           echo "###WP03_FILE_END:packages/shared/src/crypto.ts"
+          echo "###WP03_FILE_START:packages/shared/src/logger.ts"
+          cat "packages/shared/src/logger.ts"
+          echo "###WP03_FILE_END:packages/shared/src/logger.ts"
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
