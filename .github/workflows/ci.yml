@@ -62,10 +62,6 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
-      - name: Temporary Prettier formatting diagnostic (remove before merge)
-        run: |
-          pnpm exec prettier --write .
-          git diff --binary
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
@@ -82,6 +78,8 @@ jobs:
         run: pnpm test:db
       - name: PostgreSQL integration tests
         run: pnpm test:db:integration
+      - name: Web API and upload integration tests
+        run: pnpm --filter @video/web test:integration
       - name: Unit tests and coverage
         run: pnpm test
       - name: Dependency vulnerability audit
