@@ -19,7 +19,7 @@ const requestSchema = z
 export const POST = withApiHandler(
   async (_request, context) => {
     const digest = digestOpaqueToken(context.body.ticket);
-    const consumed = await writeSql`
+    const consumed = await writeSql<{ asset_id: string }[]>`
     DELETE FROM playback_tickets
     WHERE token_digest = ${digest} AND expires_at > now()
     RETURNING asset_id

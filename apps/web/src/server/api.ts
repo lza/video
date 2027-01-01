@@ -105,7 +105,7 @@ async function parseBody<TBody>(
 }
 
 export function withApiHandler<TBody = undefined>(
-  handler: ApiHandler<TBody>,
+  handler: ApiHandler<NoInfer<TBody>>,
   options: ApiOptions<TBody> = {},
 ): (request: NextRequest) => Promise<Response> {
   return async (request) => {

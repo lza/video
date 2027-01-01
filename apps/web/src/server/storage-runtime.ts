@@ -1,3 +1,3 @@
-import { UnavailableStoragePort } from "./storage-port";
+import { UnavailableStoragePort, type StoragePort } from "./storage-port";
 
-export const storagePort = new UnavailableStoragePort();
+export const storagePort: StoragePort = new UnavailableStoragePort();
