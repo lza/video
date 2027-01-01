@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const requestSchema = z.object({}).strict();
 
 export const POST = withApiHandler(
-  async (_request, context) => {
+  async () => {
     const issued = issueOpaqueToken();
     const id = uuidv7();
     const expiresAt = new Date(Date.now() + 5 * 60_000);

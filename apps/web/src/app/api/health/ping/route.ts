@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
