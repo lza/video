@@ -536,7 +536,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - The added test originally exposed a cross-test fixture assumption (global HandoffTicket deletion count was 3 rather than 2); it was corrected to assert the records owned by this test instead of assuming no other stale records exist.
 - GAP-019 remains open pending full source-to-test DB branch reconciliation. PR #17 remains Open / Draft and is not ready to merge.
 
-
 ## WP-04 Upload reconciliation transaction-failure branch — 2027-01-01
 
 - 新增隔离式数据库边界测试：stale `COMPLETING` Session 的对象 HEAD 校验成功后，最终状态持久化事务失败；reconciliation 应将该 Session 计入 `failed`，不计入 `completed`，并让失败留在可由后续 Sweeper 重试的状态。
