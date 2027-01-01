@@ -3,6 +3,14 @@ import { readSql } from "@video/db";
 import { ApiError, withApiHandler } from "@/server/api";
 import { digestOpaqueToken } from "@/server/tokens";
 
+function timestampToIso(value: Date | string): string {
+  return (value instanceof Date ? value : new Date(value)).toISOString();
+}
+
+function timestampHasPassed(value: Date | string): boolean {
+  return (value instanceof Date ? value.getTime() : Date.parse(value)) <= Date.now();
+}
+
 export const dynamic = "force-dynamic";
 
 export const GET = withApiHandler(async (_request, context) => {
@@ -25,14 +33,14 @@ export const GET = withApiHandler(async (_request, context) => {
   if (
     ticket === undefined ||
     ticket.status !== "ACTIVE" ||
-    ticket.expires_at <= new Date()
+    timestampHasPassed(ticket.expires_at)
   ) {
     throw new ApiError(404, "NOT_FOUND", "Handoff ticket is unavailable");
   }
   return NextResponse.json(
     {
       valid: true,
-      expiresAt: ticket.expires_at.toISOString(),
+      expiresAt: timestampToIso(ticket.expires_at),
     },
     {
       headers: {

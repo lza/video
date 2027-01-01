@@ -17,6 +17,14 @@ type UploadSignInput = ReturnType<typeof uploadSignPartsRequestSchema.parse>;
 type UploadCompleteInput = ReturnType<typeof uploadCompleteRequestSchema.parse>;
 type UploadAbortInput = ReturnType<typeof uploadAbortRequestSchema.parse>;
 
+function timestampToIso(value: Date | string): string {
+  return (value instanceof Date ? value : new Date(value)).toISOString();
+}
+
+function timestampHasPassed(value: Date | string): boolean {
+  return (value instanceof Date ? value.getTime() : Date.parse(value)) <= Date.now();
+}
+
 const allowedExtensions = new Set([
   ".mp4",
   ".mov",
@@ -105,7 +113,7 @@ export async function initializeUpload(
     return {
       assetId: existing[0].id,
       uploadSessionId: session[0].id,
-      expiresAt: session[0].expires_at.toISOString(),
+      expiresAt: timestampToIso(session[0].expires_at),
       partSizeBytes: Number(session[0].part_size_bytes),
       expectedPartCount: session[0].expected_part_count,
     };
@@ -237,7 +245,7 @@ async function loadActiveSession(uploadSessionId: string) {
   const session = rows[0];
   if (session === undefined)
     throw new ApiError(404, "NOT_FOUND", "Upload session not found");
-  if (session.status !== "ACTIVE" || session.expires_at <= new Date()) {
+  if (session.status !== "ACTIVE" || timestampHasPassed(session.expires_at)) {
     throw new ApiError(409, "CONFLICT", "Upload session is no longer active");
   }
   return session;
@@ -276,7 +284,7 @@ export async function getUploadStatus(uploadSessionId: string) {
     expectedByteSize: Number(session.expected_byte_size),
     expectedPartCount: session.expected_part_count,
     progressPercent: session.progress_percent,
-    expiresAt: session.expires_at.toISOString(),
+    expiresAt: timestampToIso(session.expires_at),
   };
 }
 
@@ -415,7 +423,7 @@ export async function completeUpload(input: UploadCompleteInput) {
       "Upload session is no longer completable",
     );
   }
-  if (session.expires_at <= new Date() && session.status === "ACTIVE") {
+  if (timestampHasPassed(session.expires_at) && session.status === "ACTIVE") {
     throw new ApiError(409, "CONFLICT", "Upload session has expired");
   }
 
