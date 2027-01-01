@@ -4,9 +4,11 @@ import { writeSql } from "@video/db";
 import { POST as createHandoff } from "../src/app/api/handoff/create/route";
 
 vi.mock("@video/db", () => ({
-  writeSql: vi.fn().mockRejectedValue(
-    new Error("simulated database write failure"),
-  ),
+  writeSql: vi
+    .fn()
+    .mockRejectedValue(
+      new Error("simulated database write failure"),
+    ),
 }));
 
 describe("Handoff creation database failures", () => {
