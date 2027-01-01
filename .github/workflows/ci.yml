@@ -46,7 +46,7 @@ jobs:
       - name: Install Git for migration drift verification
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends git
+          apt-get install --yes --no-install-recommends ca-certificates git
           rm -rf /var/lib/apt/lists/*
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
