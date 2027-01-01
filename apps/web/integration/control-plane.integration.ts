@@ -41,6 +41,7 @@ class ControlPlaneStoragePort implements StoragePort {
   failAbort = false;
   readonly failedAbortUploadIds = new Set<string>();
   failHeadObject = false;
+  readonly failedHeadObjectKeys = new Set<string>();
   headObjectExists = false;
   headObjectByteSize = 1024;
   async createMultipart() {
@@ -63,8 +64,13 @@ class ControlPlaneStoragePort implements StoragePort {
     }
     this.abortedUploadIds.push(input.uploadId);
   }
-  async headObject() {
-    if (this.failHeadObject) throw new Error("Head object failed");
+  async headObject(input: Parameters<StoragePort["headObject"]>[0]) {
+    if (
+      this.failHeadObject ||
+      this.failedHeadObjectKeys.has(input.objectKey)
+    ) {
+      throw new Error("Head object failed");
+    }
     return {
       exists: this.headObjectExists,
       byteSize: this.headObjectExists ? this.headObjectByteSize : null,
@@ -1258,6 +1264,85 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(reconciledAsset[0]?.status).toBe("TRANSCODING");
 
+    async function createStaleCompletingUpload() {
+      const clientRequestId = uuidv7();
+      const response = await initializeUpload(
+        post(
+          "http://localhost/api/uploads/init",
+          {
+            clientRequestId,
+            originalFilename: "reconcile-isolation.mp4",
+            mimeType: "video/mp4",
+            byteSize: 1024,
+          },
+          { "idempotency-key": clientRequestId },
+        ),
+      );
+      expect(response.status).toBe(201);
+      const initialized = await response.json();
+      const rows = await readSql<{ object_key: string }[]>`
+        SELECT object_key FROM upload_sessions
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      await writeSql`
+        UPDATE upload_sessions SET status = 'COMPLETING',
+          updated_at = now() - interval '3 minutes'
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      return { ...initialized, objectKey: rows[0]?.object_key };
+    }
+
+    const failedReconciliation = await createStaleCompletingUpload();
+    const successfulReconciliation = await createStaleCompletingUpload();
+    expect(failedReconciliation.objectKey).toBeDefined();
+    expect(successfulReconciliation.objectKey).toBeDefined();
+    storage.failedHeadObjectKeys.add(failedReconciliation.objectKey!);
+    const isolatedReconciliation = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const isolatedBody = await isolatedReconciliation.json();
+    expect(isolatedBody.completingUploadsReconciled).toBe(1);
+    expect(isolatedBody.completingUploadFailures).toBe(1);
+    const failedSession = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions
+      WHERE id = ${failedReconciliation.uploadSessionId}::uuid
+    `;
+    const successfulSession = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions
+      WHERE id = ${successfulReconciliation.uploadSessionId}::uuid
+    `;
+    expect(failedSession[0]?.status).toBe("COMPLETING");
+    expect(successfulSession[0]?.status).toBe("COMPLETED");
+    const successfulAssetState = await readSql<{ status: string }[]>`
+      SELECT status FROM media_assets
+      WHERE id = ${successfulReconciliation.assetId}::uuid
+    `;
+    expect(successfulAssetState[0]?.status).toBe("TRANSCODING");
+    const isolatedEvents = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id IN (
+        ${failedReconciliation.assetId}::uuid,
+        ${successfulReconciliation.assetId}::uuid
+      ) AND event_type = 'START_MASTER'
+    `;
+    expect(isolatedEvents[0]?.count).toBe(1);
+
+    storage.failedHeadObjectKeys.delete(failedReconciliation.objectKey!);
+    await writeSql`
+      UPDATE upload_sessions SET updated_at = now() - interval '3 minutes'
+      WHERE id = ${failedReconciliation.uploadSessionId}::uuid
+    `;
+    const retriedReconciliation = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const retriedReconciliationBody = await retriedReconciliation.json();
+    expect(retriedReconciliationBody.completingUploadsReconciled).toBe(1);
+    expect(retriedReconciliationBody.completingUploadFailures).toBe(0);
+    const recoveredSession = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions
+      WHERE id = ${failedReconciliation.uploadSessionId}::uuid
+    `;
+    expect(recoveredSession[0]?.status).toBe("COMPLETED");
     const retry = await createExpiredUpload();
     const sibling = await createExpiredUpload();
     const failedUpload = await readSql<{ provider_upload_id: string }[]>`
