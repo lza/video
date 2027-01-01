@@ -74,3 +74,11 @@
 - Added PostgreSQL failure injection proving the external dispatch happened, the COMPLETED update failed, and the row retained PROCESSING / attempts=1 / active lease. After lease expiry, a subsequent claim obtains a new token, increments attempts to 2 and can complete the event.
 - Shared CI run `53135046443` for head `9f5101d05de2ea33d39c7541a627a7d67bae145f` passed all quality gates. Web PostgreSQL/API integration: 54/54 tests across 10 files (control-plane 19, uploads 13, outbox 11, review-playback 5, plus six one-test failure-boundary suites); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. Format, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, security audit, license inventory and Next.js build all passed.
 - GAP-019 remains open pending full source-to-test reconciliation; PR #17 remains Open / Draft and WP-05 remains blocked.
+
+
+## 2027-01-01 — Finalizer Outbox insertion rollback — verified
+
+- Added a real PostgreSQL failure-injection test rejecting the `START_MASTER` Outbox insert after Finalizer has updated UploadSession and Asset inside the same transaction. The request returns the generic internal-error envelope; the transaction rolls back to UploadSession COMPLETING, Asset UPLOADING and Handoff CLAIMED, with zero START_MASTER events.
+- After removing the trigger, retry observes the completed source object and finalizes successfully: UploadSession COMPLETED, Asset TRANSCODING, Handoff CONSUMED and exactly one START_MASTER event.
+- Shared CI run `53135401531` for head `dc711cd1fbb782ac0229eaea6b5fe9a338b58eb4` passed every quality gate. Web PostgreSQL/API integration: 55/55 tests across 10 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, security audit, license inventory and Next.js build all passed.
+- GAP-019 remains open pending complete source-to-test reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
