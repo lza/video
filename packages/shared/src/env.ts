@@ -11,6 +11,18 @@ const bucketNameSchema = z
   .max(63)
   .regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/);
 
+const postgresUrlSchema = z.string().refine((value) => {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "postgres:" || url.protocol === "postgresql:") &&
+      url.hostname.length > 0
+    );
+  } catch {
+    return false;
+  }
+}, "Database URL must use PostgreSQL");
+
 const httpsUrlSchema = z.url().refine((value) => value.startsWith("https://"), {
   message: "URL must use HTTPS",
 });
@@ -23,21 +35,8 @@ const masterKeySchema = z
 export const environmentSchema = z
   .object({
     APP_ENV: z.enum(["development", "staging", "production"]),
-    DATABASE_POOL_URL: z
-      .url()
-      .refine(
-        (value) =>
-          value.startsWith("postgres://") || value.startsWith("postgresql://"),
-        "DATABASE_POOL_URL must use PostgreSQL",
-      ),
-    DATABASE_READ_POOL_URL: z
-      .url()
-      .refine(
-        (value) =>
-          value.startsWith("postgres://") || value.startsWith("postgresql://"),
-        "DATABASE_READ_POOL_URL must use PostgreSQL",
-      )
-      .optional(),
+    DATABASE_POOL_URL: postgresUrlSchema,
+    DATABASE_READ_POOL_URL: postgresUrlSchema.optional(),
     S3_REGION: z.string().min(1),
     S3_ENDPOINT: z
       .url()
