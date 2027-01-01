@@ -8,12 +8,17 @@ export const dynamic = "force-dynamic";
 
 const querySchema = z.object({ trackId: z.string().uuid() });
 
-export const POST = withApiHandler(async (_request, context) => {
-  const assetId = context.url.pathname.split("/").at(-2);
-  if (assetId === undefined) throw new ApiError(400, "VALIDATION_ERROR", "Missing Asset ID");
-  const parsed = querySchema.safeParse(Object.fromEntries(context.url.searchParams.entries()));
-  if (!parsed.success) throw new ApiError(400, "VALIDATION_ERROR", "trackId is required");
-  const rows = await readSql<{ object_key: string; status: string }[]>`
+export const POST = withApiHandler(
+  async (_request, context) => {
+    const assetId = context.url.pathname.split("/").at(-2);
+    if (assetId === undefined)
+      throw new ApiError(400, "VALIDATION_ERROR", "Missing Asset ID");
+    const parsed = querySchema.safeParse(
+      Object.fromEntries(context.url.searchParams.entries()),
+    );
+    if (!parsed.success)
+      throw new ApiError(400, "VALIDATION_ERROR", "trackId is required");
+    const rows = await readSql<{ object_key: string; status: string }[]>`
     SELECT sm.object_key, a.status
     FROM track_artifacts ta
     JOIN storage_mappings sm ON sm.id = ta.archive_mapping_id
@@ -24,14 +29,28 @@ export const POST = withApiHandler(async (_request, context) => {
       AND sm.validation = 'VALID'
     LIMIT 1
   `;
-  const row = rows[0];
-  if (row === undefined || row.object_key === null) throw new ApiError(404, "NOT_FOUND", "Archive track not found");
-  if (row.status === "PUBLISHED") throw new ApiError(409, "CONFLICT", "Archive resource is no longer available");
-  const url = await storagePort.signArchiveRead({
-    objectKey: row.object_key,
-    expiresInSeconds: 60,
-  });
-  return NextResponse.json({ url, expiresInSeconds: 60 }, {
-    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-  });
-}, { rateLimit: { limit: 60, windowMs: 60_000 } });
+    const row = rows[0];
+    if (row === undefined || row.object_key === null)
+      throw new ApiError(404, "NOT_FOUND", "Archive track not found");
+    if (row.status === "PUBLISHED")
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Archive resource is no longer available",
+      );
+    const url = await storagePort.signArchiveRead({
+      objectKey: row.object_key,
+      expiresInSeconds: 60,
+    });
+    return NextResponse.json(
+      { url, expiresInSeconds: 60 },
+      {
+        headers: {
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
+  },
+  { rateLimit: { limit: 60, windowMs: 60_000 } },
+);
