@@ -1480,13 +1480,17 @@ describe("WP-04 upload and handoff API integration", () => {
     const handoff = await handoffResponse.json();
     const clientRequestId = uuidv7();
     const initializedResponse = await initializeUpload(
-      post("http://localhost/api/uploads/init", {
-        clientRequestId,
-        originalFilename: "handoff-consume-state-conflict.mp4",
-        mimeType: "video/mp4",
-        byteSize: 1024,
-        handoffToken: handoff.token,
-      }, { "idempotency-key": clientRequestId }),
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "handoff-consume-state-conflict.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
     );
     expect(initializedResponse.status).toBe(201);
     const initialized = await initializedResponse.json();
@@ -1494,7 +1498,9 @@ describe("WP-04 upload and handoff API integration", () => {
       SELECT provider_upload_id FROM upload_sessions
       WHERE id = ${initialized.uploadSessionId}::uuid
     `;
-    const providerUpload = storage.uploads.get(providerRows[0]!.provider_upload_id);
+    const providerUpload = storage.uploads.get(
+      providerRows[0]!.provider_upload_id,
+    );
     expect(providerUpload).toBeDefined();
     providerUpload!.completed = true;
 
@@ -1510,12 +1516,14 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     expect(failed.status).toBe(409);
     expect((await failed.json()).error.code).toBe("CONFLICT");
-    const rolledBack = await readSql<{
-      session_status: string;
-      asset_status: string;
-      ticket_status: string;
-      event_count: number;
-    }[]>`
+    const rolledBack = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        ticket_status: string;
+        event_count: number;
+      }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status,
         h.status AS ticket_status,
         (SELECT count(*)::int FROM outbox_events
@@ -1543,12 +1551,14 @@ describe("WP-04 upload and handoff API integration", () => {
       }),
     );
     expect(recovered.status).toBe(200);
-    const completed = await readSql<{
-      session_status: string;
-      asset_status: string;
-      ticket_status: string;
-      event_count: number;
-    }[]>`
+    const completed = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        ticket_status: string;
+        event_count: number;
+      }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status,
         h.status AS ticket_status,
         (SELECT count(*)::int FROM outbox_events
