@@ -14,7 +14,7 @@ const requestSchema = z
   })
   .strict();
 
-export const POST = withApiHandler(
+export const POST = withApiHandler<z.infer<typeof requestSchema>>(
   async (_request, context) => {
     const assetId = context.url.pathname.split("/").at(-2);
     if (assetId === undefined)

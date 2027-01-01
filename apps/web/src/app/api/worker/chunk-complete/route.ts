@@ -1,12 +1,13 @@
 import { v7 as uuidv7 } from "uuid";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { writeSql } from "@video/db";
 import { workerChunkCompleteRequestSchema } from "@video/shared";
 import { ApiError, withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withApiHandler(
+export const POST = withApiHandler<z.infer<typeof workerChunkCompleteRequestSchema>>(
   async (_request, context) => {
     const input = context.body;
     const updated = await writeSql.begin(async (tx) => {

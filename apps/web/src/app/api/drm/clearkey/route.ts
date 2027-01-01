@@ -16,7 +16,7 @@ const requestSchema = z
   })
   .strict();
 
-export const POST = withApiHandler(
+export const POST = withApiHandler<z.infer<typeof requestSchema>>(
   async (_request, context) => {
     const digest = digestOpaqueToken(context.body.ticket);
     const consumed = await writeSql<{ asset_id: string }[]>`
@@ -33,7 +33,7 @@ export const POST = withApiHandler(
       );
 
     const asset = await writeSql<{ status: string }[]>`
-    SELECT status FROM media_assets WHERE id = ${ticket.asset_id}::uuid LIMIT 1
+    SELECT status FROM media_assets WHERE id = ${ticket["asset_id"]}::uuid LIMIT 1
   `;
     if (asset[0]?.status !== "REVIEW_READY") {
       throw new ApiError(

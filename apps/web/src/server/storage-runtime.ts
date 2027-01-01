@@ -1,3 +1,7 @@
 import { UnavailableStoragePort, type StoragePort } from "./storage-port";
 
-export const storagePort: StoragePort = new UnavailableStoragePort();
+export let storagePort: StoragePort = new UnavailableStoragePort();
+
+export function configureStoragePort(port: StoragePort): void {
+  storagePort = port;
+}
