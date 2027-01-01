@@ -19,7 +19,7 @@ vi.mock("@video/db", () => ({
   ]),
   writeSql: Object.assign(vi.fn().mockResolvedValue([{ id: sessionId }]), {
     begin: vi.fn().mockRejectedValue(
-      new Error("simulated abort transaction failure"),
+      new Error("db failure"),
     ),
   }),
 }));
@@ -30,7 +30,7 @@ vi.mock("@/server/storage-runtime", () => ({
   },
 }));
 
-it("maps abort finalization transaction failure to dependency unavailable", async () => {
+it("maps abort transaction failure to 503", async () => {
   const response = await abortUpload(
     new NextRequest("http://localhost/api/uploads/abort", {
       method: "POST",
