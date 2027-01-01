@@ -981,9 +981,9 @@ describe("WP-04 upload and handoff API integration", () => {
         (SELECT count(*)::int FROM upload_sessions WHERE asset_id = (SELECT id FROM media_assets WHERE client_request_id = ${clientRequestId}::uuid)) AS session_count
     `;
     expect(persisted[0]).toEqual({ asset_count: 1, session_count: 1 });
-    const providerUploads = [...storage.uploads.values()].filter(
-      (upload) => upload.objectKey.includes(firstBody.assetId),
-    );
+    const providerUploads = [...storage.uploads.entries()]
+      .filter(([id]) => !previousUploadIds.has(id))
+      .map(([, upload]) => upload);
     expect(providerUploads).toHaveLength(2);
     expect(providerUploads.filter((upload) => upload.aborted)).toHaveLength(1);
     expect(providerUploads.filter((upload) => !upload.aborted)).toHaveLength(1);
