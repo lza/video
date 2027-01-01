@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ApiError, emptyBodySchema, withApiHandler } from "./api";
 
@@ -132,6 +132,5 @@ describe("API handler boundary", () => {
     expect((await unexpectedResponse.json()).error.message).toBe(
       "An unexpected error occurred",
     );
-    expect(vi.isMockFunction(() => undefined)).toBe(false);
   });
 });
