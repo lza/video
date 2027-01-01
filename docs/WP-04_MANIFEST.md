@@ -244,3 +244,10 @@
 
 - Shared CI run `53157879342` for head `586bdb5ece1ca517cf632fbddd0c945729f5abc7` passed all quality gates, verifying the exact-provider-upload abort assertion. The subsequent Handoff retention correction is independently verified by run `53158452459` below.
 - Shared CI run `53158452459` for head `05de1c8e557060028f9abec745f98f15d03068a8` passed all quality gates. Web API/upload PostgreSQL integration: 70/70 across 11 files; the updated Sweeper lifecycle test passed with expired ACTIVE/REVOKED/CONSUMED deleted and expired CLAIMED retained. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+
+
+## 2027-01-01 — Control-plane Outbox persistence rollback branches — pending CI
+
+- Source-to-test reconciliation found the transactional Outbox-insert failure branches for FAILED Asset retry, REVIEW_READY publication and final Worker chunk completion were not directly covered.
+- Added one PostgreSQL failure-injection integration case that rejects `START_MASTER`, `START_PUBLISHER` and `START_PACKAGER` inserts. It asserts each enclosing transaction rolls back its preceding Asset/Segment state update and emits no event; after removing the trigger, all three operations retry successfully and persist exactly one event.
+- Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

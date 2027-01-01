@@ -818,3 +818,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - CI verification is pending for the current commit. GAP-019 remains open; WP-05 remains blocked; PR #17 remains Open / Draft.
 
 - Shared CI run `53158452459` passed on head `05de1c8e557060028f9abec745f98f15d03068a8`. Web API/upload PostgreSQL integration: 70/70 across 11 files, including the four-state expired Handoff retention assertion. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines. This closes only the identified expired CONSUMED retention branch, not GAP-019 globally.
+
+
+## WP-04 Control-plane Outbox persistence rollback — pending CI
+
+- Added PostgreSQL failure injection for retry, publish and Worker chunk completion Outbox writes. The tests assert FAILED / REVIEW_READY / PENDING state rollback with zero corresponding Outbox rows, followed by successful retry and exactly one persisted event after removing the trigger.
+- Current-head CI is pending; this closes only these three persistence-failure branches if CI passes. GAP-019 remains open.

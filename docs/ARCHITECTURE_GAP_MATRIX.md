@@ -279,3 +279,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Expired `CONSUMED` Handoff tickets are now deleted by Sweeper; expired `CLAIMED` tickets remain retained. The PostgreSQL integration test asserts ACTIVE/REVOKED/CONSUMED deletion and CLAIMED preservation.
 - Shared CI run `53158452459` passed on head `05de1c8e557060028f9abec745f98f15d03068a8`; Web API/upload PostgreSQL integration 70/70 across 11 files. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 Control-plane Outbox write rollback — pending CI
+
+- Added a PostgreSQL-backed failure-injection test for `START_MASTER` retry, `START_PUBLISHER` publish and `START_PACKAGER` final Worker callback. Each failure must roll back the preceding Asset/Segment transition and emit no event; retry after removing the trigger must succeed.
+- Pending current-head CI. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.

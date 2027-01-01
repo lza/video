@@ -445,6 +445,142 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(state[0]?.status).toBe("FAILED");
   });
 
+  it("rolls back retry, publish and Worker state when Outbox persistence fails", async () => {
+    const retryAssetId = await createAsset("FAILED");
+    const publishAssetId = await createAsset("REVIEW_READY");
+    const workerAssetId = await createAsset("TRANSCODING");
+    const jobId = uuidv7();
+    await writeSql`
+      INSERT INTO source_resources
+        (id, asset_id, source_kind, object_key, original_filename, mime_type, byte_size)
+      VALUES
+        (${uuidv7()}::uuid, ${retryAssetId}::uuid, 'VIDEO',
+         ${`assets/${retryAssetId}/raw/source.mp4`}, 'source.mp4', 'video/mp4', 2048)
+    `;
+    await writeSql`
+      INSERT INTO segments
+        (id, job_id, asset_id, segment_index, start_ms, end_ms, status)
+      VALUES
+        (${uuidv7()}::uuid, ${jobId}::uuid, ${workerAssetId}::uuid,
+         0, 0, 1000, 'PENDING')
+    `;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_control_plane_outbox_insert()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF NEW.event_type IN ('START_MASTER', 'START_PUBLISHER', 'START_PACKAGER') THEN
+          RAISE EXCEPTION 'injected control-plane Outbox insert failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_control_plane_outbox_insert
+      BEFORE INSERT ON outbox_events
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_control_plane_outbox_insert()
+    `;
+
+    try {
+      const retryFailed = await retryAsset(
+        post(`http://localhost/api/assets/${retryAssetId}/retry`),
+      );
+      expect(retryFailed.status).toBe(500);
+      const retryState = await readSql<{ status: string; event_count: number }[]>`
+        SELECT status,
+          (SELECT count(*)::int FROM outbox_events
+           WHERE aggregate_id = ${retryAssetId}::uuid AND event_type = 'START_MASTER') AS event_count
+        FROM media_assets WHERE id = ${retryAssetId}::uuid
+      `;
+      expect(retryState[0]).toEqual({ status: "FAILED", event_count: 0 });
+
+      const publishFailed = await publishAsset(
+        post(`http://localhost/api/assets/${publishAssetId}/publish`),
+      );
+      expect(publishFailed.status).toBe(500);
+      const publishState = await readSql<{ status: string; event_count: number }[]>`
+        SELECT status,
+          (SELECT count(*)::int FROM outbox_events
+           WHERE aggregate_id = ${publishAssetId}::uuid AND event_type = 'START_PUBLISHER') AS event_count
+        FROM media_assets WHERE id = ${publishAssetId}::uuid
+      `;
+      expect(publishState[0]).toEqual({ status: "REVIEW_READY", event_count: 0 });
+
+      const workerFailed = await chunkComplete(
+        post("http://localhost/api/worker/chunk-complete", {
+          assetId: workerAssetId,
+          jobId,
+          chunkIndex: 0,
+          totalChunks: 1,
+        }),
+      );
+      expect(workerFailed.status).toBe(500);
+      const workerState = await readSql<{ status: string; event_count: number }[]>`
+        SELECT s.status,
+          (SELECT count(*)::int FROM outbox_events
+           WHERE aggregate_id = ${workerAssetId}::uuid AND event_type = 'START_PACKAGER') AS event_count
+        FROM segments s WHERE s.job_id = ${jobId}::uuid
+      `;
+      expect(workerState[0]).toEqual({ status: "PENDING", event_count: 0 });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_control_plane_outbox_insert ON outbox_events
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_control_plane_outbox_insert()
+      `;
+    }
+
+    expect(
+      (
+        await retryAsset(
+          post(`http://localhost/api/assets/${retryAssetId}/retry`),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await publishAsset(
+          post(`http://localhost/api/assets/${publishAssetId}/publish`),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await chunkComplete(
+          post("http://localhost/api/worker/chunk-complete", {
+            assetId: workerAssetId,
+            jobId,
+            chunkIndex: 0,
+            totalChunks: 1,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    const recovered = await readSql<
+      { asset_id: string; status: string; event_count: number }[]
+    >`
+      SELECT id AS asset_id, status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = media_assets.id) AS event_count
+      FROM media_assets
+      WHERE id = ANY(${[retryAssetId, publishAssetId, workerAssetId]}::uuid[])
+      ORDER BY id
+    `;
+    expect(recovered).toHaveLength(3);
+    expect(recovered.every((row) => row.event_count === 1)).toBe(true);
+    const retryState = recovered.find((row) => row.asset_id === retryAssetId);
+    const publishState = recovered.find((row) => row.asset_id === publishAssetId);
+    const workerState = await readSql<{ status: string }[]>`
+      SELECT status FROM segments WHERE job_id = ${jobId}::uuid
+    `;
+    expect(retryState?.status).toBe("TRANSCODING");
+    expect(publishState?.status).toBe("PUBLISHING");
+    expect(workerState[0]?.status).toBe("SUCCEEDED");
+  });
+
   it("rejects invalid and non-published share link creation", async () => {
     const assetId = await createAsset("UPLOADING");
     const invalid = await createShareLink(
