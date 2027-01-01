@@ -97,3 +97,10 @@
 - After removing the trigger, retrying the same abort succeeds. Final DB assertions verify UploadSession ABORTED, Asset ABORTED and Handoff REVOKED; provider abort remains idempotently successful.
 - Shared CI run 53137591222 for head d901025bb3d38d62fa8545854993d8f0b81c13b7 passed every quality gate. Web PostgreSQL/API integration is now 56/56 across 10 files (control-plane 19, uploads 15, outbox 11, review/playback 5, plus six isolated one-test failure-boundary suites); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage 100%. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, security audit, license inventory and Next.js build passed.
 - GAP-019 remains open pending full source-to-test branch reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
+
+
+## 2027-01-01 — Upload initialization late-write rollback — verified
+
+- Strengthened the Handoff claim rollback integration test: failure injection now rejects the UploadSession INSERT, after the transaction has already claimed the Handoff ticket and inserted the Asset and SourceResource. The real PostgreSQL assertions verify that the transaction removes the Asset, SourceResource and UploadSession rows and restores the Handoff ticket to ACTIVE with no claimed Asset.
+- The test also verifies provider multipart compensation succeeds after the database transaction rolls back. This now proves rollback across the full initialization write sequence rather than failing before the Asset insert.
+- CI run 53138267420 for head e2a8dbf6e5540c28baef3176da6b1613f61d240d passed all quality gates. Web API/upload integration remains 56/56 across 10 files; the existing test was strengthened without increasing the test count. GAP-019 remains open for complete source-to-test branch reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
