@@ -19,7 +19,7 @@ export const GET = withApiHandler(async () => {
     });
   }
 
-  let databaseHealthy = false;
+  let databaseHealthy: boolean;
   try {
     await writeSql`SELECT 1`;
     databaseHealthy = true;

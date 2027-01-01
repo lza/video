@@ -5,15 +5,14 @@ import { ApiError, withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 
-const statuses = [
-  "UPLOADING",
-  "ABORTED",
-  "TRANSCODING",
-  "FAILED",
-  "REVIEW_READY",
-  "PUBLISHING",
-  "PUBLISHED",
-] as const;
+type AssetStatus =
+  | "UPLOADING"
+  | "ABORTED"
+  | "TRANSCODING"
+  | "FAILED"
+  | "REVIEW_READY"
+  | "PUBLISHING"
+  | "PUBLISHED";
 
 function decodeCursor(cursor: string): { createdAt: Date; id: string } {
   try {
@@ -54,7 +53,7 @@ export const GET = withApiHandler(
     const rows = await readSql<
       {
         id: string;
-        status: (typeof statuses)[number];
+        status: AssetStatus;
         original_filename: string;
         mime_type: string;
         byte_size: string;

@@ -4,7 +4,7 @@ import { withApiHandler } from "@/server/api";
 export const dynamic = "force-dynamic";
 
 export const GET = withApiHandler(
-  (_request: NextRequest) =>
+  () =>
     new NextResponse(null, {
       status: 204,
       headers: {
