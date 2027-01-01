@@ -66,6 +66,10 @@ jobs:
         run: |
           pnpm exec prettier --write .
           git diff --binary
+      - name: Temporary Prettier diagnostic (remove before merge)
+        run: |
+          pnpm exec prettier --write "apps/web/src/**/*.ts" "apps/web/integration/**/*.ts" "apps/web/vitest.integration.config.ts" "packages/db/src/**/*.ts" "packages/db/integration/**/*.ts" "packages/shared/src/contracts.ts" "packages/shared/src/contracts.test.ts" "packages/db/drizzle/meta/0001_snapshot.json"
+          git diff --binary
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
