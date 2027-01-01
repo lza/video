@@ -527,3 +527,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - Shared CI run `53121994795` success：Web PostgreSQL/API integration 39 tests 全部通过；Outbox advisory-lock contention、未到期事件 empty-claim、lease reclaim/fencing、dispatcher success/failure/leaseLost 均已覆盖。
 - 本轮补充 Sweeper 的 PlaybackTicket 过期删除、HandoffTicket ACTIVE/REVOKED 过期删除与 CLAIMED 保留、Outbox COMPLETED 事件 7 天归档（包含 archive insert 与 ON CONFLICT update），并断言近期事件不归档。当前提交待 CI 验证；GAP-019 仍开放。
+
+
+## WP-04 Sweeper retention branches — verified 2027-01-01
+
+- Shared CI run `53122989371` for head `fdd39404fbf4812e5185c61a5290a199cc8b9293` passed all quality gates. Web API/PostgreSQL integration: 40/40 tests across 6 files (control-plane 18, uploads 6, review-playback 5, outbox 9, system-health DB failure 1, SSE polling DB failure 1).
+- Sweeper retention assertions verify: expired PlaybackTicket deletion; expired ACTIVE and REVOKED HandoffTicket deletion while preserving CLAIMED; aged COMPLETED Outbox event archival; archive insert and ON CONFLICT update; and recent completed event retention. Counter assertions are lower bounds because Sweeper is intentionally global and may also clean qualifying stale rows created by other integration scenarios.
+- The added test originally exposed a cross-test fixture assumption (global HandoffTicket deletion count was 3 rather than 2); it was corrected to assert the records owned by this test instead of assuming no other stale records exist.
+- GAP-019 remains open pending full source-to-test DB branch reconciliation. PR #17 remains Open / Draft and is not ready to merge.
