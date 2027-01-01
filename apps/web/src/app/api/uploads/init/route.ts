@@ -5,17 +5,23 @@ import { initializeUpload } from "@/server/uploads";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withApiHandler(async (request, context) => {
-  const result = await initializeUpload(
-    context.body,
-    request.headers.get("idempotency-key"),
-  );
-  return NextResponse.json(result, {
-    status: 201,
-    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-  });
-}, {
-  body: uploadInitRequestSchema,
-  readOnlyWrite: true,
-  rateLimit: { limit: 60, windowMs: 60_000 },
-});
+export const POST = withApiHandler(
+  async (request, context) => {
+    const result = await initializeUpload(
+      context.body,
+      request.headers.get("idempotency-key"),
+    );
+    return NextResponse.json(result, {
+      status: 201,
+      headers: {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  },
+  {
+    body: uploadInitRequestSchema,
+    readOnlyWrite: true,
+    rateLimit: { limit: 60, windowMs: 60_000 },
+  },
+);
