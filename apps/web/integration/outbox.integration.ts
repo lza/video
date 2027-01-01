@@ -486,9 +486,9 @@ describe("WP-04 Outbox lease integration", () => {
       expect(retained[0]?.status).toBe("PROCESSING");
       expect(retained[0]?.attempts).toBe(1);
       expect(retained[0]?.lease_token).not.toBeNull();
-      expect(
-        new Date(retained[0]!.lease_expires_at).getTime(),
-      ).toBeGreaterThan(Date.now());
+      expect(new Date(retained[0]!.lease_expires_at).getTime()).toBeGreaterThan(
+        Date.now(),
+      );
     } finally {
       configureOutboxDispatchPort({
         isReady: () => false,
