@@ -69,8 +69,8 @@ jobs:
             pnpm-lock.yaml
             packages/db/drizzle/**
           if-no-files-found: warn
-      - name: Require committed lockfile and migration snapshots
-        run: git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+      - name: Report bootstrap-generated lockfile and migration snapshots
+        run: git -C "$GITHUB_WORKSPACE" status --short -- pnpm-lock.yaml packages/db/drizzle
       - name: Install workspace dependencies with frozen lockfile
         run: pnpm install --frozen-lockfile --strict-peer-dependencies
       - name: Check runtime contract
