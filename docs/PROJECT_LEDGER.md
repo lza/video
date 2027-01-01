@@ -78,7 +78,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 | WP-01 | Monorepo、Node/pnpm、Next.js、严格 TS、基础质量门禁 | 工程骨架、Dockerfile、Actions CI | PR #4/#5/#6 对应 CI 成功；main Ruleset `30985442` active，required `Quality gates` | PR #4/#5/#6 已合并 | 已完成并关闭 |
 | WP-02 | PostgreSQL 16 / Drizzle / drizzle-zod、无审计版 17 表 baseline | schema、validation、连接池、唯一 baseline migration、DB tests | PR #7 Shared CI `53079380198` success；空 PostgreSQL 16 migration 与 DB unit/integration 通过 | PR #7 merge commit `6b2e862dcf1557b47a071446493973360ac1b273` | 已完成并关闭 |
 | WP-03 | 共享契约、环境校验、密钥环、加解密、日志脱敏、路径与 W3C trace context | `packages/shared`、DB safe projection 回归、共享 DTO/Worker contracts | PR #9 Shared CI `53084097817` success；shared 100% coverage、PostgreSQL 16 migration/integration、Next build 全绿 | PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9` | 已完成并关闭 |
-| WP-04 | 23 个 REST API、业务状态控制面、Drizzle 事务/Outbox 与 PostgreSQL 集成测试 | 23/23 Route Handler 有直接 integration 入口；Web API/upload PostgreSQL integration 61/61（11 files），Shared contracts 48/48，DB unit 17/17，DB integration 4/4，unit coverage 100%；剩余 DB branch reconciliation 继续按 GAP-019 收敛 | 最新 Shared CI run `53144498096`（head `98524f6c66061e756404f000c6f876838c8bc755`）success；Web API/upload integration 61/61（11 files） | PR #17 Open / Draft，分支 `feat/wp04-control-plane` | 进行中（实现与集成验收） |
+| WP-04 | 23 个 REST API、业务状态控制面、Drizzle 事务/Outbox 与 PostgreSQL 集成测试 | 23/23 Route Handler 有直接 integration 入口；Web API/upload PostgreSQL integration 61/61（11 files），Shared contracts 48/48，DB unit 17/17，DB integration 4/4，unit coverage 100%；剩余 DB branch reconciliation 继续按 GAP-019 收敛 | 最新 Shared CI run `53145764452`（head `4004576e518ca32daec20a50dc279a9c1280c54b`）success；Web API/upload integration 61/61（11 files） | PR #17 Open / Draft，分支 `feat/wp04-control-plane` | 进行中（实现与集成验收） |
 
 ## 继续工作时的恢复协议
 
@@ -720,3 +720,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - This proves the route's per-item catch boundary isolates provider cleanup failures and preserves retryability without blocking unrelated expired uploads. The existing test was strengthened; Web API/upload integration remains 61/61 across 11 files.
 - Shared CI run `53144498096` for head `98524f6c66061e756404f000c6f876838c8bc755` passed all quality gates. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; Web API/upload integration 61/61; unit tests 18/18 with statements/branches/functions/lines all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged. WP-05 remains blocked; no real cloud Lifecycle or browser E2E claims are made.
+
+
+## WP-04 COMPLETING reconciliation batch failure isolation — verified 2027-01-01
+
+- Strengthened the Sweeper reconciliation integration test to process two stale `COMPLETING` sessions together while injecting a HEAD failure for one object key only. The failed session remains `COMPLETING`; the sibling is finalized to `COMPLETED`, its Asset reaches `TRANSCODING`, and only its START_MASTER event is written.
+- Removing the targeted failure and retrying the stale session completes it successfully. This proves per-item reconciliation isolation and retryability while preserving the existing 61/61 Web API/upload integration test count.
+- Shared CI run `53145764452` for head `4004576e518ca32daec20a50dc279a9c1280c54b` passed all quality gates. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; Web API/upload integration 61/61; unit tests 18/18 with statements/branches/functions/lines all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged. WP-05 remains blocked; real cloud Lifecycle and browser E2E remain outside WP-04.

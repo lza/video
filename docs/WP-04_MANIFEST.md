@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `98524f6c66061e756404f000c6f876838c8bc755`
+**当前代码提交：** `4004576e518ca32daec20a50dc279a9c1280c54b`
 **最新文档树提交：** `3959d343f736223733e86009ec1c16454fa49ca9`
-**最新 Shared CI：** Run `53144498096`（head `98524f6c66061e756404f000c6f876838c8bc755`）全部通过。
+**最新 Shared CI：** Run `53145764452`（head `4004576e518ca32daec20a50dc279a9c1280c54b`）全部通过。
 
 ## 目标与范围
 
@@ -141,4 +141,12 @@
 - Strengthened the expired-upload Sweeper integration case to select two uploads in one run while injecting an abort failure for only one provider upload ID. The failed item remains `ABORTING`; the sibling is still cleaned successfully to `ABORTED`, proving one provider cleanup failure does not stop later items in the selected batch.
 - After removing the item-specific failure and making the failed row eligible for retry, a subsequent Sweeper run moves it to `ABORTED`. This is a strengthened existing test, so the Web integration count remains 61/61 across 11 files.
 - Shared CI run `53144498096` for head `98524f6c66061e756404f000c6f876838c8bc755` passed all quality gates, including format, lint, typecheck, Drizzle baseline/history, empty PostgreSQL migration, DB unit/integration, Web API/upload integration, coverage, security audit, license inventory and Next.js build.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — COMPLETING reconciliation batch failure isolation — verified
+
+- Extended the Sweeper reconciliation integration scenario with two stale `COMPLETING` uploads in the same batch. A targeted StoragePort HEAD failure leaves one UploadSession `COMPLETING`; the sibling is still finalized to `COMPLETED`, its Asset becomes `TRANSCODING`, and exactly one START_MASTER event is persisted.
+- After removing the targeted HEAD failure and making the failed row eligible again, a later Sweeper run completes it. This strengthens the existing reconciliation test without increasing the Web integration test count.
+- Shared CI run `53145764452` for head `4004576e518ca32daec20a50dc279a9c1280c54b` passed all quality gates. Web API/upload PostgreSQL integration: 61/61 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
