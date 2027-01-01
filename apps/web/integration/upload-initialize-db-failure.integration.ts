@@ -41,7 +41,7 @@ it("compensates provider upload when persistence fails", async () => {
 
   expect(compensated.status).toBe(409);
   expect((await compensated.json()).error.code).toBe("CONFLICT");
-  expect(readSql).toHaveBeenCalledTimes(1);
+  expect(readSql).toHaveBeenCalledTimes(2);
   expect(writeSql.begin).toHaveBeenCalledTimes(1);
   expect(storagePort.createMultipart).toHaveBeenCalledTimes(1);
   expect(storagePort.abortMultipart).toHaveBeenCalledWith({

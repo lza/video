@@ -944,6 +944,7 @@ describe("WP-04 upload and handoff API integration", () => {
   });
   it("replays the winning upload session when identical initialization requests race", async () => {
     const clientRequestId = uuidv7();
+    const previousUploadIds = new Set(storage.uploads.keys());
     let arrivals = 0;
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
