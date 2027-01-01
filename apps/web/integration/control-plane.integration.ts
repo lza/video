@@ -1,0 +1,391 @@
+import { NextRequest } from "next/server";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { v7 as uuidv7 } from "uuid";
+import { readSql, writeSql } from "@video/db";
+import { POST as archiveUrl } from "../src/app/api/assets/[id]/archive-url/route";
+import { POST as publishAsset } from "../src/app/api/assets/[id]/publish/route";
+import { POST as retryAsset } from "../src/app/api/assets/[id]/retry/route";
+import { POST as createShareLink } from "../src/app/api/assets/[id]/share/route";
+import { GET as assetCounts } from "../src/app/api/assets/counts/route";
+import { GET as listAssets } from "../src/app/api/assets/route";
+import { GET as assetStream } from "../src/app/api/assets/stream/route";
+import { POST as runSweeper } from "../src/app/api/cron/sweeper/route";
+import { GET as handoffStatus } from "../src/app/api/handoff/[token]/status/route";
+import { GET as healthPing } from "../src/app/api/health/ping/route";
+import { POST as playShare } from "../src/app/api/share/[token]/play/route";
+import { GET as systemHealth } from "../src/app/api/system/health/route";
+import { POST as submitQoe } from "../src/app/api/telemetry/qoe/route";
+import { POST as chunkComplete } from "../src/app/api/worker/chunk-complete/route";
+import { POST as createHandoff } from "../src/app/api/handoff/create/route";
+import {
+  UnavailableStoragePort,
+  type StoragePort,
+} from "../src/server/storage-port";
+import { configureStoragePort } from "../src/server/storage-runtime";
+import { digestOpaqueToken } from "../src/server/tokens";
+
+if (process.env["DATABASE_POOL_URL"] === undefined) {
+  throw new Error("DATABASE_POOL_URL is required for web API integration tests");
+}
+
+class ControlPlaneStoragePort implements StoragePort {
+  readonly archiveKeys: string[] = [];
+  async createMultipart() {
+    return { uploadId: uuidv7() };
+  }
+  async signUploadPart(input: Parameters<StoragePort["signUploadPart"]>[0]) {
+    return `https://storage.test/${input.partNumber}?expires=${input.expiresInSeconds}`;
+  }
+  async listParts() {
+    return [{ partNumber: 1, etag: "etag-1", byteSize: 1024 }];
+  }
+  async completeMultipart() {
+    return { etag: "etag-complete" };
+  }
+  async abortMultipart() {}
+  async headObject() {
+    return { exists: false, byteSize: null, etag: null };
+  }
+  async createReviewDirectoryGrant() {
+    return {
+      accessKeyId: "temporary-access-key",
+      secretAccessKey: "temporary-secret-key",
+      sessionToken: "temporary-session-token",
+      manifestUrl: "https://review.test/manifest.m3u8",
+      expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+    };
+  }
+  async signArchiveRead(input: Parameters<StoragePort["signArchiveRead"]>[0]) {
+    this.archiveKeys.push(input.objectKey);
+    return `https://archive.test/${encodeURIComponent(input.objectKey)}?expires=${input.expiresInSeconds}`;
+  }
+  async health() {
+    return { healthy: true };
+  }
+}
+
+function post(url: string, body: unknown = {}) {
+  return new NextRequest(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+async function createAsset(status: string) {
+  const id = uuidv7();
+  await writeSql`
+    INSERT INTO media_assets
+      (id, client_request_id, original_filename, mime_type, byte_size, status)
+    VALUES
+      (${id}::uuid, ${uuidv7()}::uuid, 'control-plane.mp4', 'video/mp4', 2048, ${status}::asset_status)
+  `;
+  return id;
+}
+
+async function createManifest(assetId: string, purpose: "PUBLIC" | "ARCHIVE") {
+  const resourceId = uuidv7();
+  const mappingId = uuidv7();
+  const objectKey = `assets/${assetId}/${purpose.toLowerCase()}/manifest.m3u8`;
+  await writeSql`
+    INSERT INTO logical_resources (id, asset_id, resource_type)
+    VALUES (${resourceId}::uuid, ${assetId}::uuid, 'VIDEO_MANIFEST')
+  `;
+  await writeSql`
+    INSERT INTO storage_mappings
+      (id, logical_resource_id, object_key, storage_purpose, byte_size, sha256, validation_status, validated_at)
+    VALUES
+      (${mappingId}::uuid, ${resourceId}::uuid, ${objectKey}, ${purpose}::storage_purpose,
+       128, ${"b".repeat(64)}, 'VALID', now())
+  `;
+  return { resourceId, mappingId, objectKey };
+}
+
+describe("WP-04 remaining control-plane routes", () => {
+  const storage = new ControlPlaneStoragePort();
+  const previousCdn = process.env["PUBLIC_CDN_DOMAIN"];
+
+  beforeAll(() => configureStoragePort(storage));
+  afterAll(() => {
+    configureStoragePort(new UnavailableStoragePort());
+    if (previousCdn === undefined) delete process.env["PUBLIC_CDN_DOMAIN"];
+    else process.env["PUBLIC_CDN_DOMAIN"] = previousCdn;
+  });
+
+  it("serves the liveness probe without a body or dependency access", async () => {
+    const response = await healthPing(
+      new NextRequest("http://localhost/api/health/ping"),
+    );
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("lists safe Asset projections and returns grouped counts from PostgreSQL", async () => {
+    const uploading = await createAsset("UPLOADING");
+    await createAsset("FAILED");
+    const listed = await listAssets(
+      new NextRequest(
+        "http://localhost/api/assets?status=UPLOADING&limit=10",
+      ),
+    );
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(
+      body.items.some((item: { id: string }) => item.id === uploading),
+    ).toBe(true);
+    expect(body.items[0]).not.toHaveProperty("metadata");
+    expect(body.items[0]).not.toHaveProperty("objectKey");
+
+    const counted = await assetCounts(
+      new NextRequest("http://localhost/api/assets/counts"),
+    );
+    expect(counted.status).toBe(200);
+    const counts = (await counted.json()).counts;
+    expect(counts.UPLOADING).toBeGreaterThanOrEqual(1);
+    expect(counts.FAILED).toBeGreaterThanOrEqual(1);
+  });
+
+  it("streams asset events and releases the client connection on abort", async () => {
+    await createAsset("TRANSCODING");
+    const controller = new AbortController();
+    const response = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", {
+        signal: controller.signal,
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const reader = response.body?.getReader();
+    expect(reader).toBeDefined();
+    const first = await reader!.read();
+    expect(new TextDecoder().decode(first.value)).toContain(": connected");
+    controller.abort();
+    await reader!.cancel();
+  });
+
+  it("signs only a validated archive mapping and rejects a missing track", async () => {
+    const assetId = await createAsset("REVIEW_READY");
+    const logicalTrackId = uuidv7();
+    await writeSql`
+      INSERT INTO logical_tracks (id, asset_id, track_type)
+      VALUES (${logicalTrackId}::uuid, ${assetId}::uuid, 'VIDEO')
+    `;
+    const { mappingId, objectKey } = await createManifest(assetId, "ARCHIVE");
+    await writeSql`
+      INSERT INTO track_artifacts
+        (id, asset_id, logical_track_id, status, object_key, byte_size, sha256,
+         archive_mapping_id, validation_status, validated_at)
+      VALUES
+        (${uuidv7()}::uuid, ${assetId}::uuid, ${logicalTrackId}::uuid,
+         'SUCCEEDED', ${objectKey}, 128, ${"c".repeat(64)}, ${mappingId}::uuid, 'VALID', now())
+    `;
+    const response = await archiveUrl(
+      new NextRequest(
+        `http://localhost/api/assets/${assetId}/archive-url?trackId=${logicalTrackId}`,
+        { method: "POST" },
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).expiresInSeconds).toBe(60);
+    expect(storage.archiveKeys).toContain(objectKey);
+    const missing = await archiveUrl(
+      new NextRequest(
+        `http://localhost/api/assets/${assetId}/archive-url?trackId=${uuidv7()}`,
+        { method: "POST" },
+      ),
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  it("publishes only REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
+    const assetId = await createAsset("REVIEW_READY");
+    const response = await publishAsset(
+      post(`http://localhost/api/assets/${assetId}/publish`),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).status).toBe("PUBLISHING");
+    const state = await readSql<{ status: string }[]>`
+      SELECT status FROM media_assets WHERE id = ${assetId}::uuid
+    `;
+    const events = await readSql<{ event_type: string }[]>`
+      SELECT event_type FROM outbox_events WHERE aggregate_id = ${assetId}::uuid
+    `;
+    expect(state[0]?.status).toBe("PUBLISHING");
+    expect(events.map((event) => event.event_type)).toEqual(["START_PUBLISHER"]);
+    expect(
+      (
+        await publishAsset(post(`http://localhost/api/assets/${assetId}/publish`))
+      ).status,
+    ).toBe(409);
+  });
+
+  it("retries only FAILED Assets with an existing source and writes START_MASTER", async () => {
+    const assetId = await createAsset("FAILED");
+    await writeSql`
+      INSERT INTO source_resources
+        (id, asset_id, source_kind, object_key, original_filename, mime_type, byte_size)
+      VALUES
+        (${uuidv7()}::uuid, ${assetId}::uuid, 'VIDEO',
+         ${`assets/${assetId}/raw/source.mp4`}, 'source.mp4', 'video/mp4', 2048)
+    `;
+    const response = await retryAsset(
+      post(`http://localhost/api/assets/${assetId}/retry`),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).status).toBe("TRANSCODING");
+    const state = await readSql<{ status: string }[]>`
+      SELECT status FROM media_assets WHERE id = ${assetId}::uuid
+    `;
+    const events = await readSql<
+      { event_type: string; payload: Record<string, unknown> }[]
+    >`
+      SELECT event_type, payload FROM outbox_events WHERE aggregate_id = ${assetId}::uuid
+    `;
+    expect(state[0]?.status).toBe("TRANSCODING");
+    expect(events[0]?.event_type).toBe("START_MASTER");
+    expect(events[0]?.payload["rawExtension"]).toBe(".mp4");
+  });
+
+  it("creates share links only for PUBLISHED Assets and atomically consumes a view against PUBLIC", async () => {
+    const assetId = await createAsset("PUBLISHED");
+    const { objectKey } = await createManifest(assetId, "PUBLIC");
+    process.env["PUBLIC_CDN_DOMAIN"] = "https://cdn.example.test/";
+    const created = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    expect(created.status).toBe(201);
+    const share = await created.json();
+    const digest = digestOpaqueToken(share.token);
+    const stored = await readSql<
+      { token_digest: string; view_count: number }[]
+    >`
+      SELECT token_digest, view_count FROM asset_share_links
+      WHERE id = ${share.shareLinkId}::uuid
+    `;
+    expect(stored[0]?.token_digest).toBe(digest);
+    expect(stored[0]?.view_count).toBe(0);
+
+    const played = await playShare(
+      post(`http://localhost/api/share/${share.token}/play`),
+    );
+    expect(played.status).toBe(200);
+    const playback = await played.json();
+    expect(playback.manifestUrl).toBe(
+      new URL(objectKey, "https://cdn.example.test/").toString(),
+    );
+    expect(playback.viewCount).toBe(1);
+    const after = await readSql<{ view_count: number }[]>`
+      SELECT view_count FROM asset_share_links WHERE id = ${share.shareLinkId}::uuid
+    `;
+    expect(after[0]?.view_count).toBe(1);
+    expect(
+      (await playShare(post(`http://localhost/api/share/${share.token}/play`)))
+        .status,
+    ).toBe(404);
+  });
+
+  it("reports Handoff status without exposing its token digest", async () => {
+    const created = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(created.status).toBe(201);
+    const ticket = await created.json();
+    const response = await handoffStatus(
+      new NextRequest(
+        `http://localhost/api/handoff/${ticket.token}/status`,
+      ),
+    );
+    expect(response.status).toBe(200);
+    const status = await response.json();
+    expect(status.status).toBe("ACTIVE");
+    expect(status.assetId).toBeNull();
+    expect(status).not.toHaveProperty("tokenDigest");
+  });
+
+  it("reports deep health based on PostgreSQL and the injected StoragePort", async () => {
+    const response = await systemHealth(
+      new NextRequest("http://localhost/api/system/health"),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.status).toBe("ok");
+    expect(body.dependencies).toEqual({ database: "ok", storage: "ok" });
+  });
+
+  it("accepts valid QoE telemetry without changing Asset state", async () => {
+    const assetId = await createAsset("REVIEW_READY");
+    const response = await submitQoe(
+      post("http://localhost/api/telemetry/qoe", {
+        assetId,
+        startupTimeMs: 1250,
+        rebufferCount: 1,
+      }),
+    );
+    expect(response.status).toBe(202);
+    expect((await response.json()).accepted).toBe(true);
+    const state = await readSql<{ status: string }[]>`
+      SELECT status FROM media_assets WHERE id = ${assetId}::uuid
+    `;
+    expect(state[0]?.status).toBe("REVIEW_READY");
+  });
+
+  it("completes Worker chunks idempotently and emits START_PACKAGER only after all chunks", async () => {
+    const assetId = await createAsset("TRANSCODING");
+    const jobId = uuidv7();
+    const segmentIds = [uuidv7(), uuidv7()];
+    await writeSql`
+      INSERT INTO segments (id, job_id, asset_id, segment_index, start_ms, end_ms)
+      VALUES
+        (${segmentIds[0]}::uuid, ${jobId}::uuid, ${assetId}::uuid, 0, 0, 1000),
+        (${segmentIds[1]}::uuid, ${jobId}::uuid, ${assetId}::uuid, 1, 1000, 2000)
+    `;
+    const payload = (chunkIndex: number) => ({
+      assetId,
+      jobId,
+      chunkIndex,
+      totalChunks: 2,
+    });
+    const first = await chunkComplete(
+      post("http://localhost/api/worker/chunk-complete", payload(0)),
+    );
+    expect(first.status).toBe(200);
+    expect((await first.json()).completed).toBe(false);
+    const duplicate = await chunkComplete(
+      post("http://localhost/api/worker/chunk-complete", payload(0)),
+    );
+    expect((await duplicate.json()).duplicate).toBe(true);
+    const last = await chunkComplete(
+      post("http://localhost/api/worker/chunk-complete", payload(1)),
+    );
+    expect((await last.json()).completed).toBe(true);
+    const events = await readSql<{ event_type: string }[]>`
+      SELECT event_type FROM outbox_events
+      WHERE aggregate_id = ${assetId}::uuid AND event_type = 'START_PACKAGER'
+    `;
+    expect(events).toHaveLength(1);
+    const segments = await readSql<{ status: string }[]>`
+      SELECT status FROM segments WHERE job_id = ${jobId}::uuid ORDER BY segment_index
+    `;
+    expect(segments.map((row) => row.status)).toEqual(["SUCCEEDED", "SUCCEEDED"]);
+  });
+
+  it("runs the Sweeper and reports deferred dispatch when the Worker adapter is absent", async () => {
+    const response = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.outboxDispatch).toEqual({
+      deferred: true,
+      claimed: 0,
+      delivered: 0,
+      failed: 0,
+      leaseLost: 0,
+    });
+    expect(body.expiredUploadsFound).toBe(0);
+  });
+});

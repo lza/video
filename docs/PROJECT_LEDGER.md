@@ -14,7 +14,7 @@
 
 ### 当前状态（2027-01-01）
 
-**WP-00、WP-01、WP-02、WP-03 均已完成并关闭；当前唯一开放工作包为 WP-04 — 后端 API 与业务状态控制面（文档先行，尚未进入代码实现）。** WP-03 正式 PR #9 已合并，merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9`；正式 Shared CI run `53084097817` 在 PR HEAD `96fd440b5b538010d1016c7a6f8e3ffd5516a36d` 上全绿，且合并树与已验证 PR HEAD tree 完全一致。
+**WP-00、WP-01、WP-02、WP-03 均已完成并关闭；当前唯一开放工作包为 WP-04 — 后端 API 与业务状态控制面（实现与集成验证进行中，正式 PR #17 保持 Draft）。** WP-03 正式 PR #9 已合并，merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9`；正式 Shared CI run `53084097817` 在 PR HEAD `96fd440b5b538010d1016c7a6f8e3ffd5516a36d` 上全绿，且合并树与已验证 PR HEAD tree 完全一致。
 
 CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04`，不使用 Node Job Container；Runner 预装 Git 与 CA certificates，Node.js / pnpm 仍显式固定版本，PostgreSQL 16 使用独立 service container。`ubuntu-slim` 仅预留给未来真正独立的轻量检查；当前没有适合拆分的轻量 Job，因此不为使用 slim 而人为拆分质量门禁。
 
@@ -78,7 +78,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 | WP-01 | Monorepo、Node/pnpm、Next.js、严格 TS、基础质量门禁 | 工程骨架、Dockerfile、Actions CI | PR #4/#5/#6 对应 CI 成功；main Ruleset `30985442` active，required `Quality gates` | PR #4/#5/#6 已合并 | 已完成并关闭 |
 | WP-02 | PostgreSQL 16 / Drizzle / drizzle-zod、无审计版 17 表 baseline | schema、validation、连接池、唯一 baseline migration、DB tests | PR #7 Shared CI `53079380198` success；空 PostgreSQL 16 migration 与 DB unit/integration 通过 | PR #7 merge commit `6b2e862dcf1557b47a071446493973360ac1b273` | 已完成并关闭 |
 | WP-03 | 共享契约、环境校验、密钥环、加解密、日志脱敏、路径与 W3C trace context | `packages/shared`、DB safe projection 回归、共享 DTO/Worker contracts | PR #9 Shared CI `53084097817` success；shared 100% coverage、PostgreSQL 16 migration/integration、Next build 全绿 | PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9` | 已完成并关闭 |
-| WP-04 | REST API 与业务状态控制面文档先行设计 | 尚未实现；先建立 endpoint/状态机/事务/Outbox/测试矩阵 | 待文档评审与后续正式 PR Shared CI | 待建立正式工作分支；不得提前实现代码 | 进行中（文档先行） |
+| WP-04 | 23 个 REST API、业务状态控制面、Drizzle 事务/Outbox 与 PostgreSQL 集成测试 | 23 个 Route Handler 已实现；集成测试已直接覆盖全部路由，错误分支/并发与 DB branch 验收继续补齐 | 格式化提交 `e0bb180` 的 Shared CI run `53101778462` success；本轮实现与测试提交 CI 待运行 | PR #17 Open / Draft，分支 `feat/wp04-control-plane` | 进行中（实现与集成验收） |
 
 ## 继续工作时的恢复协议
 
@@ -348,3 +348,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 ### 下一步
 
 进入 WP-04 代码实现：同一工作包内补齐 schema/migration 与 shared route contracts，再实现 Service、Route Handler、Outbox、状态迁移和测试；StoragePort 仅定义/注入边界，真实 S3/COS adapter 留 WP-05。完成源码与文档后统一一个完整提交、正式 PR 和 Shared CI；CI 通过后才关闭 WP-04。
+
+
+## WP-04 实现阶段执行记录（2027-01-01）
+
+- 当前唯一开放事项仍为 WP-04；PR #17（`feat/wp04-control-plane` → `main`）保持 Open / Draft。未启动 WP-05。
+- 已完成正式格式化提交：`e0bb180dc7603448ca13c3a19b7023bf0d3d9462`（`chore(wp04): apply repository formatting`），一次提交纳入 20 个文件。对应 Shared CI run `53101778462` 全部成功，包括 format、lint、typecheck、Drizzle migration、空 PostgreSQL baseline、DB unit/integration、Web API/upload integration、coverage、audit、license 和 Next.js build。
+- 23 个 Route Handler 已有直接集成测试入口。当前继续补充剩余路由的 PostgreSQL 业务结果断言，并修复源码审查发现的 share-play storage mapping 列名错误及 timestamp string 兼容问题。
+- 本轮源码/测试/文档提交完成后，以该提交对应 Shared CI 为验收依据；只有完整 CI 成功且所有错误分支/并发/DB branch 验收项完成，才可关闭 WP-04。API 用户认证、授权、角色权限及业务审计仍延期至未来 3A 接入。

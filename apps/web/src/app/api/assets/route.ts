@@ -14,6 +14,10 @@ type AssetStatus =
   | "PUBLISHING"
   | "PUBLISHED";
 
+function timestampToIso(value: Date | string): string {
+  return (value instanceof Date ? value : new Date(value)).toISOString();
+}
+
 function decodeCursor(cursor: string): { createdAt: Date; id: string } {
   try {
     const value: unknown = JSON.parse(
@@ -61,9 +65,9 @@ export const GET = withApiHandler(
         duration_ms: string | null;
         progress_percent: number;
         failure_stage: string | null;
-        created_at: Date;
-        updated_at: Date;
-        published_at: Date | null;
+        created_at: Date | string;
+        updated_at: Date | string;
+        published_at: Date | string | null;
       }[]
     >`
     SELECT id, status, original_filename, mime_type, byte_size,
@@ -90,9 +94,9 @@ export const GET = withApiHandler(
       durationMs: row.duration_ms === null ? null : Number(row.duration_ms),
       progressPercent: row.progress_percent,
       failureStage: row.failure_stage,
-      createdAt: row.created_at.toISOString(),
-      updatedAt: row.updated_at.toISOString(),
-      publishedAt: row.published_at?.toISOString() ?? null,
+      createdAt: timestampToIso(row.created_at),
+      updatedAt: timestampToIso(row.updated_at),
+      publishedAt: row.published_at === null ? null : timestampToIso(row.published_at),
       videoTracks: [],
       audioTracks: [],
       subtitleTracks: [],

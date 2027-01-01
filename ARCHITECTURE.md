@@ -1043,3 +1043,11 @@ READ_ONLY_MODE 按业务副作用而非 HTTP method 分类。init、sign-parts�
 ### 8. 工作包边界
 
 WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务控制、API integration tests、Drizzle schema/migration 和三份治理文档。WP-05 负责真实 S3/COS adapter、IAM、CORS、双桶与生命周期；WP-06 负责 Uppy/浏览器上传 UX；WP-07 负责媒体处理。用户 3A、API 身份认证/授权和业务审计不在本工作包实现。
+
+
+### 9. WP-04 Route Handler 与集成测试实现状态（2027-01-01）
+
+- 当前实现包含架构清单中的全部 23 个独立 REST endpoint；Route Handler 位于 `apps/web/src/app/api/**/route.ts`。成功响应、统一错误 envelope、requestId/traceparent、Zod body/query 校验、限流与 READ_ONLY_MODE 按本章既定规则实现。API 用户身份认证、授权、角色权限及业务审计仍整体延期至未来 3A 接入，不得把当前接口描述为已受身份认证保护。
+- Web PostgreSQL 集成测试按路由组组织：`uploads.integration.ts` 覆盖 handoff create/claim 与 uploads init/status/sign-parts/complete/abort；`review-playback.integration.ts` 覆盖 play-session/ClearKey；`control-plane.integration.ts` 覆盖 archive-url、publish、retry、share、assets list/counts/SSE、Sweeper、handoff status、health ping/system health、share-play、QoE 和 Worker chunk callback。与前两份文件合计，23 个 endpoint 均有直接 Route Handler 集成测试入口。
+- 集成测试必须同时断言 HTTP 响应和 PostgreSQL 业务结果；当前覆盖不等同于已证明所有错误分支、并发竞态和 DB branch 达到 100%。这些剩余场景仍按本章第 7 节逐项完成，不得仅凭 route import 数量宣布分支覆盖验收通过。
+- 源码审查修正了 share-play 对 `storage_mappings` 的物理列名引用（`storage_purpose` / `validation_status`），并统一处理 PostgreSQL timestamp 值可能以 `Date` 或 ISO 字符串返回的情况（Asset list、SSE、Handoff status）。分享播放必须读取 PUBLIC 且 VALID 的映射，禁止回退至私有资源。

@@ -60,7 +60,7 @@ export const POST = withApiHandler(
       JOIN logical_resources lr ON lr.id = sm.logical_resource_id
       WHERE lr.asset_id = ${link.asset_id}::uuid
         AND lr.resource_type = 'VIDEO_MANIFEST'
-        AND sm.purpose = 'PUBLIC' AND sm.validation = 'VALID'
+        AND sm.storage_purpose = 'PUBLIC' AND sm.validation_status = 'VALID'
       LIMIT 1
     `;
       if (manifest[0] === undefined)

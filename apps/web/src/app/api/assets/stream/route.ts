@@ -4,6 +4,10 @@ import { ApiError, withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 
+function timestampToIso(value: Date | string): string {
+  return (value instanceof Date ? value : new Date(value)).toISOString();
+}
+
 const activeConnections = new Map<string, number>();
 
 export const GET = withApiHandler(
@@ -54,7 +58,7 @@ export const GET = withApiHandler(
                 id: string;
                 status: string;
                 progress_percent: number;
-                updated_at: Date;
+                updated_at: Date | string;
               }[]
             >`
             SELECT id, status, progress_percent, updated_at
@@ -64,15 +68,15 @@ export const GET = withApiHandler(
             LIMIT 500
           `;
             for (const row of rows) {
-              cursor = row.updated_at;
+              cursor = row.updated_at instanceof Date ? row.updated_at : new Date(row.updated_at);
               controller.enqueue(
                 encoder.encode(
-                  `id: ${row.updated_at.toISOString()}\nevent: asset\ndata: ${JSON.stringify(
+                  `id: ${timestampToIso(row.updated_at)}\nevent: asset\ndata: ${JSON.stringify(
                     {
                       assetId: row.id,
                       status: row.status,
                       progressPercent: row.progress_percent,
-                      updatedAt: row.updated_at.toISOString(),
+                      updatedAt: timestampToIso(row.updated_at),
                     },
                   )}\n\n`,
                 ),
