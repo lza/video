@@ -414,3 +414,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 发现并修复 Asset pagination cursor 经 JS Date 转换丢失 PostgreSQL 微秒精度的问题：游标使用 `created_at::text` 原值编码并用于下一页 tuple comparison；SSE poll 的 cursor 参数显式转 ISO string。新增 microsecond same-millisecond pagination 与 SSE event-stream DB assertions；本轮 Shared CI 待运行。基线 run `53108243097` success。
+
+
+- 最新 WP-04 Shared CI：run `53109414586`，head `1e39edcf40828ab505da05aa754c94c4b6b534d1`，结论 success。Web PostgreSQL integration 30 tests 全部通过；Asset pagination cursor 保留微秒精度，SSE poll 的 Date 参数显式序列化，分页连续性与 SSE event delivery 已验证。

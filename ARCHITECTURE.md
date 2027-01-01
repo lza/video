@@ -1101,3 +1101,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - Pagination cursor 精度修复：Asset list cursor 现在从 PostgreSQL `created_at::text` 保留数据库原始微秒精度，不再经 JS Date 截断；cursor 解码验证后以原始 timestamp string 参与 SQL tuple comparison。SSE poll cursor 显式序列化为 ISO timestamp string，避免 Date 参数传递差异。测试使用同一毫秒内不同微秒的两条记录验证分页连续性，并验证 invalid Last-Event-ID fallback 后实际推送 Asset event；当前提交 CI 待验证。
+
+
+- 最新 Shared CI run `53109414586`（head `1e39edcf40828ab505da05aa754c94c4b6b534d1`）全部通过。Web PostgreSQL integration 30 tests 全部通过（control-plane 17、uploads 5、review-playback 5、outbox 3）。Asset cursor 以 PostgreSQL 原始 timestamp text 保留微秒精度，SSE poll 使用显式 ISO timestamp 参数；同毫秒分页连续性与实际 SSE Asset event 均有 DB-backed assertions。
