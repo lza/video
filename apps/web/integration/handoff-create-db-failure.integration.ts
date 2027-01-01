@@ -23,10 +23,13 @@ describe("Handoff creation database failures", () => {
     );
 
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
+    expect(await response.json()).toMatchObject({
       error: {
         code: "DEPENDENCY_UNAVAILABLE",
         message: "Unable to create handoff ticket",
+        requestId: expect.stringMatching(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+        ),
       },
     });
     expect(writeSql).toHaveBeenCalledTimes(1);
