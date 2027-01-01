@@ -1148,3 +1148,6 @@ Shared CI run 53121994795 passed with 39 Web integration tests, including Outbox
 ## WP-04 Handoff state transition evidence (2027-01-01)
 
 Shared CI run 53122989371 passed the sweeper retention branch suite. The next increment covers expired Handoff claim rejection, status projection for CLAIMED and REVOKED tickets, and rejection of a repeated claim after upload initialization. It awaits CI; GAP-019 remains open.
+
+
+Upload reconciliation finalization failure coverage passed Shared CI run 53124021588: the isolated test forces the DB transaction boundary to reject after a successful object HEAD, verifies exactly one HEAD/read attempt, and confirms the reconciliation result reports failure without completion. Web integration reached 41 passing tests; GAP-019 remains open.
