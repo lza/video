@@ -30,8 +30,11 @@ export const POST = withApiHandler(async (_request, context) => {
   if (manifests[0] === undefined) throw new ApiError(404, "NOT_FOUND", "Review manifest not found");
 
   const grant = await storagePort.createReviewDirectoryGrant({
+    bucketPurpose: "REVIEW",
     assetId,
     objectPrefix: `assets/${assetId}/enc/`,
+    manifestObjectKey: manifests[0].object_key,
+    allowedActions: ["GetObject"],
     expiresInSeconds: 1800,
   });
   const issued = issueOpaqueToken();
@@ -41,8 +44,13 @@ export const POST = withApiHandler(async (_request, context) => {
     VALUES (${uuidv7()}::uuid, ${assetId}::uuid, ${issued.digest}, ${expiresAt})
   \`;
   return NextResponse.json({
-    manifestObject: manifests[0].object_key,
-    directoryGrant: grant,
+    manifestUrl: grant.manifestUrl,
+    directoryGrant: {
+      accessKeyId: grant.accessKeyId,
+      secretAccessKey: grant.secretAccessKey,
+      sessionToken: grant.sessionToken,
+      expiresAt: grant.expiresAt,
+    },
     playbackTicket: issued.token,
     ticketExpiresAt: expiresAt.toISOString(),
   }, {

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { v7 as uuidv7 } from "uuid";
 import { writeSql } from "@video/db";
 import { z } from "zod";
 import { decryptSecret, masterKeyRingFromEnvironment } from "@video/shared/crypto";
