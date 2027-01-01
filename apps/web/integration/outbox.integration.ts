@@ -435,7 +435,12 @@ describe("WP-04 Outbox lease integration", () => {
     const aggregateId = uuidv7();
     await writeSql`
       INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
-      VALUES (${id}::uuid, ${aggregateId}::uuid, 'TEST_OUTBOX_FAILURE_PERSISTENCE', '{}'::jsonb)
+      VALUES (
+        ${id}::uuid,
+        ${aggregateId}::uuid,
+        'TEST_OUTBOX_FAILURE_PERSISTENCE',
+        '{}'::jsonb
+      )
     `;
     createdIds.push(id);
 
@@ -460,13 +465,20 @@ describe("WP-04 Outbox lease integration", () => {
     configureOutboxDispatchPort({
       isReady: () => true,
       async dispatch(event) {
-        if (event.id === id) throw new Error("injected worker dispatch failure");
+        if (event.id === id) {
+          throw new Error("injected worker dispatch failure");
+        }
       },
     });
     try {
       await expect(drainOutboxBatch(100)).rejects.toThrow();
       const retained = await readSql<
-        { status: string; attempts: number; lease_token: string | null; lease_expires_at: Date | string }[]
+        {
+          status: string;
+          attempts: number;
+          lease_token: string | null;
+          lease_expires_at: Date | string;
+        }[]
       >`
         SELECT status, attempts, lease_token, lease_expires_at
         FROM outbox_events WHERE id = ${id}::uuid
@@ -474,18 +486,28 @@ describe("WP-04 Outbox lease integration", () => {
       expect(retained[0]?.status).toBe("PROCESSING");
       expect(retained[0]?.attempts).toBe(1);
       expect(retained[0]?.lease_token).not.toBeNull();
-      expect(new Date(retained[0]!.lease_expires_at).getTime()).toBeGreaterThan(Date.now());
+      expect(
+        new Date(retained[0]!.lease_expires_at).getTime(),
+      ).toBeGreaterThan(Date.now());
     } finally {
       configureOutboxDispatchPort({
         isReady: () => false,
-        async dispatch() { throw new Error("Dispatch is unavailable"); },
+        async dispatch() {
+          throw new Error("Dispatch is unavailable");
+        },
       });
-      await writeSql`DROP TRIGGER IF EXISTS test_reject_outbox_failure_persistence ON outbox_events`;
-      await writeSql`DROP FUNCTION IF EXISTS public.test_reject_outbox_failure_persistence()`;
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_outbox_failure_persistence
+        ON outbox_events
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_outbox_failure_persistence()
+      `;
     }
 
     await writeSql`
-      UPDATE outbox_events SET lease_expires_at = now() - interval '1 second'
+      UPDATE outbox_events
+      SET lease_expires_at = now() - interval '1 second'
       WHERE id = ${id}::uuid
     `;
     const recovered = await claimOutboxBatch(100);
@@ -494,6 +516,7 @@ describe("WP-04 Outbox lease integration", () => {
     expect(event?.attempts).toBe(2);
     expect(await completeOutboxEvent(id, event!.leaseToken)).toBe(true);
   });
+
   it("moves an exhausted event to terminal FAILED state", async () => {
     const id = uuidv7();
     const aggregateId = uuidv7();
