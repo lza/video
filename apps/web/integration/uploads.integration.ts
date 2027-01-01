@@ -878,12 +878,16 @@ describe("WP-04 upload and handoff API integration", () => {
   it("returns idempotent success when concurrent abort requests finalize the same session", async () => {
     const clientRequestId = uuidv7();
     const initializedResponse = await initializeUpload(
-      post("http://localhost/api/uploads/init", {
-        clientRequestId,
-        originalFilename: "concurrent-manual-abort.mp4",
-        mimeType: "video/mp4",
-        byteSize: 1024,
-      }, { "idempotency-key": clientRequestId }),
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "concurrent-manual-abort.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
     );
     expect(initializedResponse.status).toBe(201);
     const initialized = await initializedResponse.json();
@@ -918,10 +922,12 @@ describe("WP-04 upload and handoff API integration", () => {
       uploadSessionId: initialized.uploadSessionId,
       status: "ABORTED",
     });
-    const persisted = await readSql<{
-      session_status: string;
-      asset_status: string;
-    }[]>`
+    const persisted = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+      }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id

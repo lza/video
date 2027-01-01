@@ -733,13 +733,9 @@ export async function abortUpload(input: UploadAbortInput) {
       if (
         current[0]?.session_status === "ABORTED" &&
         current[0]?.asset_status === "ABORTED" &&
-        (
-          handoffTickets.length === 0 ||
-          (
-            handoffTickets.length === 1 &&
-            handoffTickets[0]?.status === "REVOKED"
-          )
-        )
+        (handoffTickets.length === 0 ||
+          (handoffTickets.length === 1 &&
+            handoffTickets[0]?.status === "REVOKED"))
       ) {
         return;
       }
