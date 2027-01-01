@@ -55,11 +55,6 @@ export async function drainOutboxBatch(limit = 20): Promise<OutboxDrainResult> {
   for (const event of events) {
     try {
       await dispatchPort.dispatch(event);
-      if (await completeOutboxEvent(event.id, event.leaseToken)) {
-        delivered += 1;
-      } else {
-        leaseLost += 1;
-      }
     } catch (error) {
       if (
         await failOutboxEvent(
@@ -77,6 +72,13 @@ export async function drainOutboxBatch(limit = 20): Promise<OutboxDrainResult> {
         eventType: event.eventType,
         errorName: error instanceof Error ? error.name : "UnknownError",
       });
+      continue;
+    }
+
+    if (await completeOutboxEvent(event.id, event.leaseToken)) {
+      delivered += 1;
+    } else {
+      leaseLost += 1;
     }
   }
   return {
