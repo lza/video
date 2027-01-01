@@ -39,6 +39,7 @@ class ControlPlaneStoragePort implements StoragePort {
   failHealth = false;
   failArchiveSigning = false;
   failAbort = false;
+  readonly failedAbortUploadIds = new Set<string>();
   failHeadObject = false;
   headObjectExists = false;
   headObjectByteSize = 1024;
@@ -57,7 +58,9 @@ class ControlPlaneStoragePort implements StoragePort {
     return { etag: "etag-complete" };
   }
   async abortMultipart(input: Parameters<StoragePort["abortMultipart"]>[0]) {
-    if (this.failAbort) throw new Error("Multipart abort failed");
+    if (this.failAbort || this.failedAbortUploadIds.has(input.uploadId)) {
+      throw new Error("Multipart abort failed");
+    }
     this.abortedUploadIds.push(input.uploadId);
   }
   async headObject() {
@@ -1256,20 +1259,35 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(reconciledAsset[0]?.status).toBe("TRANSCODING");
 
     const retry = await createExpiredUpload();
-    storage.failAbort = true;
+    const sibling = await createExpiredUpload();
+    const failedUpload = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${retry.uploadSessionId}::uuid
+    `;
+    const failedUploadId = failedUpload[0]?.provider_upload_id;
+    expect(failedUploadId).toBeDefined();
+    storage.failedAbortUploadIds.add(failedUploadId!);
     const failedCleanup = await runSweeper(
       post("http://localhost/api/cron/sweeper"),
     );
     const failedBody = await failedCleanup.json();
-    expect(failedBody.expiredUploadsFound).toBe(1);
-    expect(failedBody.uploadsAborted).toBe(0);
+    expect(failedBody.expiredUploadsFound).toBe(2);
+    expect(failedBody.uploadsAborted).toBe(1);
     expect(failedBody.cleanupFailed).toBe(1);
-    const pending = await readSql<
-      { status: string }[]
-    >`SELECT status FROM upload_sessions WHERE id = ${retry.uploadSessionId}::uuid`;
-    expect(pending[0]?.status).toBe("ABORTING");
+    const pending = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${retry.uploadSessionId}::uuid
+    `;
+    const siblingState = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${sibling.uploadSessionId}::uuid
+    `;
+    expect(pending[0]?.status).toBe(
+      "ABORTING",
+    );
+    expect(siblingState[0]?.status).toBe(
+      "ABORTED",
+    );
 
-    storage.failAbort = false;
+    storage.failedAbortUploadIds.delete(failedUploadId!);
     await writeSql`
       UPDATE upload_sessions
       SET updated_at = now() - interval '3 minutes'
@@ -1279,9 +1297,9 @@ describe("WP-04 remaining control-plane routes", () => {
     const retriedBody = await retried.json();
     expect(retriedBody.uploadsAborted).toBe(1);
     expect(retriedBody.cleanupFailed).toBe(0);
-    const finalState = await readSql<
-      { status: string }[]
-    >`SELECT status FROM upload_sessions WHERE id = ${retry.uploadSessionId}::uuid`;
+    const finalState = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${retry.uploadSessionId}::uuid
+    `;
     expect(finalState[0]?.status).toBe("ABORTED");
   });
 });
