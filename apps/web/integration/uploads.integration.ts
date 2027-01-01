@@ -405,8 +405,7 @@ describe("WP-04 upload and handoff API integration", () => {
       ),
     );
     expect(responses.map((response) => response.status).sort()).toEqual([
-      201,
-      409,
+      201, 409,
     ]);
     const successful = responses.find((response) => response.status === 201);
     expect(successful).toBeDefined();

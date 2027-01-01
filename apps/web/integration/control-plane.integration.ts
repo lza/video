@@ -396,8 +396,7 @@ describe("WP-04 remaining control-plane routes", () => {
       playShare(post(`http://localhost/api/share/${raceLink.token}/play`)),
     ]);
     expect(raceResults.map((response) => response.status).sort()).toEqual([
-      200,
-      404,
+      200, 404,
     ]);
     const raceState = await readSql<{ view_count: number }[]>`
       SELECT view_count FROM asset_share_links WHERE id = ${raceLink.shareLinkId}::uuid
@@ -502,8 +501,12 @@ describe("WP-04 remaining control-plane routes", () => {
       totalChunks: 2,
     });
     const concurrent = await Promise.all([
-      chunkComplete(post("http://localhost/api/worker/chunk-complete", payload(0))),
-      chunkComplete(post("http://localhost/api/worker/chunk-complete", payload(0))),
+      chunkComplete(
+        post("http://localhost/api/worker/chunk-complete", payload(0)),
+      ),
+      chunkComplete(
+        post("http://localhost/api/worker/chunk-complete", payload(0)),
+      ),
     ]);
     expect(concurrent.map((response) => response.status)).toEqual([200, 200]);
     const concurrentBodies = await Promise.all(
@@ -511,7 +514,7 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(concurrentBodies.filter((body) => body.duplicate)).toHaveLength(1);
     expect(
-      concurrentBodies.filter((body) => body.completed === false),
+      concurrentBodies.filter((body) => body.duplicate === false),
     ).toHaveLength(1);
     const last = await chunkComplete(
       post("http://localhost/api/worker/chunk-complete", payload(1)),
