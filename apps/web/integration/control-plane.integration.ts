@@ -1056,9 +1056,7 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(missingAssetResponse.status).toBe(404);
 
-    const segments = await readSql<
-      { job_id: string; status: string }[]
-    >`
+    const segments = await readSql<{ job_id: string; status: string }[]>`
       SELECT job_id, status FROM segments
       WHERE job_id = ANY(${[failedJobId, missingJobId]}::uuid[])
       ORDER BY job_id
