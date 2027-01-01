@@ -260,4 +260,4 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - 新增 PostgreSQL 真实数据库分支：UploadSession 处于 COMPLETING、Asset 已不再处于 UPLOADING 时，Finalizer 返回 409，事务回滚，Session 保持 COMPLETING，且不产生 START_MASTER；源码同时收紧为 Asset 更新必须恰好命中一行，避免不一致状态下重复发出 worker event。
 - 新增 Handoff CLAIMED → CONSUMED 与 UploadSession COMPLETED、Asset TRANSCODING、唯一 START_MASTER 的同事务数据库断言。
 - 新增 Sweeper Provider abort 成功但最终数据库事务失败的故障注入：通过临时 PostgreSQL trigger 拒绝 ABORTING → ABORTED，验证事务回滚后 Session 仍 ABORTING、Asset 仍 UPLOADING；移除 trigger 后下一轮 Sweeper 成功恢复。
-- 上述测试和源码变更等待 Shared CI 验证；GAP-019 保持开放。
+- Shared CI run `53133877703` for head `b86aee8827d050c9209b742006f6cdf7b22d4161` passed all quality gates. Web PostgreSQL/API integration: 51/51 tests across 10 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 and statement/branch/function/line coverage all 100%. The three added PostgreSQL scenarios pass, including rollback and subsequent Sweeper recovery. GAP-019 remains open pending full source-to-test reconciliation.
