@@ -3,12 +3,14 @@ import { writeSql } from "@video/db";
 import { withApiHandler } from "@/server/api";
 import { storagePort } from "@/server/storage-runtime";
 import { reconcileCompletingUploads } from "@/server/uploads";
+import { drainOutboxBatch } from "@/server/outbox-dispatch";
 
 export const dynamic = "force-dynamic";
 
 export const POST = withApiHandler(
   async () => {
     const completing = await reconcileCompletingUploads();
+    const outbox = await drainOutboxBatch();
     const selected = await writeSql.begin(async (tx) => {
       const playback = await tx<{ id: string }[]>`
       DELETE FROM playback_tickets WHERE expires_at <= now() RETURNING id
@@ -110,6 +112,7 @@ export const POST = withApiHandler(
         cleanupFailed,
         completingUploadsReconciled: completing.completed,
         completingUploadFailures: completing.failed,
+        outboxDispatch: outbox,
       },
       {
         headers: {

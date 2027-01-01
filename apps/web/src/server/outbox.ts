@@ -42,8 +42,8 @@ export async function claimOutboxBatch(
       FROM outbox_events
       WHERE status = 'PENDING' AND next_attempt_at <= now()
       ORDER BY next_attempt_at, created_at
-      FOR UPDATE SKIP LOCKED
       LIMIT ${safeLimit}
+      FOR UPDATE SKIP LOCKED
     `;
     if (selected.length === 0) return [];
 
@@ -92,6 +92,19 @@ export async function failOutboxEvent(
         last_error_code = ${errorCode.slice(0, 128)},
         last_error_at = now(),
         lease_token = NULL, lease_expires_at = NULL
+    WHERE id = ${eventId}::uuid AND status = 'PROCESSING'
+      AND lease_token = ${leaseToken}::uuid
+    RETURNING id`;
+  return rows.length === 1;
+}
+
+
+export async function renewOutboxLease(
+  eventId: string,
+  leaseToken: string,
+): Promise<boolean> {
+  const rows = await writeSql`UPDATE outbox_events
+    SET lease_expires_at = now() + (${LEASE_MS}::text || ' milliseconds')::interval
     WHERE id = ${eventId}::uuid AND status = 'PROCESSING'
       AND lease_token = ${leaseToken}::uuid
     RETURNING id`;
