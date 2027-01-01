@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { v7 as uuidv7 } from "uuid";
 import { readSql, writeSql } from "@video/db";
 import { POST as archiveUrl } from "../src/app/api/assets/[id]/archive-url/route";
@@ -34,6 +34,7 @@ if (process.env["DATABASE_POOL_URL"] === undefined) {
 class ControlPlaneStoragePort implements StoragePort {
   readonly archiveKeys: string[] = [];
   healthy = true;
+  failHealth = false;
   failArchiveSigning = false;
   failAbort = false;
   async createMultipart() {
@@ -74,6 +75,7 @@ class ControlPlaneStoragePort implements StoragePort {
     );
   }
   async health() {
+    if (this.failHealth) throw new Error("Storage health check failed");
     return { healthy: this.healthy };
   }
 }
@@ -622,23 +624,50 @@ describe("WP-04 remaining control-plane routes", () => {
     expect((await expired.json()).status).toBe("EXPIRED");
   });
 
-  it("reports degraded health when the injected StoragePort is unavailable", async () => {
-    storage.healthy = false;
-    const response = await systemHealth(
-      new NextRequest("http://localhost/api/system/health"),
-    );
-    expect(response.status).toBe(503);
-    const body = await response.json();
-    expect(body.status).toBe("degraded");
-    expect(body.dependencies).toEqual({
-      database: "ok",
-      storage: "unavailable",
-    });
-    const cached = await systemHealth(
-      new NextRequest("http://localhost/api/system/health"),
-    );
-    expect(cached.status).toBe(503);
-    expect(await cached.json()).toEqual(body);
+  it("reports healthy, degraded and failed storage health with cache semantics", async () => {
+    vi.useFakeTimers();
+    try {
+      storage.healthy = true;
+      const healthy = await systemHealth(
+        new NextRequest("http://localhost/api/system/health"),
+      );
+      expect(healthy.status).toBe(200);
+      const healthyBody = await healthy.json();
+      expect(healthyBody).toEqual({
+        status: "ok",
+        dependencies: { database: "ok", storage: "ok" },
+      });
+
+      storage.healthy = false;
+      const cachedHealthy = await systemHealth(
+        new NextRequest("http://localhost/api/system/health"),
+      );
+      expect(cachedHealthy.status).toBe(200);
+      expect(await cachedHealthy.json()).toEqual(healthyBody);
+
+      await vi.advanceTimersByTimeAsync(30_001);
+      const degraded = await systemHealth(
+        new NextRequest("http://localhost/api/system/health"),
+      );
+      expect(degraded.status).toBe(503);
+      const degradedBody = await degraded.json();
+      expect(degradedBody).toEqual({
+        status: "degraded",
+        dependencies: { database: "ok", storage: "unavailable" },
+      });
+
+      storage.failHealth = true;
+      await vi.advanceTimersByTimeAsync(30_001);
+      const failed = await systemHealth(
+        new NextRequest("http://localhost/api/system/health"),
+      );
+      expect(failed.status).toBe(503);
+      expect(await failed.json()).toEqual(degradedBody);
+    } finally {
+      storage.healthy = true;
+      storage.failHealth = false;
+      vi.useRealTimers();
+    }
   });
 
   it("accepts valid QoE telemetry without changing Asset state", async () => {

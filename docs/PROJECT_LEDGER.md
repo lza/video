@@ -436,3 +436,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 本轮在 `apps/web/integration/uploads.integration.ts` 增加过期 ACTIVE Session、ABORTED 幂等重放、终止幂等键重放及 COMPLETING 对象已存在恢复路径的 PostgreSQL 集成断言。
 - 过期签名/完成请求要求 HTTP 409 且 Session/Asset 状态保持不变；重复 Abort 要求稳定返回 ABORTED；COMPLETING 恢复要求走已存在对象的 HEAD 校验路径并完成状态/Outbox 持久化。
 - 本轮代码与文档变更作为一个完整提交交付；对应 Shared CI 结果待提交后核验。GAP-019 仍开放，不宣称 DB branch 100%。
+
+
+## WP-04 CI 与健康探针分支审计（2027-01-01）
+
+- 上传生命周期补充测试和文档提交 d1c40f809c98654079ec701010a1d528b4dcd448 的 Shared CI run 53117459888 全部通过：格式、lint、typecheck、Drizzle migration、空 PostgreSQL baseline、shared/DB tests、PostgreSQL integration、Web API/upload integration（31 tests）、coverage、audit、license 和 Next build。
+- 随后发现 system health 对 StoragePort.health() 的异常没有降级处理；本轮修复为将该依赖异常视为 storage unavailable，并补充健康状态、30 秒缓存命中/过期及 provider health throw 的集成验证。该变更随当前提交进入 CI，尚待验证。
+- GAP-019 仍开放；本轮新增证据不代表所有 WP-04 数据库分支已达到 100%。

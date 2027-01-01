@@ -1118,3 +1118,8 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 ## WP-04 upload-session branch audit addendum (2027-01-01)
 
 The PostgreSQL integration suite additionally exercises expired ACTIVE session rejection without state mutation, idempotent repeat-abort behavior for ABORTED sessions, conflict on replaying an idempotency key after the upload is terminal, and recovery of a COMPLETING session when the expected source object already exists and passes the byte-size check. These are incremental branch proofs only; they do not establish complete WP-04 database-branch coverage. GAP-019 remains open until the remaining route/service branches are audited and backed by CI evidence.
+
+
+## WP-04 health probe failure handling addendum (2027-01-01)
+
+The system health endpoint now treats a rejected StoragePort health probe as an unavailable dependency and returns the normal degraded 503 representation rather than allowing an unhandled dependency exception to escape. Integration coverage checks healthy output, cache hits, expiry of the 30-second cache, an explicitly unhealthy provider, and a provider health exception. The upload lifecycle branch suite reached 31 passing tests in Shared CI run 53117459888; the health-probe change remains pending its own CI verification.

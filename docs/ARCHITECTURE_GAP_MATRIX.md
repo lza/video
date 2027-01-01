@@ -209,3 +209,8 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - 在原有 PostgreSQL 上传集成套件中补充三类边界验证：过期 ACTIVE Session 的签名/完成请求均返回 409 且数据库仍保持 ACTIVE/UPLOADING，随后显式 Abort 完成清理；ABORTED Session 的重复 Abort 保持幂等，已终止幂等键重放返回 409；COMPLETING Session 在对象已存在且大小正确时通过 HEAD-object 恢复分支完成数据库状态与 START_MASTER Outbox 事件。
 - 这些用例扩展了 upload-session 状态机的 DB-backed HTTP + 状态断言；它们不构成整个 WP-04 所有数据库分支 100% 覆盖的证明。完整分支覆盖仍需以源码逐分支盘点及最终 CI 证据确认。
+
+
+### WP-04 健康探针异常分支审计（2027-01-01）
+
+- 健康检查补充正常、缓存命中、缓存过期后 StoragePort 显式不可用，以及 StoragePort.health() 抛错的 Route Handler 断言；Storage health 检查异常统一降级为 503/degraded，而不向调用方泄漏为未处理的 500。

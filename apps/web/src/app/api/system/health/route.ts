@@ -26,13 +26,18 @@ export const GET = withApiHandler(
     } catch {
       databaseHealthy = false;
     }
-    const storageHealth = await storagePort.health();
-    const healthy = databaseHealthy && storageHealth.healthy;
+    let storageHealthy: boolean;
+    try {
+      storageHealthy = (await storagePort.health()).healthy;
+    } catch {
+      storageHealthy = false;
+    }
+    const healthy = databaseHealthy && storageHealthy;
     const payload = {
       status: healthy ? "ok" : "degraded",
       dependencies: {
         database: databaseHealthy ? "ok" : "unavailable",
-        storage: storageHealth.healthy ? "ok" : "unavailable",
+        storage: storageHealthy ? "ok" : "unavailable",
       },
     };
     cached = { expiresAt: now + 30_000, payload };
