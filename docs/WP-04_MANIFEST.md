@@ -82,3 +82,10 @@
 - After removing the trigger, retry observes the completed source object and finalizes successfully: UploadSession COMPLETED, Asset TRANSCODING, Handoff CONSUMED and exactly one START_MASTER event.
 - Shared CI run `53135401531` for head `dc711cd1fbb782ac0229eaea6b5fe9a338b58eb4` passed every quality gate. Web PostgreSQL/API integration: 55/55 tests across 10 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, security audit, license inventory and Next.js build all passed.
 - GAP-019 remains open pending complete source-to-test reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
+
+
+## 2027-01-01 — Sweeper provider-success / DB-rollback / Handoff-revoke boundary — verified
+
+- Strengthened the existing PostgreSQL Sweeper finalization rollback test to create a real claimed Handoff ticket and record provider multipart abort calls. With a trigger rejecting UploadSession ABORTING → ABORTED, the Sweeper successfully aborts the provider multipart upload but its final DB transaction rolls back: UploadSession remains ABORTING, Asset remains UPLOADING, and the Handoff remains CLAIMED with its claimed Asset reference intact. The test explicitly asserts that the provider abort succeeded before the DB failure.
+- After removing the trigger and making the ABORTING row eligible for retry, a subsequent Sweeper run finishes the DB state transition atomically: UploadSession ABORTED, Asset ABORTED, Handoff REVOKED, and claimed_asset_id retained for the terminal ticket record.
+- Shared CI run 53136331965 for head 34dba92f6a0908bae1c3034338ec5985d45cf031 passed all quality gates, including PostgreSQL integration and Web API/upload integration. The Web API/upload suite remains 55/55 across 10 files; control-plane remains 19 tests because this strengthens an existing scenario rather than adding a new test case. GAP-019 remains open pending full source-to-test branch reconciliation. PR #17 remains Open / Draft; WP-05 is not started.

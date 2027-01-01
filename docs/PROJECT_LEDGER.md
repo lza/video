@@ -656,3 +656,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - After trigger removal, a retry recognizes the completed source object and atomically commits UploadSession COMPLETED, Asset TRANSCODING, Handoff CONSUMED and exactly one START_MASTER event.
 - Shared CI run `53135401531` for head `dc711cd1fbb782ac0229eaea6b5fe9a338b58eb4` passed all quality gates. Web PostgreSQL/API integration: 55/55 tests across 10 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. Format, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, vulnerability audit, license inventory and Next.js build all passed.
 - GAP-019 remains open pending complete source-to-test database branch reconciliation. PR #17 remains Open / Draft; do not merge or start WP-05. API identity/authentication/authorization/audit remain deferred to future 3A integration.
+
+
+## WP-04 Sweeper provider success followed by DB rollback — verified 2027-01-01
+
+- Strengthened the Sweeper cleanup failure-injection integration test to include a claimed Handoff ticket and explicit provider-abort evidence. The provider abort succeeds first; a PostgreSQL trigger then rejects the UploadSession ABORTING → ABORTED update, causing the final DB transaction to roll back. Assertions verify UploadSession ABORTING, Asset UPLOADING, Handoff CLAIMED, and claimed_asset_id preserved.
+- After trigger removal and retry eligibility, the Sweeper completes the terminal transition to UploadSession ABORTED, Asset ABORTED and Handoff REVOKED, preserving the claimed Asset reference. This confirms the external abort may be repeated safely while the DB cleanup remains retryable.
+- Shared CI run 53136331965 for head 34dba92f6a0908bae1c3034338ec5985d45cf031 passed every quality gate. Web API/upload PostgreSQL integration remains 55/55 across 10 files; the existing control-plane test was strengthened without increasing the test count. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, security audit, license inventory and Next.js build passed.
+- GAP-019 remains open pending complete source-to-test DB branch reconciliation. PR #17 remains Open / Draft; do not merge or start WP-05. API identity/authentication/authorization/audit remain deferred to future 3A integration.
