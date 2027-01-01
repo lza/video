@@ -356,6 +356,22 @@ async function finalizeCompletedUpload(session: {
 }): Promise<{ assetId: string; status: "TRANSCODING"; jobId: string }> {
   const jobId = uuidv7();
   const finalizedJobId = await writeSql.begin(async (tx) => {
+    const handoffTickets = await tx<{ id: string; status: string }[]>`
+      SELECT id, status FROM mobile_handoff_tickets
+      WHERE claimed_asset_id = ${session.asset_id}::uuid
+      FOR UPDATE
+    `;
+    if (
+      handoffTickets.length > 1 ||
+      handoffTickets.some((ticket) => ticket.status !== "CLAIMED")
+    ) {
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Handoff ticket state changed during upload completion",
+      );
+    }
+
     const completed = await tx<{ id: string }[]>`
       UPDATE upload_sessions
       SET status = 'COMPLETED', completed_at = now(), updated_at = now()
@@ -418,10 +434,20 @@ async function finalizeCompletedUpload(session: {
           rawFileSize: Number(session.expected_byte_size),
         })}::jsonb)
     `;
-    await tx`
-      UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
-      WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
-    `;
+    if (handoffTickets.length === 1) {
+      const consumed = await tx<{ id: string }[]>`
+        UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
+        WHERE id = ${handoffTickets[0]!.id}::uuid AND status = 'CLAIMED'
+        RETURNING id
+      `;
+      if (consumed.length !== 1) {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Handoff ticket state changed during upload completion",
+        );
+      }
+    }
     return jobId;
   });
   return {

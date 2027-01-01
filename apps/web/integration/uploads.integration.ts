@@ -1472,6 +1472,99 @@ describe("WP-04 upload and handoff API integration", () => {
     });
   });
 
+  it("rolls back upload completion when its claimed Handoff ticket is no longer CLAIMED", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post("http://localhost/api/uploads/init", {
+        clientRequestId,
+        originalFilename: "handoff-consume-state-conflict.mp4",
+        mimeType: "video/mp4",
+        byteSize: 1024,
+        handoffToken: handoff.token,
+      }, { "idempotency-key": clientRequestId }),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const providerRows = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const providerUpload = storage.uploads.get(providerRows[0]!.provider_upload_id);
+    expect(providerUpload).toBeDefined();
+    providerUpload!.completed = true;
+
+    await writeSql`
+      UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+      WHERE id = ${handoff.ticketId}::uuid AND status = 'CLAIMED'
+    `;
+    const failed = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(failed.status).toBe(409);
+    expect((await failed.json()).error.code).toBe("CONFLICT");
+    const rolledBack = await readSql<{
+      session_status: string;
+      asset_status: string;
+      ticket_status: string;
+      event_count: number;
+    }[]>`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        h.status AS ticket_status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(rolledBack[0]).toEqual({
+      session_status: "COMPLETING",
+      asset_status: "UPLOADING",
+      ticket_status: "REVOKED",
+      event_count: 0,
+    });
+
+    await writeSql`
+      UPDATE mobile_handoff_tickets SET status = 'CLAIMED'
+      WHERE id = ${handoff.ticketId}::uuid AND status = 'REVOKED'
+    `;
+    const recovered = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(recovered.status).toBe(200);
+    const completed = await readSql<{
+      session_status: string;
+      asset_status: string;
+      ticket_status: string;
+      event_count: number;
+    }[]>`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        h.status AS ticket_status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(completed[0]).toEqual({
+      session_status: "COMPLETED",
+      asset_status: "TRANSCODING",
+      ticket_status: "CONSUMED",
+      event_count: 1,
+    });
+  });
   it("consumes a claimed Handoff ticket atomically with upload completion", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
