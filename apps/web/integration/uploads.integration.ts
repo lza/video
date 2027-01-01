@@ -401,6 +401,7 @@ describe("WP-04 upload and handoff API integration", () => {
     `;
     expect(events[0]?.count).toBe(1);
   });
+
   it(
     "rolls back completion when the Asset is no longer UPLOADING",
     async () => {
