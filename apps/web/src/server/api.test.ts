@@ -22,6 +22,8 @@ describe("API handler boundary", () => {
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("x-request-id")).toBe("req-test-01");
+    expect(response.headers.get("x-app-version")).not.toBeNull();
+    expect(response.headers.get("traceparent")).toMatch(/^00-/);
     expect(await response.json()).toEqual({ value: 7 });
   });
 
@@ -101,14 +103,22 @@ describe("API handler boundary", () => {
   it("applies process-local rate limits", async () => {
     const handler = withApiHandler(
       async () => Response.json({ accepted: true }),
-      { rateLimit: { limit: 1, windowMs: 60_000 } },
+      {
+        rateLimit: {
+          limit: 60,
+          windowMs: 60_000,
+          burst: { limit: 1, windowMs: 10_000 },
+        },
+      },
     );
     const makeRequest = () =>
       new NextRequest("http://localhost/api/test", {
         headers: { "x-forwarded-for": "198.51.100.77" },
       });
     expect((await handler(makeRequest())).status).toBe(200);
-    expect((await handler(makeRequest())).status).toBe(429);
+    const limited = await handler(makeRequest());
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
   });
 
   it("maps explicit business errors without leaking unexpected exception details", async () => {
