@@ -62,6 +62,33 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+      - name: Temporary Prettier diagnostic (remove before merge)
+        run: |
+          git fetch origin main --depth=1
+          git diff --name-only -z origin/main...HEAD | grep -zE '\\.(ts|tsx|js|mjs|json|md|yml|yaml)      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Check Drizzle migration history
+        run: pnpm db:check
+      - name: Apply baseline migration to empty PostgreSQL
+        run: pnpm db:migrate
+      - name: Shared contracts and security runtime tests
+        run: pnpm test:shared
+      - name: Database package unit tests
+        run: pnpm test:db
+      - name: PostgreSQL integration tests
+        run: pnpm test:db:integration
+      - name: Unit tests and coverage
+        run: pnpm test
+      - name: Dependency vulnerability audit
+        run: pnpm security:audit
+      - name: Production license inventory
+        run: pnpm security:licenses
+      - name: Build Next.js application
+        run: pnpm build
+ | xargs -0 -r pnpm exec prettier --write
+          git diff --binary
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
