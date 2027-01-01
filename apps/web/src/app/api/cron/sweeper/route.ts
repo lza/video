@@ -39,7 +39,7 @@ export const POST = withApiHandler(
     `;
       const handoff = await tx<{ id: string }[]>`
       DELETE FROM mobile_handoff_tickets
-      WHERE expires_at <= now() AND status IN ('ACTIVE', 'REVOKED')
+      WHERE expires_at <= now() AND status IN ('ACTIVE', 'REVOKED', 'CONSUMED')
       RETURNING id
     `;
       const expired = await tx<

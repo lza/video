@@ -809,12 +809,14 @@ describe("WP-04 remaining control-plane routes", () => {
 
     const activeHandoffId = uuidv7();
     const revokedHandoffId = uuidv7();
+    const consumedHandoffId = uuidv7();
     const claimedHandoffId = uuidv7();
     await writeSql`
       INSERT INTO mobile_handoff_tickets (id, token_digest, status, expires_at)
       VALUES
         (${activeHandoffId}::uuid, ${uuidv7().replaceAll("-", "").repeat(2)}, 'ACTIVE', now() - interval '1 minute'),
         (${revokedHandoffId}::uuid, ${uuidv7().replaceAll("-", "").repeat(2)}, 'REVOKED', now() - interval '1 minute'),
+        (${consumedHandoffId}::uuid, ${uuidv7().replaceAll("-", "").repeat(2)}, 'CONSUMED', now() - interval '1 minute'),
         (${claimedHandoffId}::uuid, ${uuidv7().replaceAll("-", "").repeat(2)}, 'CLAIMED', now() - interval '1 minute')
     `;
 
@@ -848,7 +850,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.playbackTicketsDeleted).toBeGreaterThanOrEqual(1);
-    expect(body.handoffTicketsDeleted).toBeGreaterThanOrEqual(2);
+    expect(body.handoffTicketsDeleted).toBeGreaterThanOrEqual(3);
     expect(body.outboxEventsArchived).toBeGreaterThanOrEqual(2);
 
     const playback = await readSql<{ id: string }[]>`
@@ -859,7 +861,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(playback.map((row) => row.id)).toEqual([retainedPlaybackId]);
     const handoff = await readSql<{ id: string }[]>`
       SELECT id FROM mobile_handoff_tickets
-      WHERE id = ANY(${[activeHandoffId, revokedHandoffId, claimedHandoffId]}::uuid[])
+      WHERE id = ANY(${[activeHandoffId, revokedHandoffId, consumedHandoffId, claimedHandoffId]}::uuid[])
       ORDER BY id
     `;
     expect(handoff.map((row) => row.id)).toEqual([claimedHandoffId]);

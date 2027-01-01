@@ -267,3 +267,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - 在 completion 已取得 provider parts、尚未执行 ACTIVE → COMPLETING 条件更新的窗口暂停请求；Manual Abort 抢先提交 ABORTED 后，completion 必须返回 409，且不得执行 multipart completion 或产生 START_MASTER。
 - PostgreSQL 集成测试同时断言 UploadSession=ABORTED、Asset=ABORTED、Outbox START_MASTER=0。该用例当前仅为源码/测试增量，必须由当前提交 CI 通过后才可记为验收证据；GAP-019 仍开放。
+
+
+### WP-04 Handoff terminal-ticket retention reconciliation — pending CI
+
+- Source audit identified expired `CONSUMED` Handoff tickets were excluded from Sweeper deletion despite being terminal. The Sweeper predicate and PostgreSQL integration test now cover deletion of expired ACTIVE/REVOKED/CONSUMED tickets and preservation of expired CLAIMED tickets.
+- Pending current-head CI. This closes only the identified retention branch if CI passes; GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.

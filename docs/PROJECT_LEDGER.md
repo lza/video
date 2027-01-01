@@ -809,3 +809,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - Test hardening: the race assertion now checks the exact provider multipart upload associated with the tested UploadSession, avoiding contamination from completed uploads created by earlier cases in the shared in-memory StoragePort fixture.
+
+
+## WP-04 Sweeper terminal Handoff retention correction — pending CI
+
+- A source-to-test audit found expired `CONSUMED` Handoff tickets were not included in the Sweeper cleanup predicate. Since CONSUMED is terminal and no longer protects an in-flight upload, this left an unbounded retention branch.
+- Sweeper cleanup now includes expired `CONSUMED` tickets, while retaining the existing rule that expired `CLAIMED` tickets are preserved. The PostgreSQL integration fixture now includes all four statuses and asserts deletion of ACTIVE/REVOKED/CONSUMED with CLAIMED retained.
+- CI verification is pending for the current commit. GAP-019 remains open; WP-05 remains blocked; PR #17 remains Open / Draft.

@@ -234,3 +234,10 @@
 
 
 - Test hardening: the race assertion now checks the exact provider multipart upload associated with the tested UploadSession, avoiding contamination from completed uploads created by earlier cases in the shared in-memory StoragePort fixture.
+
+
+## 2027-01-01 — Sweeper expired CONSUMED Handoff retention gap — pending CI
+
+- Source-to-test reconciliation found that the Sweeper deleted expired `ACTIVE` and `REVOKED` Handoff tickets while intentionally preserving `CLAIMED`, but omitted expired `CONSUMED` tickets. A consumed ticket is already terminal and no longer participates in upload coordination, so retaining it indefinitely was an unbounded database-retention gap.
+- Expanded the expired-ticket deletion predicate to include `CONSUMED`. Extended the PostgreSQL Sweeper integration case to assert expired ACTIVE/REVOKED/CONSUMED rows are deleted while an expired CLAIMED row remains. This is a static/CI DB test; it does not assert real runtime scheduling or cloud Lifecycle behavior.
+- Current implementation and test changes are pending the Shared CI run for this commit. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
