@@ -938,7 +938,7 @@ describe("WP-04 remaining control-plane routes", () => {
       CREATE OR REPLACE FUNCTION public.test_reject_sweeper_archive()
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
-        IF NEW.id = '${outboxId}'::uuid THEN
+        IF NEW.event_type = 'TEST_SWEEPER_ARCHIVE_ROLLBACK' THEN
           RAISE EXCEPTION 'injected Sweeper archive failure';
         END IF;
         RETURN NEW;
@@ -992,9 +992,7 @@ describe("WP-04 remaining control-plane routes", () => {
       `;
     }
 
-    const retried = await runSweeper(
-      post("http://localhost/api/cron/sweeper"),
-    );
+    const retried = await runSweeper(post("http://localhost/api/cron/sweeper"));
     expect(retried.status).toBe(200);
     const recovered = await readSql<
       {
