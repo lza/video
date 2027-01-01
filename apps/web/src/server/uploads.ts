@@ -217,7 +217,8 @@ export async function initializeUpload(
         uploadId: providerUploadId,
       });
     } catch {
-      // The sweeper reconciles orphaned multipart uploads by session metadata.
+      // No UploadSession exists to sweep; the bucket's 24-hour incomplete-multipart
+      // lifecycle rule is the fallback for a failed compensation.
     }
     if (error instanceof ApiError) throw error;
     throw new ApiError(
