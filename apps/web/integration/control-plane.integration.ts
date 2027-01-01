@@ -874,7 +874,9 @@ describe("WP-04 remaining control-plane routes", () => {
   });
 
   it("keeps ABORTING after Sweeper finalization rolls back and retries", async () => {
-    const handoffResponse = await createHandoff(post("http://localhost/api/handoff/create", {}));
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
     expect(handoffResponse.status).toBe(201);
     const handoff = await handoffResponse.json();
     const abortedBefore = storage.abortedUploadIds.length;
@@ -923,7 +925,12 @@ describe("WP-04 remaining control-plane routes", () => {
       expect(failed.status).toBe(200);
       expect((await failed.json()).cleanupFailed).toBe(1);
       const rolledBack = await readSql<
-        { session_status: string; asset_status: string; handoff_status: string; claimed_asset_id: string | null }[]
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+          claimed_asset_id: string | null;
+        }[]
       >`
           SELECT s.status AS session_status, a.status AS asset_status,
             h.status AS handoff_status, h.claimed_asset_id
@@ -956,7 +963,12 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(retried.status).toBe(200);
     expect((await retried.json()).uploadsAborted).toBe(1);
     const recovered = await readSql<
-      { session_status: string; asset_status: string; handoff_status: string; claimed_asset_id: string | null }[]
+      {
+        session_status: string;
+        asset_status: string;
+        handoff_status: string;
+        claimed_asset_id: string | null;
+      }[]
     >`
         SELECT s.status AS session_status, a.status AS asset_status,
           h.status AS handoff_status, h.claimed_asset_id
