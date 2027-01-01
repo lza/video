@@ -220,6 +220,37 @@ export async function initializeUpload(
       // No UploadSession exists to sweep; the bucket's 24-hour incomplete-multipart
       // lifecycle rule is the fallback for a failed compensation.
     }
+    try {
+      const raced = await readSql<
+        {
+          asset_id: string;
+          upload_session_id: string;
+          expires_at: Date;
+          part_size_bytes: string;
+          expected_part_count: number;
+        }[]
+      >`
+        SELECT a.id AS asset_id, s.id AS upload_session_id, s.expires_at,
+               s.part_size_bytes, s.expected_part_count
+        FROM media_assets a
+        JOIN upload_sessions s ON s.asset_id = a.id
+        WHERE a.client_request_id = ${input.clientRequestId}::uuid
+          AND a.status = 'UPLOADING' AND s.status = 'ACTIVE'
+        ORDER BY s.created_at DESC
+        LIMIT 1
+      `;
+      if (raced[0] !== undefined) {
+        return {
+          assetId: raced[0].asset_id,
+          uploadSessionId: raced[0].upload_session_id,
+          expiresAt: timestampToIso(raced[0].expires_at),
+          partSizeBytes: Number(raced[0].part_size_bytes),
+          expectedPartCount: raced[0].expected_part_count,
+        };
+      }
+    } catch {
+      // Preserve the original persistence failure when the fallback read also fails.
+    }
     if (error instanceof ApiError) throw error;
     throw new ApiError(
       409,

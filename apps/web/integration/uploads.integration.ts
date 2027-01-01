@@ -30,6 +30,7 @@ class TestStoragePort implements StoragePort {
   readonly signedParts: { expectedPartBytes: number; contentType: string }[] =
     [];
   failCreateMultipart = false;
+  beforeCreateMultipart: (() => Promise<void>) | undefined = undefined;
   failSignUploadPart = false;
   failListParts = false;
   failCompleteMultipart = false;
@@ -47,6 +48,9 @@ class TestStoragePort implements StoragePort {
     readonly contentType: string;
   }): Promise<{ uploadId: string }> {
     if (this.failCreateMultipart) throw new Error("Create multipart failed");
+    if (this.beforeCreateMultipart !== undefined) {
+      await this.beforeCreateMultipart();
+    }
     const uploadId = uuidv7();
     this.uploads.set(uploadId, {
       objectKey: input.objectKey,
@@ -937,6 +941,51 @@ describe("WP-04 upload and handoff API integration", () => {
       session_status: "ABORTED",
       asset_status: "ABORTED",
     });
+  });
+  it("replays the winning upload session when identical initialization requests race", async () => {
+    const clientRequestId = uuidv7();
+    let arrivals = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    storage.beforeCreateMultipart = async () => {
+      arrivals += 1;
+      if (arrivals === 2) release();
+      await gate;
+    };
+    const makeRequest = () =>
+      initializeUpload(
+        post("http://localhost/api/uploads/init", {
+          clientRequestId,
+          originalFilename: "concurrent-idempotent-init.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        }, { "idempotency-key": clientRequestId }),
+      );
+    const [first, second] = await Promise.all([makeRequest(), makeRequest()]);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    const [firstBody, secondBody] = await Promise.all([
+      first.json(),
+      second.json(),
+    ]);
+    expect(secondBody).toEqual(firstBody);
+    const persisted = await readSql<{
+      asset_count: number;
+      session_count: number;
+    }[]>`
+      SELECT
+        (SELECT count(*)::int FROM media_assets WHERE client_request_id = ${clientRequestId}::uuid) AS asset_count,
+        (SELECT count(*)::int FROM upload_sessions WHERE asset_id = (SELECT id FROM media_assets WHERE client_request_id = ${clientRequestId}::uuid)) AS session_count
+    `;
+    expect(persisted[0]).toEqual({ asset_count: 1, session_count: 1 });
+    const providerUploads = [...storage.uploads.values()].filter(
+      (upload) => upload.objectKey.includes(firstBody.assetId),
+    );
+    expect(providerUploads).toHaveLength(2);
+    expect(providerUploads.filter((upload) => upload.aborted)).toHaveLength(1);
+    expect(providerUploads.filter((upload) => !upload.aborted)).toHaveLength(1);
   });
   it("rolls back manual abort when its claimed Handoff ticket is no longer CLAIMED", async () => {
     const handoffResponse = await createHandoff(
