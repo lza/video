@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readSql } from "@video/db";
+import { safeLogger } from "@video/shared/logger";
 import { ApiError, withApiHandler } from "@/server/api";
 import { digestOpaqueToken } from "@/server/tokens";
 
@@ -26,12 +27,24 @@ export const GET = withApiHandler(
     } catch {
       throw new ApiError(404, "NOT_FOUND", "Handoff ticket not found");
     }
-    const rows = await readSql<{ status: string; expires_at: Date }[]>`
-    SELECT status, expires_at
-    FROM mobile_handoff_tickets
-    WHERE token_digest = ${digest}
-    LIMIT 1
-  `;
+    let rows: { status: string; expires_at: Date }[];
+    try {
+      rows = await readSql<{ status: string; expires_at: Date }[]>`
+        SELECT status, expires_at
+        FROM mobile_handoff_tickets
+        WHERE token_digest = ${digest}
+        LIMIT 1
+      `;
+    } catch (error) {
+      safeLogger.error("handoff.claim.persistence_read_failed", {
+        error: error instanceof Error ? error : new Error("Unknown error"),
+      });
+      throw new ApiError(
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+        "Unable to validate handoff ticket",
+      );
+    }
     const ticket = rows[0];
     if (
       ticket === undefined ||
