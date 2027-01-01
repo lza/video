@@ -194,3 +194,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid query / unknown session 的错误分支测试；本轮 Shared CI 待运行。
+
+
+- 最新验证：Shared CI run `53110256031` success；Web PostgreSQL integration 30 tests 全部通过。Malformed token、revoked share、upload status invalid query / missing session 的错误分支已验证。

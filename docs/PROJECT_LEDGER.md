@@ -420,3 +420,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 基线 Shared CI run `53109609341` success。补充 malformed token、revoked share、upload status 400/404 分支的 PostgreSQL integration assertions；当前扩展提交 CI 待运行。
+
+
+- 最新 WP-04 Shared CI：run `53110256031`，head `0adfe6fa24b5bc7a31751ee1e392edbc0ca4e0d7`，结论 success。Web PostgreSQL integration 30 tests 全部通过；malformed Handoff/Share token、revoked ShareLink、Upload status invalid/missing session 均有 HTTP + DB assertions。format、lint、typecheck、Drizzle baseline/migrations、所有测试、coverage、security audit、license 与 Next build 全部通过。

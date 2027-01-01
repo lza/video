@@ -1107,3 +1107,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 基线 Shared CI run `53109609341`（head `a522a5dd3cce9ea758aad9c75a174b93fff3e667`）success。新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid query / missing session 的 HTTP + DB 断言；当前扩展待 CI 验证。
+
+
+- 最新 Shared CI run `53110256031`（head `0adfe6fa24b5bc7a31751ee1e392edbc0ca4e0d7`）全部通过。Web PostgreSQL integration 30 tests 全部通过；新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid/missing session 分支已通过。所有质量门禁、审计、许可检查及 Next build 全绿。
