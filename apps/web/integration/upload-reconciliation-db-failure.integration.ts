@@ -41,6 +41,7 @@ describe("COMPLETING upload reconciliation database failures", () => {
     });
 
     expect(readSql).toHaveBeenCalledTimes(1);
+    expect(storagePort.headObject).toHaveBeenCalledTimes(1);
     expect(storagePort.headObject).toHaveBeenCalledWith({
       bucketPurpose: "SOURCE",
       objectKey: "source/test.mp4",
