@@ -38,29 +38,34 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } {
   }
 }
 
-export const GET = withApiHandler(async (_request, context) => {
-  const parsed = assetListQuerySchema.safeParse(
-    Object.fromEntries(context.url.searchParams.entries()),
-  );
-  if (!parsed.success) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Invalid query parameters");
-  }
-  const limit = parsed.data.limit ?? 20;
-  const cursor =
-    parsed.data.cursor === undefined ? undefined : decodeCursor(parsed.data.cursor);
-  const rows = await readSql<{
-    id: string;
-    status: (typeof statuses)[number];
-    original_filename: string;
-    mime_type: string;
-    byte_size: string;
-    duration_ms: string | null;
-    progress_percent: number;
-    failure_stage: string | null;
-    created_at: Date;
-    updated_at: Date;
-    published_at: Date | null;
-  }[]>`
+export const GET = withApiHandler(
+  async (_request, context) => {
+    const parsed = assetListQuerySchema.safeParse(
+      Object.fromEntries(context.url.searchParams.entries()),
+    );
+    if (!parsed.success) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Invalid query parameters");
+    }
+    const limit = parsed.data.limit ?? 20;
+    const cursor =
+      parsed.data.cursor === undefined
+        ? undefined
+        : decodeCursor(parsed.data.cursor);
+    const rows = await readSql<
+      {
+        id: string;
+        status: (typeof statuses)[number];
+        original_filename: string;
+        mime_type: string;
+        byte_size: string;
+        duration_ms: string | null;
+        progress_percent: number;
+        failure_stage: string | null;
+        created_at: Date;
+        updated_at: Date;
+        published_at: Date | null;
+      }[]
+    >`
     SELECT id, status, original_filename, mime_type, byte_size,
            duration_ms, progress_percent, failure_stage, created_at,
            updated_at, published_at
@@ -74,33 +79,44 @@ export const GET = withApiHandler(async (_request, context) => {
     ORDER BY created_at DESC, id DESC
     LIMIT ${limit + 1}
   `;
-  const hasMore = rows.length > limit;
-  const selected = rows.slice(0, limit);
-  const items = selected.map((row) => ({
-    id: row.id,
-    status: row.status,
-    originalFilename: row.original_filename,
-    mimeType: row.mime_type,
-    byteSize: Number(row.byte_size),
-    durationMs: row.duration_ms === null ? null : Number(row.duration_ms),
-    progressPercent: row.progress_percent,
-    failureStage: row.failure_stage,
-    createdAt: row.created_at.toISOString(),
-    updatedAt: row.updated_at.toISOString(),
-    publishedAt: row.published_at?.toISOString() ?? null,
-    videoTracks: [],
-    audioTracks: [],
-    subtitleTracks: [],
-    sprites: [],
-  }));
-  const last = selected.at(-1);
-  const nextCursor =
-    hasMore && last !== undefined
-      ? Buffer.from(
-          JSON.stringify({ createdAt: last.created_at.toISOString(), id: last.id }),
-        ).toString("base64url")
-      : null;
-  return NextResponse.json({ items, nextCursor }, {
-    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-  });
-}, { rateLimit: { limit: 600, windowMs: 60_000 } });
+    const hasMore = rows.length > limit;
+    const selected = rows.slice(0, limit);
+    const items = selected.map((row) => ({
+      id: row.id,
+      status: row.status,
+      originalFilename: row.original_filename,
+      mimeType: row.mime_type,
+      byteSize: Number(row.byte_size),
+      durationMs: row.duration_ms === null ? null : Number(row.duration_ms),
+      progressPercent: row.progress_percent,
+      failureStage: row.failure_stage,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+      publishedAt: row.published_at?.toISOString() ?? null,
+      videoTracks: [],
+      audioTracks: [],
+      subtitleTracks: [],
+      sprites: [],
+    }));
+    const last = selected.at(-1);
+    const nextCursor =
+      hasMore && last !== undefined
+        ? Buffer.from(
+            JSON.stringify({
+              createdAt: last.created_at.toISOString(),
+              id: last.id,
+            }),
+          ).toString("base64url")
+        : null;
+    return NextResponse.json(
+      { items, nextCursor },
+      {
+        headers: {
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
+  },
+  { rateLimit: { limit: 600, windowMs: 60_000 } },
+);

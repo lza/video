@@ -6,91 +6,111 @@ export const dynamic = "force-dynamic";
 
 const activeConnections = new Map<string, number>();
 
-export const GET = withApiHandler(async (request: NextRequest) => {
-  const client = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const current = activeConnections.get(client) ?? 0;
-  if (current >= 300) throw new ApiError(429, "RATE_LIMITED", "SSE connection limit reached");
-  activeConnections.set(client, current + 1);
+export const GET = withApiHandler(
+  async (request: NextRequest) => {
+    const client =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "unknown";
+    const current = activeConnections.get(client) ?? 0;
+    if (current >= 300)
+      throw new ApiError(429, "RATE_LIMITED", "SSE connection limit reached");
+    activeConnections.set(client, current + 1);
 
-  const lastEventId = request.headers.get("last-event-id");
-  let cursor = lastEventId === null ? new Date(0) : new Date(lastEventId);
-  if (Number.isNaN(cursor.getTime())) cursor = new Date(0);
+    const lastEventId = request.headers.get("last-event-id");
+    let cursor = lastEventId === null ? new Date(0) : new Date(lastEventId);
+    if (Number.isNaN(cursor.getTime())) cursor = new Date(0);
 
-  let released = false;
-  const releaseConnection = () => {
-    if (released) return;
-    released = true;
-    activeConnections.set(client, Math.max(0, (activeConnections.get(client) ?? 1) - 1));
-  };
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const encoder = new TextEncoder();
-      let closed = false;
-      let polling = false;
-      const close = () => {
-        if (closed) return;
-        closed = true;
-        clearInterval(timer);
-        releaseConnection();
-        try {
-          controller.close();
-        } catch {
-          // The client may have disconnected while a poll was in flight.
-        }
-      };
-      const poll = async () => {
-        if (closed || polling) return;
-        polling = true;
-        try {
-          const rows = await readSql<{
-            id: string;
-            status: string;
-            progress_percent: number;
-            updated_at: Date;
-          }[]>`
+    let released = false;
+    const releaseConnection = () => {
+      if (released) return;
+      released = true;
+      activeConnections.set(
+        client,
+        Math.max(0, (activeConnections.get(client) ?? 1) - 1),
+      );
+    };
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoder = new TextEncoder();
+        let closed = false;
+        let polling = false;
+        const close = () => {
+          if (closed) return;
+          closed = true;
+          clearInterval(timer);
+          releaseConnection();
+          try {
+            controller.close();
+          } catch {
+            // The client may have disconnected while a poll was in flight.
+          }
+        };
+        const poll = async () => {
+          if (closed || polling) return;
+          polling = true;
+          try {
+            const rows = await readSql<
+              {
+                id: string;
+                status: string;
+                progress_percent: number;
+                updated_at: Date;
+              }[]
+            >`
             SELECT id, status, progress_percent, updated_at
             FROM media_assets
             WHERE updated_at > ${cursor}
             ORDER BY updated_at, id
             LIMIT 500
           `;
-          for (const row of rows) {
-            cursor = row.updated_at;
-            controller.enqueue(encoder.encode(
-              `id: ${row.updated_at.toISOString()}\nevent: asset\ndata: ${JSON.stringify({
-                assetId: row.id,
-                status: row.status,
-                progressPercent: row.progress_percent,
-                updatedAt: row.updated_at.toISOString(),
-              })}\n\n`,
-            ));
+            for (const row of rows) {
+              cursor = row.updated_at;
+              controller.enqueue(
+                encoder.encode(
+                  `id: ${row.updated_at.toISOString()}\nevent: asset\ndata: ${JSON.stringify(
+                    {
+                      assetId: row.id,
+                      status: row.status,
+                      progressPercent: row.progress_percent,
+                      updatedAt: row.updated_at.toISOString(),
+                    },
+                  )}\n\n`,
+                ),
+              );
+            }
+            if (rows.length === 0)
+              controller.enqueue(encoder.encode(": keep-alive\n\n"));
+          } catch {
+            if (!closed) {
+              controller.enqueue(
+                encoder.encode(
+                  'event: error\ndata: {"code":"DEPENDENCY_UNAVAILABLE"}\n\n',
+                ),
+              );
+            }
+          } finally {
+            polling = false;
           }
-          if (rows.length === 0) controller.enqueue(encoder.encode(": keep-alive\n\n"));
-        } catch {
-          if (!closed) {
-            controller.enqueue(encoder.encode("event: error\ndata: {\"code\":\"DEPENDENCY_UNAVAILABLE\"}\n\n"));
-          }
-        } finally {
-          polling = false;
-        }
-      };
-      const timer = setInterval(() => void poll(), 5_000);
-      request.signal.addEventListener("abort", close, { once: true });
-      controller.enqueue(encoder.encode(": connected\n\n"));
-      void poll();
-    },
-    cancel() {
-      releaseConnection();
-    },
-  });
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-cache, no-store, private",
-      connection: "keep-alive",
-      "x-accel-buffering": "no",
-      "x-content-type-options": "nosniff",
-    },
-  });
-}, { rateLimit: { limit: 600, windowMs: 60_000 } });
+        };
+        const timer = setInterval(() => void poll(), 5_000);
+        request.signal.addEventListener("abort", close, { once: true });
+        controller.enqueue(encoder.encode(": connected\n\n"));
+        void poll();
+      },
+      cancel() {
+        releaseConnection();
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-store, private",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  },
+  { rateLimit: { limit: 600, windowMs: 60_000 } },
+);
