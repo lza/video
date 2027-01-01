@@ -14,18 +14,28 @@ const statuses = [
   "PUBLISHED",
 ] as const;
 
-export const GET = withApiHandler(async () => {
-  const rows = await readSql<{ status: (typeof statuses)[number]; count: number }[]>`
+export const GET = withApiHandler(
+  async () => {
+    const rows = await readSql<
+      { status: (typeof statuses)[number]; count: number }[]
+    >`
     SELECT status, count(*)::int AS count
     FROM media_assets
     GROUP BY status
   `;
-  const counts = Object.fromEntries(statuses.map((status) => [status, 0])) as Record<
-    (typeof statuses)[number],
-    number
-  >;
-  for (const row of rows) counts[row.status] = row.count;
-  return NextResponse.json({ counts }, {
-    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-  });
-}, { rateLimit: { limit: 600, windowMs: 60_000 } });
+    const counts = Object.fromEntries(
+      statuses.map((status) => [status, 0]),
+    ) as Record<(typeof statuses)[number], number>;
+    for (const row of rows) counts[row.status] = row.count;
+    return NextResponse.json(
+      { counts },
+      {
+        headers: {
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
+  },
+  { rateLimit: { limit: 600, windowMs: 60_000 } },
+);
