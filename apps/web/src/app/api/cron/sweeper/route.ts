@@ -92,7 +92,9 @@ export const POST = withApiHandler(
             handoffTickets.length > 1 ||
             handoffTickets.some((ticket) => ticket.status !== "CLAIMED")
           ) {
-            throw new Error("Handoff ticket state changed during Sweeper cleanup");
+            throw new Error(
+              "Handoff ticket state changed during Sweeper cleanup",
+            );
           }
           const finalizedSession = await tx<{ id: string }[]>`
             UPDATE upload_sessions
@@ -120,7 +122,9 @@ export const POST = withApiHandler(
               RETURNING id
             `;
             if (revoked.length !== 1) {
-              throw new Error("Handoff ticket state changed during Sweeper cleanup");
+              throw new Error(
+                "Handoff ticket state changed during Sweeper cleanup",
+              );
             }
           }
         });

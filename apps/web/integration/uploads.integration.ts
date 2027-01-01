@@ -901,11 +901,13 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     expect(failed.status).toBe(409);
     expect((await failed.json()).error.code).toBe("CONFLICT");
-    const retained = await readSql<{
-      session_status: string;
-      asset_status: string;
-      ticket_status: string;
-    }[]>`
+    const retained = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        ticket_status: string;
+      }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status, h.status AS ticket_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
@@ -927,11 +929,13 @@ describe("WP-04 upload and handoff API integration", () => {
       }),
     );
     expect(recovered.status).toBe(200);
-    const completed = await readSql<{
-      session_status: string;
-      asset_status: string;
-      ticket_status: string;
-    }[]>`
+    const completed = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        ticket_status: string;
+      }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status, h.status AS ticket_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id

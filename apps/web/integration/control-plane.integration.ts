@@ -1239,14 +1239,16 @@ describe("WP-04 remaining control-plane routes", () => {
       UPDATE mobile_handoff_tickets SET status = 'REVOKED'
       WHERE id = ${handoff.ticketId}::uuid AND status = 'CLAIMED'
     `;
-    const failed = await runSweeper(post('http://localhost/api/cron/sweeper'));
+    const failed = await runSweeper(post("http://localhost/api/cron/sweeper"));
     const failedBody = await failed.json();
     expect(failedBody.cleanupFailed).toBe(1);
-    const retained = await readSql<{
-      session_status: string;
-      asset_status: string;
-      ticket_status: string;
-    }[]>`
+    const retained = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        ticket_status: string;
+      }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status, h.status AS ticket_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
@@ -1266,15 +1268,19 @@ describe("WP-04 remaining control-plane routes", () => {
       UPDATE upload_sessions SET updated_at = now() - interval '3 minutes'
       WHERE id = ${initialized.uploadSessionId}::uuid
     `;
-    const recovered = await runSweeper(post('http://localhost/api/cron/sweeper'));
+    const recovered = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
     const recoveredBody = await recovered.json();
     expect(recoveredBody.uploadsAborted).toBe(1);
     expect(recoveredBody.cleanupFailed).toBe(0);
-    const completed = await readSql<{
-      session_status: string;
-      asset_status: string;
-      ticket_status: string;
-    }[]>`
+    const completed = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        ticket_status: string;
+      }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status, h.status AS ticket_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
