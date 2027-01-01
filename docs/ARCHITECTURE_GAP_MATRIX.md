@@ -170,3 +170,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 并发验证结果：ShareLink maxViews=1 两个并发播放仅一个成功；同一 Worker chunk 的并发 callback 仅一个首次接受、另一个 duplicate；同一 Handoff token 的并发 Upload 初始化仅一个成功 claim。Shared CI run `53106954704` success。SSE connection ceiling 与并发 abort release 仍未关闭。
+
+
+- SSE consumer cancel cleanup 已修正并加入 reconnect integration test；timer 清理、abort listener 移除与 connection counter release 统一走幂等 close。300 concurrent connections ceiling 压力测试仍待完成；本轮 Shared CI 待运行。

@@ -184,6 +184,24 @@ describe("WP-04 remaining control-plane routes", () => {
     await reader!.cancel();
   });
 
+  it("releases SSE resources on consumer cancel and permits reconnect", async () => {
+    const headers = {
+      "x-forwarded-for": "198.51.100.77",
+      "last-event-id": "not-a-timestamp",
+    };
+    const first = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", { headers }),
+    );
+    expect(first.status).toBe(200);
+    await first.body?.cancel();
+
+    const second = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", { headers }),
+    );
+    expect(second.status).toBe(200);
+    await second.body?.cancel();
+  });
+
   it("signs only a validated archive mapping and rejects missing tracks", async () => {
     const assetId = await createAsset("REVIEW_READY");
     const logicalTrackId = uuidv7();

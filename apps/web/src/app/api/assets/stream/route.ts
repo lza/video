@@ -33,6 +33,7 @@ export const GET = withApiHandler(
         Math.max(0, (activeConnections.get(client) ?? 1) - 1),
       );
     };
+    let cancelStream = () => releaseConnection();
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         const encoder = new TextEncoder();
@@ -43,6 +44,7 @@ export const GET = withApiHandler(
           closed = true;
           clearInterval(timer);
           releaseConnection();
+          request.signal.removeEventListener("abort", close);
           try {
             controller.close();
           } catch {
@@ -67,7 +69,9 @@ export const GET = withApiHandler(
             ORDER BY updated_at, id
             LIMIT 500
           `;
+            if (closed) return;
             for (const row of rows) {
+              if (closed) return;
               cursor =
                 row.updated_at instanceof Date
                   ? row.updated_at
@@ -100,12 +104,13 @@ export const GET = withApiHandler(
           }
         };
         const timer = setInterval(() => void poll(), 5_000);
+        cancelStream = close;
         request.signal.addEventListener("abort", close, { once: true });
         controller.enqueue(encoder.encode(": connected\n\n"));
         void poll();
       },
       cancel() {
-        releaseConnection();
+        cancelStream();
       },
     });
     return new Response(stream, {

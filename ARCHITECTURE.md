@@ -1080,3 +1080,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 最新 Shared CI run `53106954704`（head `f4ec2a9f699da3440eee368aa2d176f2f1432b81`）全部通过。Web PostgreSQL integration 共 27 tests；ShareLink maxViews 并发消费、Worker chunk 并发幂等、Handoff token 并发单次 claim 均通过数据库结果断言。SSE connection ceiling / abort under concurrent clients 仍待单独验收。
+
+
+- SSE stream 生命周期修复：消费者主动 cancel 时执行与 request abort 相同的 close/cleanup，清除 interval、移除 abort listener 并幂等释放连接计数；轮询完成后若 stream 已关闭则不再 enqueue。新增 consumer cancel + 同 IP reconnect 集成断言；300-connection ceiling 的压力边界仍待验收。
