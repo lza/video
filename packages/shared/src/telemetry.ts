@@ -46,7 +46,8 @@ export function childTraceParent(parent: string, sampled?: boolean): string {
   if (parsed === null) {
     throw new TypeError("Parent trace context is invalid");
   }
-  const flags = sampled === undefined ? parsed.traceFlags : sampled ? "01" : "00";
+  const flags =
+    sampled === undefined ? parsed.traceFlags : sampled ? "01" : "00";
   return `00-${parsed.traceId}-${randomBytes(8).toString("hex")}-${flags}`;
 }
 
@@ -56,8 +57,10 @@ export function getTraceParent(
   const value =
     headers instanceof Headers
       ? headers.get("traceparent")
-      : headers.traceparent ?? headers.Traceparent;
-  return value !== undefined && value !== null && parseTraceParent(value) !== null
+      : (headers["traceparent"] ?? headers["Traceparent"]);
+  return value !== undefined &&
+    value !== null &&
+    parseTraceParent(value) !== null
     ? value
     : null;
 }

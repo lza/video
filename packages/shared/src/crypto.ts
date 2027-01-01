@@ -9,17 +9,20 @@ export interface MasterKeyRing {
 export function masterKeyRingFromEnvironment(
   environment: Pick<
     AppEnvironment,
-    "MASTER_KEY_CURRENT_VERSION" | "MASTER_KEY_V1" | "MASTER_KEY_V2" | "MASTER_KEY_V3"
+    | "MASTER_KEY_CURRENT_VERSION"
+    | "MASTER_KEY_V1"
+    | "MASTER_KEY_V2"
+    | "MASTER_KEY_V3"
   >,
 ): MasterKeyRing {
   const keys: Record<string, Uint8Array> = {
     v1: Buffer.from(environment.MASTER_KEY_V1, "hex"),
   };
   if (environment.MASTER_KEY_V2 !== undefined) {
-    keys.v2 = Buffer.from(environment.MASTER_KEY_V2, "hex");
+    keys["v2"] = Buffer.from(environment.MASTER_KEY_V2, "hex");
   }
   if (environment.MASTER_KEY_V3 !== undefined) {
-    keys.v3 = Buffer.from(environment.MASTER_KEY_V3, "hex");
+    keys["v3"] = Buffer.from(environment.MASTER_KEY_V3, "hex");
   }
   const ring: MasterKeyRing = {
     currentVersion: environment.MASTER_KEY_CURRENT_VERSION,
@@ -37,21 +40,29 @@ export interface EncryptedEnvelope {
 }
 
 const versionPattern = /^v[1-9][0-9]*$/;
-const envelopePattern = /^(v[1-9][0-9]*):([a-f0-9]{24}):([a-f0-9]{32}):((?:[a-f0-9]{2})*)$/i;
+const envelopePattern =
+  /^(v[1-9][0-9]*):([a-f0-9]{24}):([a-f0-9]{32}):((?:[a-f0-9]{2})*)$/i;
 
 function validateKeyRing(ring: MasterKeyRing): void {
   const versions = Object.keys(ring.keys);
   if (versions.length === 0 || versions.length > 3) {
-    throw new TypeError("Key ring must contain between one and three active keys");
+    throw new TypeError(
+      "Key ring must contain between one and three active keys",
+    );
   }
-  if (!versionPattern.test(ring.currentVersion) || ring.keys[ring.currentVersion] === undefined) {
+  if (
+    !versionPattern.test(ring.currentVersion) ||
+    ring.keys[ring.currentVersion] === undefined
+  ) {
     throw new TypeError("Current key version is not present in the key ring");
   }
 
   const fingerprints = new Set<string>();
   for (const [version, key] of Object.entries(ring.keys)) {
     if (!versionPattern.test(version) || key.byteLength !== 32) {
-      throw new TypeError("Each key-ring entry must be a versioned 32-byte key");
+      throw new TypeError(
+        "Each key-ring entry must be a versioned 32-byte key",
+      );
     }
     const fingerprint = Buffer.from(key).toString("hex");
     if (fingerprints.has(fingerprint)) {
@@ -89,10 +100,7 @@ export function encryptSecret(
   }
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", Buffer.from(key), iv);
-  const ciphertext = Buffer.concat([
-    cipher.update(plaintext),
-    cipher.final(),
-  ]);
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   const tag = cipher.getAuthTag();
   return [
     ring.currentVersion,
@@ -102,10 +110,7 @@ export function encryptSecret(
   ].join(":");
 }
 
-export function decryptSecret(
-  envelope: string,
-  ring: MasterKeyRing,
-): Buffer {
+export function decryptSecret(envelope: string, ring: MasterKeyRing): Buffer {
   validateKeyRing(ring);
   const parsed = parseEncryptedEnvelope(envelope);
   const key = ring.keys[parsed.version];

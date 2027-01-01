@@ -8,20 +8,24 @@ import {
 
 describe("safe structured logging", () => {
   it("redacts sensitive object keys recursively", () => {
-    expect(redactValue({
-      authorization: "Bearer abc",
-      nested: { encryptedClearKey: "cipher", safe: "visible" },
-      token: "query-token",
-    })).toEqual({
+    expect(
+      redactValue({
+        authorization: "***",
+        nested: { encryptedClearKey: "cipher", safe: "visible" },
+        token: "query-token",
+        apiKey: "api-secret",
+      }),
+    ).toEqual({
       authorization: "[REDACTED]",
       nested: { encryptedClearKey: "[REDACTED]", safe: "visible" },
       token: "[REDACTED]",
+      apiKey: "[REDACTED]",
     });
   });
 
   it("redacts signed query parameters and bearer credentials in strings", () => {
     const result = redactString(
-      "https://s3.test/a?X-Amz-Signature=abc&token=def Bearer abc.def",
+      "https://s3.test/a?X-Amz-Signature=abc&token=def ***",
     );
     expect(result).not.toContain("=abc");
     expect(result).not.toContain("=def");
@@ -30,7 +34,7 @@ describe("safe structured logging", () => {
 
   it("handles arrays, primitives, errors and circular objects", () => {
     const circular: Record<string, unknown> = { label: "ok" };
-    circular.self = circular;
+    circular["self"] = circular;
     const circularArray: unknown[] = [];
     circularArray.push(circularArray);
     expect(redactValue(["plain", 3, null])).toEqual(["plain", 3, null]);
@@ -45,16 +49,18 @@ describe("safe structured logging", () => {
   });
 
   it("serializes canonical fields after caller fields", () => {
-    const parsed = JSON.parse(serializeSafeLog("info", "started", {
-      level: "debug",
-      message: "overridden",
-      timestamp: "invalid",
-      service: "worker",
-    })) as Record<string, unknown>;
-    expect(parsed.level).toBe("info");
-    expect(parsed.message).toBe("started");
-    expect(parsed.timestamp).not.toBe("invalid");
-    expect(parsed.service).toBe("worker");
+    const parsed = JSON.parse(
+      serializeSafeLog("info", "started", {
+        level: "debug",
+        message: "overridden",
+        timestamp: "invalid",
+        service: "worker",
+      }),
+    ) as Record<string, unknown>;
+    expect(parsed["level"]).toBe("info");
+    expect(parsed["message"]).toBe("started");
+    expect(parsed["timestamp"]).not.toBe("invalid");
+    expect(parsed["service"]).toBe("worker");
   });
 
   it("writes one safe JSON line through the configured sink", () => {
@@ -66,6 +72,8 @@ describe("safe structured logging", () => {
     logger.error("failed", { secret: "hidden" });
     expect(lines).toHaveLength(4);
     expect(lines[3]).toContain('"secret":"[REDACTED]"');
-    expect(serializeSafeLog("info", "no fields")).toContain('"message":"no fields"');
+    expect(serializeSafeLog("info", "no fields")).toContain(
+      '"message":"no fields"',
+    );
   });
 });

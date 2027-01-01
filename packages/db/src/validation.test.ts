@@ -7,6 +7,7 @@ describe("safe Asset projection", () => {
       "byteSize",
       "createdAt",
       "durationMs",
+      "failureStage",
       "id",
       "mimeType",
       "originalFilename",
@@ -26,17 +27,20 @@ describe("safe Asset projection", () => {
   });
 
   it("validates a safe selected Asset record", () => {
-    expect(selectSafeAssetSchema.safeParse({
-      id: "018f0f4e-7b2c-7abc-8def-0123456789ab",
-      status: "UPLOADING",
-      originalFilename: "source.mp4",
-      mimeType: "video/mp4",
-      byteSize: 1024,
-      durationMs: null,
-      progressPercent: 0,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      publishedAt: null,
-    }).success).toBe(true);
+    expect(
+      selectSafeAssetSchema.safeParse({
+        id: "018f0f4e-7b2c-7abc-8def-0123456789ab",
+        status: "UPLOADING",
+        originalFilename: "source.mp4",
+        mimeType: "video/mp4",
+        byteSize: 1024,
+        durationMs: null,
+        progressPercent: 0,
+        failureStage: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        publishedAt: null,
+      }).success,
+    ).toBe(true);
   });
 });

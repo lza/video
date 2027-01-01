@@ -66,9 +66,7 @@ export function publicAssetObjectKey(
 ): string {
   const root = publicAssetRoot(assetId);
   const parts = relativePath.split("/");
-  if (
-    parts.some((part) => !segmentPattern.test(part))
-  ) {
+  if (parts.some((part) => !segmentPattern.test(part))) {
     throw new TypeError("relativePath contains an unsafe path segment");
   }
   return `${root}/${parts.join("/")}`;

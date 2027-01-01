@@ -23,23 +23,32 @@ const masterKeySchema = z
 export const environmentSchema = z
   .object({
     APP_ENV: z.enum(["development", "staging", "production"]),
-    DATABASE_POOL_URL: z.url().refine(
-      (value) => value.startsWith("postgres://") || value.startsWith("postgresql://"),
-      "DATABASE_POOL_URL must use PostgreSQL",
-    ),
+    DATABASE_POOL_URL: z
+      .url()
+      .refine(
+        (value) =>
+          value.startsWith("postgres://") || value.startsWith("postgresql://"),
+        "DATABASE_POOL_URL must use PostgreSQL",
+      ),
     DATABASE_READ_POOL_URL: z
       .url()
       .refine(
-        (value) => value.startsWith("postgres://") || value.startsWith("postgresql://"),
+        (value) =>
+          value.startsWith("postgres://") || value.startsWith("postgresql://"),
         "DATABASE_READ_POOL_URL must use PostgreSQL",
       )
       .optional(),
     S3_REGION: z.string().min(1),
-    S3_ENDPOINT: z.url().refine((value) => {
-      if (value.startsWith("https://")) return true;
-      if (!value.startsWith("http://")) return false;
-      return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(value).hostname);
-    }, "S3_ENDPOINT must use HTTPS except for local development endpoints").optional(),
+    S3_ENDPOINT: z
+      .url()
+      .refine((value) => {
+        if (value.startsWith("https://")) return true;
+        if (!value.startsWith("http://")) return false;
+        return ["localhost", "127.0.0.1", "[::1]"].includes(
+          new URL(value).hostname,
+        );
+      }, "S3_ENDPOINT must use HTTPS except for local development endpoints")
+      .optional(),
     S3_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
     S3_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
     PRIVATE_REVIEW_BUCKET: bucketNameSchema,
@@ -56,7 +65,10 @@ export const environmentSchema = z
     READ_ONLY_MODE: booleanFromEnvironment,
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     OPS_WEBHOOK_URL: httpsUrlSchema.optional(),
-    NEXT_PUBLIC_BUILD_SHA: z.string().regex(/^[a-f0-9]{7,40}$/i).optional(),
+    NEXT_PUBLIC_BUILD_SHA: z
+      .string()
+      .regex(/^[a-f0-9]{7,40}$/i)
+      .optional(),
   })
   .superRefine((value, context) => {
     const hasAccessKey = value.S3_ACCESS_KEY_ID !== undefined;
@@ -66,7 +78,8 @@ export const environmentSchema = z
       context.addIssue({
         code: "custom",
         path: ["S3_ACCESS_KEY_ID"],
-        message: "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be supplied together",
+        message:
+          "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be supplied together",
       });
     }
 
@@ -83,6 +96,17 @@ export const environmentSchema = z
       });
     }
 
+    if (
+      value.BACKUP_PRIVATE_BUCKET !== undefined &&
+      [value.PRIVATE_REVIEW_BUCKET, value.PUBLIC_CDN_BUCKET].includes(value.BACKUP_PRIVATE_BUCKET)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["BACKUP_PRIVATE_BUCKET"],
+        message: "Backup private bucket must differ from primary buckets",
+      });
+    }
+
     if (value.PRIVATE_REVIEW_BUCKET === value.PUBLIC_CDN_BUCKET) {
       context.addIssue({
         code: "custom",
@@ -91,11 +115,15 @@ export const environmentSchema = z
       });
     }
 
-    if (value.STORAGE_FAILOVER_MODE && value.BACKUP_PRIVATE_BUCKET === undefined) {
+    if (
+      value.STORAGE_FAILOVER_MODE &&
+      value.BACKUP_PRIVATE_BUCKET === undefined
+    ) {
       context.addIssue({
         code: "custom",
         path: ["BACKUP_PRIVATE_BUCKET"],
-        message: "BACKUP_PRIVATE_BUCKET is required when storage failover is enabled",
+        message:
+          "BACKUP_PRIVATE_BUCKET is required when storage failover is enabled",
       });
     }
 
@@ -137,8 +165,12 @@ export const environmentSchema = z
 
     const configuredKeys = new Map<string, string>([
       ["v1", value.MASTER_KEY_V1],
-      ...(value.MASTER_KEY_V2 === undefined ? [] : [["v2", value.MASTER_KEY_V2] as const]),
-      ...(value.MASTER_KEY_V3 === undefined ? [] : [["v3", value.MASTER_KEY_V3] as const]),
+      ...(value.MASTER_KEY_V2 === undefined
+        ? []
+        : [["v2", value.MASTER_KEY_V2] as const]),
+      ...(value.MASTER_KEY_V3 === undefined
+        ? []
+        : [["v3", value.MASTER_KEY_V3] as const]),
     ]);
 
     if (!configuredKeys.has(value.MASTER_KEY_CURRENT_VERSION)) {
@@ -149,7 +181,11 @@ export const environmentSchema = z
       });
     }
 
-    const placeholderKeys = new Set(["0".repeat(64), "1".repeat(64), "0123456789abcdef".repeat(4)]);
+    const placeholderKeys = new Set([
+      "0".repeat(64),
+      "1".repeat(64),
+      "0123456789abcdef".repeat(4),
+    ]);
     for (const [version, key] of configuredKeys) {
       if (placeholderKeys.has(key)) {
         context.addIssue({

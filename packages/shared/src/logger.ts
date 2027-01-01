@@ -3,7 +3,7 @@ export type LogFields = Readonly<Record<string, unknown>>;
 export type LogSink = (line: string) => void;
 
 const sensitiveKeyPattern =
-  /^(authorization|proxy-authorization|cookie|set-cookie|secret|.*secret.*|password|passwd|token|.*token.*|ticket|.*ticket.*|clear.?key|encrypted.?clear.?key|access.?key.?id|session.?key|private.?key)$/i;
+  /^(authorization|proxy-authorization|cookie|set-cookie|secret|.*secret.*|password|passwd|api.?key|.*api.?key.*|token|.*token.*|ticket|.*ticket.*|clear.?key|encrypted.?clear.?key|access.?key.?id|session.?key|private.?key)$/i;
 const signedQueryPattern =
   /([?&](?:X-Amz-Signature|X-Amz-Security-Token|q-signature|token|signature)=)[^&#\s]*/gi;
 const bearerPattern = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
@@ -11,10 +11,14 @@ const bearerPattern = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
 export function redactString(value: string): string {
   return value
     .replace(signedQueryPattern, "$1[REDACTED]")
-    .replace(bearerPattern, "Bearer [REDACTED]");
+    .replace(bearerPattern, "***");
 }
 
-export function redactValue(value: unknown, key = "", seen = new WeakSet<object>()): unknown {
+export function redactValue(
+  value: unknown,
+  key = "",
+  seen = new WeakSet<object>(),
+): unknown {
   if (sensitiveKeyPattern.test(key)) {
     return "[REDACTED]";
   }
@@ -68,14 +72,22 @@ export function serializeSafeLog(
 export function createSafeLogger(
   sink: LogSink = (line) => process.stdout.write(`${line}\n`),
 ) {
-  const write = (level: LogLevel, message: string, fields?: LogFields): void => {
+  const write = (
+    level: LogLevel,
+    message: string,
+    fields?: LogFields,
+  ): void => {
     sink(serializeSafeLog(level, message, fields));
   };
   return {
-    debug: (message: string, fields?: LogFields) => write("debug", message, fields),
-    info: (message: string, fields?: LogFields) => write("info", message, fields),
-    warn: (message: string, fields?: LogFields) => write("warn", message, fields),
-    error: (message: string, fields?: LogFields) => write("error", message, fields),
+    debug: (message: string, fields?: LogFields) =>
+      write("debug", message, fields),
+    info: (message: string, fields?: LogFields) =>
+      write("info", message, fields),
+    warn: (message: string, fields?: LogFields) =>
+      write("warn", message, fields),
+    error: (message: string, fields?: LogFields) =>
+      write("error", message, fields),
   };
 }
 
