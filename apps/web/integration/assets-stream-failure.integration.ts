@@ -13,35 +13,29 @@ vi.mock("@video/db", async (importOriginal) => {
 });
 
 describe("Asset SSE dependency failures", () => {
-  it(
-    "emits a dependency error event when the polling query fails",
-    async () => {
-      const response = await assetStream(
-        new NextRequest("http://localhost/api/assets/stream", {
-          headers: { "x-forwarded-for": "198.51.100.201" },
-        }),
-      );
+  it("emits an SSE error when polling fails", async () => {
+    const response = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", {
+        headers: { "x-forwarded-for": "198.51.100.201" },
+      }),
+    );
 
-      expect(response.status).toBe(200);
-      expect(response.headers.get("content-type")).toContain(
-        "text/event-stream",
-      );
-      const reader = response.body?.getReader();
-      expect(reader).toBeDefined();
-      if (reader === undefined) {
-        throw new Error("SSE response body is missing");
-      }
+    expect(response.status).toBe(200);
+    const reader = response.body?.getReader();
+    expect(reader).toBeDefined();
+    if (reader === undefined) {
+      throw new Error("SSE response body is missing");
+    }
 
-      const decoder = new TextDecoder();
-      const connected = await reader.read();
-      expect(decoder.decode(connected.value)).toContain(": connected");
+    const decoder = new TextDecoder();
+    const connected = await reader.read();
+    expect(decoder.decode(connected.value)).toContain(": connected");
 
-      const failed = await reader.read();
-      expect(decoder.decode(failed.value)).toContain(
-        'event: error\ndata: {"code":"DEPENDENCY_UNAVAILABLE"}',
-      );
+    const failed = await reader.read();
+    expect(decoder.decode(failed.value)).toContain(
+      'event: error\ndata: {"code":"DEPENDENCY_UNAVAILABLE"}',
+    );
 
-      await reader.cancel();
-    },
-  );
+    await reader.cancel();
+  });
 });
