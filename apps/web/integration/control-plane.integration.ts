@@ -533,9 +533,7 @@ describe("WP-04 remaining control-plane routes", () => {
   });
 
   it("reconciles expired uploads and retries failed storage cleanup", async () => {
-    const empty = await runSweeper(
-      post("http://localhost/api/cron/sweeper"),
-    );
+    const empty = await runSweeper(post("http://localhost/api/cron/sweeper"));
     expect(empty.status).toBe(200);
     const emptyBody = await empty.json();
     expect(emptyBody.outboxDispatch).toEqual({
@@ -572,9 +570,7 @@ describe("WP-04 remaining control-plane routes", () => {
     }
 
     const successful = await createExpiredUpload();
-    const aborted = await runSweeper(
-      post("http://localhost/api/cron/sweeper"),
-    );
+    const aborted = await runSweeper(post("http://localhost/api/cron/sweeper"));
     const abortedBody = await aborted.json();
     expect(abortedBody.expiredUploadsFound).toBe(1);
     expect(abortedBody.uploadsAborted).toBe(1);
@@ -608,9 +604,7 @@ describe("WP-04 remaining control-plane routes", () => {
       SET updated_at = now() - interval '3 minutes'
       WHERE id = ${retry.uploadSessionId}::uuid
     `;
-    const retried = await runSweeper(
-      post("http://localhost/api/cron/sweeper"),
-    );
+    const retried = await runSweeper(post("http://localhost/api/cron/sweeper"));
     const retriedBody = await retried.json();
     expect(retriedBody.uploadsAborted).toBe(1);
     expect(retriedBody.cleanupFailed).toBe(0);
