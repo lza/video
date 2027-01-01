@@ -318,9 +318,9 @@ describe("WP-04 Outbox lease integration", () => {
       expect(new Date(rolledBack[0]!.lease_expires_at).getTime()).toBeLessThan(
         Date.now(),
       );
-      expect(new Date(rolledBack[0]!.next_attempt_at).getTime()).toBeGreaterThan(
-        Date.now(),
-      );
+      expect(
+        new Date(rolledBack[0]!.next_attempt_at).getTime(),
+      ).toBeGreaterThan(Date.now());
     } finally {
       await writeSql`
         DROP TRIGGER IF EXISTS test_reject_outbox_claim ON outbox_events
