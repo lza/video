@@ -17,31 +17,31 @@ export async function claimOutboxBatch(limit = 20): Promise<readonly ClaimedOutb
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   const leaseToken = uuidv7();
   return writeSql.begin(async (tx) => {
-    const lock = await tx<{ acquired: boolean }[]>\`SELECT pg_try_advisory_xact_lock(900001) AS acquired\`;
+    const lock = await tx<{ acquired: boolean }[]>`SELECT pg_try_advisory_xact_lock(900001) AS acquired`;
     if (lock[0]?.acquired !== true) return [];
 
-    await tx\`UPDATE outbox_events
+    await tx`UPDATE outbox_events
       SET status = 'PENDING', lease_token = NULL, lease_expires_at = NULL,
           next_attempt_at = now()
-      WHERE status = 'PROCESSING' AND lease_expires_at <= now()\`;
+      WHERE status = 'PROCESSING' AND lease_expires_at <= now()`;
 
-    const selected = await tx<{ id: string; aggregate_id: string; event_type: string; payload: Record<string, unknown>; attempts: number }[]>\`
+    const selected = await tx<{ id: string; aggregate_id: string; event_type: string; payload: Record<string, unknown>; attempts: number }[]>`
       SELECT id, aggregate_id, event_type, payload, attempts
       FROM outbox_events
       WHERE status = 'PENDING' AND next_attempt_at <= now()
       ORDER BY next_attempt_at, created_at
       FOR UPDATE SKIP LOCKED
       LIMIT ${safeLimit}
-    \`;
+    `;
     if (selected.length === 0) return [];
 
     const ids = selected.map((event) => event.id);
-    await tx\`UPDATE outbox_events
+    await tx`UPDATE outbox_events
       SET status = 'PROCESSING',
           attempts = attempts + 1,
           lease_token = ${leaseToken}::uuid,
           lease_expires_at = now() + (${LEASE_MS}::text || ' milliseconds')::interval
-      WHERE id = ANY(${ids}::uuid[])\`;
+      WHERE id = ANY(${ids}::uuid[])`;
 
     return selected.map((event) => ({
       id: event.id,
@@ -58,12 +58,12 @@ export async function completeOutboxEvent(
   eventId: string,
   leaseToken: string,
 ): Promise<boolean> {
-  const rows = await writeSql\`UPDATE outbox_events
+  const rows = await writeSql`UPDATE outbox_events
     SET status = 'COMPLETED', processed_at = now(),
         lease_token = NULL, lease_expires_at = NULL
     WHERE id = ${eventId}::uuid AND status = 'PROCESSING'
       AND lease_token = ${leaseToken}::uuid
-    RETURNING id\`;
+    RETURNING id`;
   return rows.length === 1;
 }
 
@@ -72,7 +72,7 @@ export async function failOutboxEvent(
   leaseToken: string,
   errorCode: string,
 ): Promise<boolean> {
-  const rows = await writeSql\`UPDATE outbox_events
+  const rows = await writeSql`UPDATE outbox_events
     SET status = CASE WHEN attempts >= ${MAX_ATTEMPTS} THEN 'FAILED'::outbox_status ELSE 'PENDING'::outbox_status END,
         next_attempt_at = CASE WHEN attempts >= ${MAX_ATTEMPTS} THEN next_attempt_at ELSE
           now() + ((LEAST(900000, 5000 * power(2, GREATEST(0, attempts - 1))) *
@@ -82,6 +82,6 @@ export async function failOutboxEvent(
         lease_token = NULL, lease_expires_at = NULL
     WHERE id = ${eventId}::uuid AND status = 'PROCESSING'
       AND lease_token = ${leaseToken}::uuid
-    RETURNING id\`;
+    RETURNING id`;
   return rows.length === 1;
 }

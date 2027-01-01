@@ -55,15 +55,15 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
     throw new ApiError(400, "VALIDATION_ERROR", "Unsupported video MIME type");
   }
 
-  const existing = await readSql<{ id: string; status: string }[]>\`
+  const existing = await readSql<{ id: string; status: string }[]>`
     SELECT id, status FROM media_assets WHERE client_request_id = ${input.clientRequestId}::uuid LIMIT 1
-  \`;
+  `;
   if (existing[0] !== undefined) {
-    const session = await readSql<{ id: string; expires_at: Date; part_size_bytes: string; expected_part_count: number }[]>\`
+    const session = await readSql<{ id: string; expires_at: Date; part_size_bytes: string; expected_part_count: number }[]>`
       SELECT id, expires_at, part_size_bytes, expected_part_count
       FROM upload_sessions WHERE asset_id = ${existing[0].id}::uuid AND status = 'ACTIVE'
       ORDER BY created_at DESC LIMIT 1
-    \`;
+    `;
     if (existing[0].status !== "UPLOADING" || session[0] === undefined) {
       throw new ApiError(409, "CONFLICT", "Idempotency key is already associated with a non-active upload");
     }
@@ -100,36 +100,36 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
     await writeSql.begin(async (tx) => {
       if (input.handoffToken !== undefined) {
         const digest = digestOpaqueToken(input.handoffToken);
-        const claimed = await tx<{ id: string }[]>\`
+        const claimed = await tx<{ id: string }[]>`
           UPDATE mobile_handoff_tickets
           SET status = 'CLAIMED', claimed_asset_id = ${assetId}::uuid
           WHERE token_digest = ${digest}
             AND status = 'ACTIVE' AND expires_at > now()
             AND claimed_asset_id IS NULL
           RETURNING id
-        \`;
+        `;
         if (claimed.length !== 1) {
           throw new ApiError(409, "CONFLICT", "Handoff ticket is expired or already claimed");
         }
       }
 
-      await tx\`
+      await tx`
         INSERT INTO media_assets
           (id, client_request_id, status, original_filename, mime_type, byte_size, source_sha256)
         VALUES
           (${assetId}::uuid, ${input.clientRequestId}::uuid, 'UPLOADING',
            ${input.originalFilename.split(/[\\\\/]/).at(-1) ?? input.originalFilename},
            ${input.mimeType}, ${input.byteSize}, ${input.sourceSha256 ?? null})
-      \`;
-      await tx\`
+      `;
+      await tx`
         INSERT INTO source_resources
           (id, asset_id, source_kind, object_key, original_filename, mime_type, byte_size, sha256)
         VALUES
           (${sourceResourceId}::uuid, ${assetId}::uuid, 'VIDEO',
            ${objectKey}, ${input.originalFilename}, ${input.mimeType},
            ${input.byteSize}, ${input.sourceSha256 ?? null})
-      \`;
-      await tx\`
+      `;
+      await tx`
         INSERT INTO upload_sessions
           (id, asset_id, source_resource_id, object_key, provider_upload_id,
            status, part_size_bytes, expected_byte_size, expected_part_count, expires_at)
@@ -137,7 +137,7 @@ export async function initializeUpload(input: UploadInitInput, idempotencyKey: s
           (${uploadSessionId}::uuid, ${assetId}::uuid, ${sourceResourceId}::uuid,
            ${objectKey}, ${providerUploadId}, 'ACTIVE', ${partSizeBytes},
            ${input.byteSize}, ${expectedPartCount}, ${expiresAt})
-      \`;
+      `;
     });
   } catch (error) {
     try {
@@ -174,11 +174,11 @@ async function loadActiveSession(uploadSessionId: string) {
     expected_byte_size: string;
     expected_part_count: number;
     expires_at: Date;
-  }[]>\`
+  }[]>`
     SELECT id, asset_id, source_resource_id, object_key, provider_upload_id,
            status, part_size_bytes, expected_byte_size, expected_part_count, expires_at
     FROM upload_sessions WHERE id = ${uploadSessionId}::uuid LIMIT 1
-  \`;
+  `;
   const session = rows[0];
   if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   if (session.status !== "ACTIVE" || session.expires_at <= new Date()) {
@@ -198,14 +198,14 @@ export async function getUploadStatus(uploadSessionId: string) {
     expires_at: Date;
     asset_status: string;
     progress_percent: number;
-  }[]>\`
+  }[]>`
     SELECT s.id, s.asset_id, s.status, s.part_size_bytes, s.expected_byte_size,
            s.expected_part_count, s.expires_at, a.status AS asset_status,
            a.progress_percent
     FROM upload_sessions s
     JOIN media_assets a ON a.id = s.asset_id
     WHERE s.id = ${uploadSessionId}::uuid LIMIT 1
-  \`;
+  `;
   const session = rows[0];
   if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   return {
@@ -249,35 +249,35 @@ async function finalizeCompletedUpload(session: {
 }): Promise<{ assetId: string; status: "TRANSCODING"; jobId: string }> {
   const jobId = uuidv7();
   await writeSql.begin(async (tx) => {
-    const completed = await tx<{ id: string }[]>\`
+    const completed = await tx<{ id: string }[]>`
       UPDATE upload_sessions
       SET status = 'COMPLETED', completed_at = now(), updated_at = now()
       WHERE id = ${session.id}::uuid AND status = 'COMPLETING'
       RETURNING id
-    \`;
+    `;
     if (completed.length !== 1) {
-      const current = await tx<{ status: string }[]>\`
+      const current = await tx<{ status: string }[]>`
         SELECT status FROM upload_sessions WHERE id = ${session.id}::uuid
-      \`;
+      `;
       if (current[0]?.status === "COMPLETED") return;
       throw new ApiError(409, "CONFLICT", "Upload session state changed during completion");
     }
 
-    const changed = await tx<{ id: string }[]>\`
+    const changed = await tx<{ id: string }[]>`
       UPDATE media_assets SET status = 'TRANSCODING', progress_percent = 0, updated_at = now()
       WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
       RETURNING id
-    \`;
+    `;
     if (changed.length !== 1) {
-      const current = await tx<{ status: string }[]>\`
+      const current = await tx<{ status: string }[]>`
         SELECT status FROM media_assets WHERE id = ${session.asset_id}::uuid
-      \`;
+      `;
       if (current[0]?.status !== "TRANSCODING") {
         throw new ApiError(409, "CONFLICT", "Asset state changed during upload completion");
       }
     }
 
-    await tx\`
+    await tx`
       INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
       VALUES (${uuidv7()}::uuid, ${session.asset_id}::uuid, 'START_MASTER',
         ${JSON.stringify({
@@ -286,11 +286,11 @@ async function finalizeCompletedUpload(session: {
           rawKey: session.object_key,
           rawFileSize: Number(session.expected_byte_size),
         })}::jsonb)
-    \`;
-    await tx\`
+    `;
+    await tx`
       UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
       WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
-    \`;
+    `;
   });
   return { assetId: session.asset_id, status: "TRANSCODING", jobId };
 }
@@ -305,11 +305,11 @@ export async function completeUpload(input: UploadCompleteInput) {
     expected_byte_size: string;
     expected_part_count: number;
     expires_at: Date;
-  }[]>\`
+  }[]>`
     SELECT id, asset_id, object_key, provider_upload_id, status,
            expected_byte_size, expected_part_count, expires_at
     FROM upload_sessions WHERE id = ${input.uploadSessionId}::uuid LIMIT 1
-  \`;
+  `;
   const session = rows[0];
   if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   if (session.status === "COMPLETED") {
@@ -356,11 +356,11 @@ export async function completeUpload(input: UploadCompleteInput) {
   }
 
   if (session.status === "ACTIVE") {
-    const claimed = await writeSql\`
+    const claimed = await writeSql`
       UPDATE upload_sessions SET status = 'COMPLETING', updated_at = now()
       WHERE id = ${session.id}::uuid AND status = 'ACTIVE'
       RETURNING id
-    \`;
+    `;
     if (claimed.length !== 1) {
       throw new ApiError(409, "CONFLICT", "Upload session is being completed or aborted");
     }
@@ -402,13 +402,13 @@ export async function reconcileCompletingUploads(): Promise<{ completed: number;
     object_key: string;
     expected_byte_size: string;
     updated_at: Date;
-  }[]>\`
+  }[]>`
     SELECT id, asset_id, object_key, expected_byte_size, updated_at
     FROM upload_sessions
     WHERE status = 'COMPLETING' AND updated_at <= now() - interval '2 minutes'
     ORDER BY updated_at
     LIMIT 100
-  \`;
+  `;
   let completed = 0;
   let failed = 0;
   for (const session of sessions) {
@@ -429,10 +429,10 @@ export async function reconcileCompletingUploads(): Promise<{ completed: number;
 }
 
 export async function abortUpload(input: UploadAbortInput) {
-  const rows = await readSql<{ id: string; asset_id: string; object_key: string; provider_upload_id: string; status: string }[]>\`
+  const rows = await readSql<{ id: string; asset_id: string; object_key: string; provider_upload_id: string; status: string }[]>`
     SELECT id, asset_id, object_key, provider_upload_id, status
     FROM upload_sessions WHERE id = ${input.uploadSessionId}::uuid LIMIT 1
-  \`;
+  `;
   const session = rows[0];
   if (session === undefined) throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   if (session.status === "ABORTED") return { uploadSessionId: session.id, status: "ABORTED" as const };
@@ -441,11 +441,11 @@ export async function abortUpload(input: UploadAbortInput) {
   }
 
   if (session.status === "ACTIVE") {
-    const claimed = await writeSql\`
+    const claimed = await writeSql`
       UPDATE upload_sessions SET status = 'ABORTING', updated_at = now()
       WHERE id = ${session.id}::uuid AND status = 'ACTIVE'
       RETURNING id
-    \`;
+    `;
     if (claimed.length !== 1) throw new ApiError(409, "CONFLICT", "Upload session state changed before abort");
   }
   try {
@@ -458,18 +458,18 @@ export async function abortUpload(input: UploadAbortInput) {
     throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Upload cleanup is pending");
   }
   await writeSql.begin(async (tx) => {
-    await tx\`
+    await tx`
       UPDATE upload_sessions SET status = 'ABORTED', aborted_at = now(), updated_at = now()
       WHERE id = ${session.id}::uuid AND status = 'ABORTING'
-    \`;
-    await tx\`
+    `;
+    await tx`
       UPDATE media_assets SET status = 'ABORTED', updated_at = now()
       WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
-    \`;
-    await tx\`
+    `;
+    await tx`
       UPDATE mobile_handoff_tickets SET status = 'REVOKED'
       WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
-    \`;
+    `;
   });
   return { uploadSessionId: session.id, status: "ABORTED" as const };
 }
