@@ -10,7 +10,7 @@
   "scripts": {
     "build": "pnpm --filter @video/web build",
     "check:runtime": "node scripts/check-runtime.mjs",
-    "format:check": "prettier apps/web/integration/upload-reconciliation-db-failure.integration.ts && prettier --check .",
+    "format:check": "prettier apps/web/integration/upload-reconciliation-db-failure.integration.ts apps/web/integration/uploads.integration.ts && prettier --check .",
     "lint": "eslint .",
     "security:audit": "pnpm audit --audit-level=high",
     "security:licenses": "pnpm licenses list --prod",
