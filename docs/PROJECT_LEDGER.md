@@ -484,3 +484,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - SSE polling DB failure 分支已由 Shared CI run `53120341623` 验证，Web PostgreSQL/API integration 33 tests 全部通过（control-plane 17、uploads 6、review-playback 5、outbox 4、SSE failure 1）。
 - Outbox lease recovery 已补过期 PROCESSING lease reset/reclaim、attempts 递增、新 lease token 及旧 token complete/renew/fail 全部拒绝的 DB 断言；本轮继续补 dispatcher ready success、dispatch failure/backoff、安全错误码及 lease lost 分支。本提交 CI 待核验，GAP-019 继续开放。
+
+
+## WP-04 Outbox dispatcher and SSE branch verification — 2027-01-01
+
+- Shared CI run `53120888589` for head `90116dadba724cb59a77a895a217765cdb480855` passed all quality gates after formatting the Outbox integration additions.
+- Web PostgreSQL/API integration now has 36 passing tests across 5 files: control-plane 17, uploads 6, review-playback 5, outbox 7, and SSE polling failure 1. Outbox assertions cover expired PROCESSING lease reclamation, attempts increment, replacement token, rejection of stale-token complete/renew/fail, dispatcher success, safe failure/backoff, lease loss, and terminal exhaustion.
+- SSE polling query failure emits `DEPENDENCY_UNAVAILABLE` on the established stream and stream cancellation releases resources. Sweeper COMPLETING reconciliation covers missing object, HEAD error, byte-size mismatch, and verified completion.
+- This remains incremental route/service branch evidence, not proof of all DB branches at 100%. GAP-019 stays open; PR #17 remains Open / Draft and must not be merged yet.
