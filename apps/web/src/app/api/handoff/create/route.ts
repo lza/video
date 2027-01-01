@@ -14,10 +14,10 @@ export const POST = withApiHandler(async (_request, context) => {
   const id = uuidv7();
   const expiresAt = new Date(Date.now() + 5 * 60_000);
   try {
-    await writeSql\`
+    await writeSql`
       INSERT INTO mobile_handoff_tickets (id, token_digest, status, expires_at)
       VALUES (${id}::uuid, ${issued.digest}, 'ACTIVE', ${expiresAt})
-    \`;
+    `;
   } catch {
     throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Unable to create handoff ticket");
   }

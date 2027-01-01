@@ -21,7 +21,7 @@ export const GET = withApiHandler(async () => {
 
   let databaseHealthy = false;
   try {
-    await writeSql\`SELECT 1\`;
+    await writeSql`SELECT 1`;
     databaseHealthy = true;
   } catch {
     databaseHealthy = false;
