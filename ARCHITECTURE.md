@@ -1057,4 +1057,7 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 - StoragePort 签发 Archive URL 或 REVIEW 目录凭证失败时，Route Handler 映射为 `503 DEPENDENCY_UNAVAILABLE`，不泄露底层异常；相关失败路径纳入 PostgreSQL API integration assertions。
 
 
-- 最新分支 CI run `53104139157`（head `cfc2d96f65721b5f2c00a3118f292671554c2147`）全部通过。Web PostgreSQL integration 共 22 项测试（control-plane 14、uploads 2、review-playback 3、outbox 3），包括 Archive / REVIEW StoragePort 依赖不可用映射、只读模式、状态冲突、幂等与 Worker 失败分支。
+- 最新分支基线 CI run `53104342410`（docs head `58e4d478680a3cc986251f318d61ad6ba1332b4f`）全部通过。Web PostgreSQL integration 共 22 项测试（control-plane 14、uploads 2、review-playback 3、outbox 3），包括 Archive / REVIEW StoragePort 依赖不可用映射、只读模式、状态冲突、幂等与 Worker 失败分支。
+
+
+- 新增的 Sweeper PostgreSQL 场景覆盖过期 UploadSession 清理成功、对象存储 abort 失败后保持 ABORTING、超过 fencing 窗口后重试成功；Review playback 增加 Asset missing、非 REVIEW_READY、Review manifest missing 分支。上述扩展的 CI 结果待当前提交运行。

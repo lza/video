@@ -17,6 +17,7 @@ import { GET as systemHealth } from "../src/app/api/system/health/route";
 import { POST as submitQoe } from "../src/app/api/telemetry/qoe/route";
 import { POST as chunkComplete } from "../src/app/api/worker/chunk-complete/route";
 import { POST as createHandoff } from "../src/app/api/handoff/create/route";
+import { POST as initializeUpload } from "../src/app/api/uploads/init/route";
 import {
   UnavailableStoragePort,
   type StoragePort,
@@ -34,6 +35,7 @@ class ControlPlaneStoragePort implements StoragePort {
   readonly archiveKeys: string[] = [];
   healthy = true;
   failArchiveSigning = false;
+  failAbort = false;
   async createMultipart() {
     return { uploadId: uuidv7() };
   }
@@ -48,7 +50,9 @@ class ControlPlaneStoragePort implements StoragePort {
   async completeMultipart() {
     return { etag: "etag-complete" };
   }
-  async abortMultipart() {}
+  async abortMultipart() {
+    if (this.failAbort) throw new Error("Multipart abort failed");
+  }
   async headObject() {
     return { exists: false, byteSize: null, etag: null };
   }
@@ -74,10 +78,14 @@ class ControlPlaneStoragePort implements StoragePort {
   }
 }
 
-function post(url: string, body: unknown = {}) {
+function post(
+  url: string,
+  body: unknown = {},
+  headers: Record<string, string> = {},
+) {
   return new NextRequest(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -422,6 +430,11 @@ describe("WP-04 remaining control-plane routes", () => {
       database: "ok",
       storage: "unavailable",
     });
+    const cached = await systemHealth(
+      new NextRequest("http://localhost/api/system/health"),
+    );
+    expect(cached.status).toBe(503);
+    expect(await cached.json()).toEqual(body);
   });
 
   it("accepts valid QoE telemetry without changing Asset state", async () => {
@@ -519,19 +532,91 @@ describe("WP-04 remaining control-plane routes", () => {
     ).toBe(404);
   });
 
-  it("runs the Sweeper and defers dispatch without a Worker adapter", async () => {
-    const response = await runSweeper(
+  it("reconciles expired uploads and retries failed storage cleanup", async () => {
+    const empty = await runSweeper(
       post("http://localhost/api/cron/sweeper"),
     );
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.outboxDispatch).toEqual({
+    expect(empty.status).toBe(200);
+    const emptyBody = await empty.json();
+    expect(emptyBody.outboxDispatch).toEqual({
       deferred: true,
       claimed: 0,
       delivered: 0,
       failed: 0,
       leaseLost: 0,
     });
-    expect(body.expiredUploadsFound).toBe(0);
+    expect(emptyBody.expiredUploadsFound).toBe(0);
+
+    async function createExpiredUpload() {
+      const clientRequestId = uuidv7();
+      const initialized = await initializeUpload(
+        post(
+          "http://localhost/api/uploads/init",
+          {
+            clientRequestId,
+            originalFilename: "sweeper.mp4",
+            mimeType: "video/mp4",
+            byteSize: 1024,
+          },
+          { "idempotency-key": clientRequestId },
+        ),
+      );
+      expect(initialized.status).toBe(201);
+      const body = await initialized.json();
+      await writeSql`
+        UPDATE upload_sessions
+        SET expires_at = now() - interval '1 minute'
+        WHERE id = ${body.uploadSessionId}::uuid
+      `;
+      return body as { uploadSessionId: string; assetId: string };
+    }
+
+    const successful = await createExpiredUpload();
+    const aborted = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const abortedBody = await aborted.json();
+    expect(abortedBody.expiredUploadsFound).toBe(1);
+    expect(abortedBody.uploadsAborted).toBe(1);
+    expect(abortedBody.cleanupFailed).toBe(0);
+    const successfulState = await readSql<
+      { status: string }[]
+    >`SELECT status FROM upload_sessions WHERE id = ${successful.uploadSessionId}::uuid`;
+    const successfulAsset = await readSql<
+      { status: string }[]
+    >`SELECT status FROM media_assets WHERE id = ${successful.assetId}::uuid`;
+    expect(successfulState[0]?.status).toBe("ABORTED");
+    expect(successfulAsset[0]?.status).toBe("ABORTED");
+
+    const retry = await createExpiredUpload();
+    storage.failAbort = true;
+    const failedCleanup = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const failedBody = await failedCleanup.json();
+    expect(failedBody.expiredUploadsFound).toBe(1);
+    expect(failedBody.uploadsAborted).toBe(0);
+    expect(failedBody.cleanupFailed).toBe(1);
+    const pending = await readSql<
+      { status: string }[]
+    >`SELECT status FROM upload_sessions WHERE id = ${retry.uploadSessionId}::uuid`;
+    expect(pending[0]?.status).toBe("ABORTING");
+
+    storage.failAbort = false;
+    await writeSql`
+      UPDATE upload_sessions
+      SET updated_at = now() - interval '3 minutes'
+      WHERE id = ${retry.uploadSessionId}::uuid
+    `;
+    const retried = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const retriedBody = await retried.json();
+    expect(retriedBody.uploadsAborted).toBe(1);
+    expect(retriedBody.cleanupFailed).toBe(0);
+    const finalState = await readSql<
+      { status: string }[]
+    >`SELECT status FROM upload_sessions WHERE id = ${retry.uploadSessionId}::uuid`;
+    expect(finalState[0]?.status).toBe("ABORTED");
   });
 });

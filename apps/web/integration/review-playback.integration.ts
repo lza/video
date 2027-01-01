@@ -175,6 +175,36 @@ describe("WP-04 review content security", () => {
     }
   });
 
+  it("rejects missing Assets, non-review states and missing review manifests", async () => {
+    const missingAsset = await createReviewSession(
+      post(`http://localhost/api/assets/${uuidv7()}/play-session`, {}),
+    );
+    expect(missingAsset.status).toBe(404);
+
+    const nonReviewAsset = await createReviewAsset();
+    await writeSql`
+      UPDATE media_assets SET status = 'PUBLISHING'
+      WHERE id = ${nonReviewAsset}::uuid
+    `;
+    const conflict = await createReviewSession(
+      post(`http://localhost/api/assets/${nonReviewAsset}/play-session`, {}),
+    );
+    expect(conflict.status).toBe(409);
+
+    const noManifestAsset = uuidv7();
+    await writeSql`
+      INSERT INTO media_assets
+        (id, client_request_id, original_filename, mime_type, byte_size, status)
+      VALUES
+        (${noManifestAsset}::uuid, ${uuidv7()}::uuid, 'missing-manifest.mp4',
+         'video/mp4', 1024, 'REVIEW_READY')
+    `;
+    const missingManifest = await createReviewSession(
+      post(`http://localhost/api/assets/${noManifestAsset}/play-session`, {}),
+    );
+    expect(missingManifest.status).toBe(404);
+  });
+
   it("issues a read-only asset-prefix grant and consumes a one-time ClearKey ticket", async () => {
     const assetId = await createReviewAsset();
     const session = await createReviewSession(
