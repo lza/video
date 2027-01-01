@@ -65,7 +65,7 @@ export const GET = withApiHandler(
             >`
             SELECT id, status, progress_percent, updated_at
             FROM media_assets
-            WHERE updated_at > ${cursor}
+            WHERE updated_at > ${cursor.toISOString()}
             ORDER BY updated_at, id
             LIMIT 500
           `;

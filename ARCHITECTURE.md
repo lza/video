@@ -1098,3 +1098,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 基线 Shared CI run `53108243097`（head `d0d3ff00a4c58edb9facb7cca8d06880a296f43f`）success。新增 Assets cursor 分页成功路径、Handoff EXPIRED 状态、ShareLink expired / missing PUBLIC manifest、SSE invalid Last-Event-ID 后实际 Asset event 的 PostgreSQL 集成断言；本轮扩展提交待 CI 验证。
+
+
+- Pagination cursor 精度修复：Asset list cursor 现在从 PostgreSQL `created_at::text` 保留数据库原始微秒精度，不再经 JS Date 截断；cursor 解码验证后以原始 timestamp string 参与 SQL tuple comparison。SSE poll cursor 显式序列化为 ISO timestamp string，避免 Date 参数传递差异。测试使用同一毫秒内不同微秒的两条记录验证分页连续性，并验证 invalid Last-Event-ID fallback 后实际推送 Asset event；当前提交 CI 待验证。

@@ -163,6 +163,16 @@ describe("WP-04 remaining control-plane routes", () => {
     const prefix = `cursor-${uuidv7()}`;
     const pageAssetA = await createAsset("UPLOADING", `${prefix}-a.mp4`);
     const pageAssetB = await createAsset("UPLOADING", `${prefix}-b.mp4`);
+    await writeSql`
+      UPDATE media_assets
+      SET created_at = '2030-01-01T00:00:00.000100Z'::timestamptz
+      WHERE id = ${pageAssetA}::uuid
+    `;
+    await writeSql`
+      UPDATE media_assets
+      SET created_at = '2030-01-01T00:00:00.000200Z'::timestamptz
+      WHERE id = ${pageAssetB}::uuid
+    `;
     const firstPage = await listAssets(
       new NextRequest(
         `http://localhost/api/assets?query=${prefix}&limit=1`,
@@ -212,6 +222,11 @@ describe("WP-04 remaining control-plane routes", () => {
 
   it("streams Asset updates after an invalid Last-Event-ID fallback", async () => {
     const assetId = await createAsset("UPLOADING");
+    await writeSql`
+      UPDATE media_assets
+      SET updated_at = now() + interval '1 second'
+      WHERE id = ${assetId}::uuid
+    `;
     const response = await assetStream(
       new NextRequest("http://localhost/api/assets/stream", {
         headers: {

@@ -185,3 +185,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 新增 DB-backed 边界测试：Assets cursor 分页第二页、Handoff ticket EXPIRED、ShareLink expired 与 missing PUBLIC manifest、SSE 从 invalid Last-Event-ID fallback 后实际推送 Asset event；本轮 Shared CI 待运行。
+
+
+- 新增精度与流事件分支：Assets pagination cursor 使用 PostgreSQL 原始微秒 timestamp，测试同一毫秒内分页无遗漏；SSE Date cursor 显式 ISO 序列化，测试 invalid Last-Event-ID fallback 后收到 Asset event。当前 Shared CI 待运行。

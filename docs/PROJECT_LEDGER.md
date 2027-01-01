@@ -411,3 +411,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 基线 Shared CI run `53108243097`（head `d0d3ff00`）success。继续补齐 Assets cursor pagination success、Handoff EXPIRED、ShareLink expired / manifest missing、SSE Asset event stream 分支；当前测试扩展提交 Shared CI 待运行。
+
+
+- 发现并修复 Asset pagination cursor 经 JS Date 转换丢失 PostgreSQL 微秒精度的问题：游标使用 `created_at::text` 原值编码并用于下一页 tuple comparison；SSE poll 的 cursor 参数显式转 ISO string。新增 microsecond same-millisecond pagination 与 SSE event-stream DB assertions；本轮 Shared CI 待运行。基线 run `53108243097` success。

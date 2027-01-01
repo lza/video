@@ -18,7 +18,7 @@ function timestampToIso(value: Date | string): string {
   return (value instanceof Date ? value : new Date(value)).toISOString();
 }
 
-function decodeCursor(cursor: string): { createdAt: Date; id: string } {
+function decodeCursor(cursor: string): { createdAt: string; id: string } {
   try {
     const value: unknown = JSON.parse(
       Buffer.from(cursor, "base64url").toString("utf8"),
@@ -34,9 +34,9 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } {
     ) {
       throw new Error("invalid cursor");
     }
-    const createdAt = new Date(value.createdAt);
-    if (Number.isNaN(createdAt.getTime())) throw new Error("invalid date");
-    return { createdAt, id: value.id };
+    if (Number.isNaN(new Date(value.createdAt).getTime()))
+      throw new Error("invalid date");
+    return { createdAt: value.createdAt, id: value.id };
   } catch {
     throw new ApiError(400, "VALIDATION_ERROR", "Invalid pagination cursor");
   }
@@ -66,13 +66,14 @@ export const GET = withApiHandler(
         progress_percent: number;
         failure_stage: string | null;
         created_at: Date | string;
+        created_at_cursor: string;
         updated_at: Date | string;
         published_at: Date | string | null;
       }[]
     >`
     SELECT id, status, original_filename, mime_type, byte_size,
            duration_ms, progress_percent, failure_stage, created_at,
-           updated_at, published_at
+           updated_at, published_at, created_at::text AS created_at_cursor
     FROM media_assets
     WHERE (
       ${parsed.data.status ?? null}::asset_status IS NULL OR
@@ -117,7 +118,7 @@ export const GET = withApiHandler(
       hasMore && last !== undefined
         ? Buffer.from(
             JSON.stringify({
-              createdAt: timestampToIso(last.created_at),
+              createdAt: last.created_at_cursor,
               id: last.id,
             }),
           ).toString("base64url")
