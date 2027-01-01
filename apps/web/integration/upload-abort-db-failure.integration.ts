@@ -1,0 +1,55 @@
+import { NextRequest } from "next/server";
+import { expect, it, vi } from "vitest";
+import { readSql, writeSql } from "@video/db";
+import { POST as abortUpload } from "../src/app/api/uploads/abort/route";
+import { storagePort } from "@/server/storage-runtime";
+
+const sessionId = "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a45";
+const assetId = "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a46";
+
+vi.mock("@video/db", () => ({
+  readSql: vi.fn().mockResolvedValue([
+    {
+      id: sessionId,
+      asset_id: assetId,
+      object_key: "assets/source.mp4",
+      provider_upload_id: "provider-upload",
+      status: "ACTIVE",
+    },
+  ]),
+  writeSql: Object.assign(vi.fn().mockResolvedValue([{ id: sessionId }]), {
+    begin: vi.fn().mockRejectedValue(
+      new Error("simulated abort transaction failure"),
+    ),
+  }),
+}));
+
+vi.mock("@/server/storage-runtime", () => ({
+  storagePort: {
+    abortMultipart: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+it("maps abort finalization transaction failure to dependency unavailable", async () => {
+  const response = await abortUpload(
+    new NextRequest("http://localhost/api/uploads/abort", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-for": "198.51.100.205",
+      },
+      body: JSON.stringify({ uploadSessionId: sessionId }),
+    }),
+  );
+
+  expect(response.status).toBe(503);
+  expect((await response.json()).error.code).toBe("DEPENDENCY_UNAVAILABLE");
+  expect(readSql).toHaveBeenCalledTimes(1);
+  expect(writeSql).toHaveBeenCalledTimes(1);
+  expect(writeSql.begin).toHaveBeenCalledTimes(1);
+  expect(storagePort.abortMultipart).toHaveBeenCalledWith({
+    bucketPurpose: "SOURCE",
+    objectKey: "assets/source.mp4",
+    uploadId: "provider-upload",
+  });
+});

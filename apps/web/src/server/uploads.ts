@@ -671,19 +671,30 @@ export async function abortUpload(input: UploadAbortInput) {
       "Upload cleanup is pending",
     );
   }
-  await writeSql.begin(async (tx) => {
-    await tx`
-      UPDATE upload_sessions SET status = 'ABORTED', aborted_at = now(), updated_at = now()
-      WHERE id = ${session.id}::uuid AND status = 'ABORTING'
-    `;
-    await tx`
-      UPDATE media_assets SET status = 'ABORTED', updated_at = now()
-      WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
-    `;
-    await tx`
-      UPDATE mobile_handoff_tickets SET status = 'REVOKED'
-      WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
-    `;
-  });
+  try {
+    await writeSql.begin(async (tx) => {
+      await tx`
+        UPDATE upload_sessions SET status = 'ABORTED', aborted_at = now(), updated_at = now()
+        WHERE id = ${session.id}::uuid AND status = 'ABORTING'
+      `;
+      await tx`
+        UPDATE media_assets SET status = 'ABORTED', updated_at = now()
+        WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
+      `;
+      await tx`
+        UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+        WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
+      `;
+    });
+  } catch (error) {
+    safeLogger.error("upload.abort.persistence_failed", {
+      error: error instanceof Error ? error : new Error("Unknown error"),
+    });
+    throw new ApiError(
+      503,
+      "DEPENDENCY_UNAVAILABLE",
+      "Upload cleanup is pending",
+    );
+  }
   return { uploadSessionId: session.id, status: "ABORTED" as const };
 }
