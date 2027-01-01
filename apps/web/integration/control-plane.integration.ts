@@ -873,6 +873,157 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(archive.every((row) => row.refreshed)).toBe(true);
   });
 
+  it("rolls back the Sweeper maintenance transaction when archival fails", async () => {
+    const playbackId = uuidv7();
+    const playbackDigest = uuidv7().replaceAll("-", "").repeat(2);
+    const handoffId = uuidv7();
+    const handoffDigest = uuidv7().replaceAll("-", "").repeat(2);
+    const outboxId = uuidv7();
+    const aggregateId = uuidv7();
+
+    await writeSql`
+      INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
+      VALUES (
+        ${playbackId}::uuid,
+        ${uuidv7()}::uuid,
+        ${playbackDigest},
+        now() - interval '1 minute'
+      )
+    `;
+    await writeSql`
+      INSERT INTO mobile_handoff_tickets (id, token_digest, status, expires_at)
+      VALUES (
+        ${handoffId}::uuid,
+        ${handoffDigest},
+        'ACTIVE',
+        now() - interval '1 minute'
+      )
+    `;
+    await writeSql`
+      INSERT INTO outbox_events
+        (id, aggregate_id, event_type, payload, status, created_at, processed_at)
+      VALUES (
+        ${outboxId}::uuid,
+        ${aggregateId}::uuid,
+        'TEST_SWEEPER_ARCHIVE_ROLLBACK',
+        '{}'::jsonb,
+        'COMPLETED',
+        now() - interval '9 days',
+        now() - interval '8 days'
+      )
+    `;
+
+    const clientRequestId = uuidv7();
+    const initialized = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "sweeper-maintenance-rollback.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initialized.status).toBe(201);
+    const upload = await initialized.json();
+    await writeSql`
+      UPDATE upload_sessions
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${upload.uploadSessionId}::uuid
+    `;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_sweeper_archive()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF NEW.id = '${outboxId}'::uuid THEN
+          RAISE EXCEPTION 'injected Sweeper archive failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_sweeper_archive
+      BEFORE INSERT ON outbox_history_archive
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_sweeper_archive()
+    `;
+    try {
+      const failed = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(failed.status).toBe(500);
+
+      const state = await readSql<
+        {
+          playback_count: number;
+          handoff_count: number;
+          outbox_status: string | null;
+          archive_count: number;
+          session_status: string;
+          asset_status: string;
+        }[]
+      >`
+        SELECT
+          (SELECT count(*)::int FROM playback_tickets WHERE id = ${playbackId}::uuid) AS playback_count,
+          (SELECT count(*)::int FROM mobile_handoff_tickets WHERE id = ${handoffId}::uuid) AS handoff_count,
+          (SELECT status FROM outbox_events WHERE id = ${outboxId}::uuid) AS outbox_status,
+          (SELECT count(*)::int FROM outbox_history_archive WHERE id = ${outboxId}::uuid) AS archive_count,
+          (SELECT status FROM upload_sessions WHERE id = ${upload.uploadSessionId}::uuid) AS session_status,
+          (SELECT status FROM media_assets WHERE id = ${upload.assetId}::uuid) AS asset_status
+      `;
+      expect(state[0]).toEqual({
+        playback_count: 1,
+        handoff_count: 1,
+        outbox_status: "COMPLETED",
+        archive_count: 0,
+        session_status: "ACTIVE",
+        asset_status: "UPLOADING",
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_sweeper_archive
+        ON outbox_history_archive
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_sweeper_archive()
+      `;
+    }
+
+    const retried = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    expect(retried.status).toBe(200);
+    const recovered = await readSql<
+      {
+        playback_count: number;
+        handoff_count: number;
+        outbox_count: number;
+        archive_count: number;
+        session_status: string;
+        asset_status: string;
+      }[]
+    >`
+      SELECT
+        (SELECT count(*)::int FROM playback_tickets WHERE id = ${playbackId}::uuid) AS playback_count,
+        (SELECT count(*)::int FROM mobile_handoff_tickets WHERE id = ${handoffId}::uuid) AS handoff_count,
+        (SELECT count(*)::int FROM outbox_events WHERE id = ${outboxId}::uuid) AS outbox_count,
+        (SELECT count(*)::int FROM outbox_history_archive WHERE id = ${outboxId}::uuid) AS archive_count,
+        (SELECT status FROM upload_sessions WHERE id = ${upload.uploadSessionId}::uuid) AS session_status,
+        (SELECT status FROM media_assets WHERE id = ${upload.assetId}::uuid) AS asset_status
+    `;
+    expect(recovered[0]).toEqual({
+      playback_count: 0,
+      handoff_count: 0,
+      outbox_count: 0,
+      archive_count: 1,
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
+  });
+
   it("keeps ABORTING after Sweeper finalization rolls back and retries", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
