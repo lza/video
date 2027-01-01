@@ -438,9 +438,7 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     storage.headObjectByteSizeOverride = undefined;
     expect(response.status).toBe(503);
-    expect((await response.json()).error.code).toBe(
-      "DEPENDENCY_UNAVAILABLE",
-    );
+    expect((await response.json()).error.code).toBe("DEPENDENCY_UNAVAILABLE");
     const state = await readSql<
       { session_status: string; asset_status: string }[]
     >`
