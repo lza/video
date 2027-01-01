@@ -90,7 +90,9 @@ export const POST = withApiHandler(
             RETURNING id
           `;
           if (finalizedSession.length !== 1) {
-            throw new Error("Upload session state changed during Sweeper cleanup");
+            throw new Error(
+              "Upload session state changed during Sweeper cleanup",
+            );
           }
           const finalizedAsset = await tx<{ id: string }[]>`
             UPDATE media_assets SET status = 'ABORTED', updated_at = now()
@@ -98,7 +100,9 @@ export const POST = withApiHandler(
             RETURNING id
           `;
           if (finalizedAsset.length !== 1) {
-            throw new Error("Asset state changed during Sweeper cleanup");
+            throw new Error(
+              "Asset state changed during Sweeper cleanup",
+            );
           }
           await tx`
             UPDATE mobile_handoff_tickets SET status = 'REVOKED'
