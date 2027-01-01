@@ -112,3 +112,10 @@
 - This verifies the code's compensation-failure branch and proves no database orphan remains. It does not verify a real bucket Lifecycle rule; the required 24-hour incomplete-multipart cleanup remains WP-05 infrastructure acceptance.
 - CI run 53138853702 for head 82643bee9f1913d9e7b5461f67ea11cf3175a157 passed all quality gates. Web API/upload PostgreSQL integration is now 57/57 across 10 files; uploads.integration.ts is 16/16. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with all four coverage dimensions at 100%. Format, lint, typecheck, Drizzle checks, empty PostgreSQL migration, security audit, license inventory and Next.js build passed.
 - GAP-019 remains open pending full source-to-test reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
+
+
+## 2027-01-01 — Outbox failure-state persistence failure — verified
+
+- Added a real PostgreSQL trigger failure after the worker dispatch adapter throws, rejecting the subsequent `PROCESSING → PENDING` retry-state write. The integration test asserts `drainOutboxBatch()` propagates the persistence failure and leaves the row `PROCESSING` with attempts unchanged at 1 and its original live lease token/expiry retained. After removing the trigger and expiring the lease, a later claim reclaims the event with attempt 2 and completes it successfully.
+- This complements the existing claim-transaction rollback and successful-dispatch completion-persistence failure tests. It proves the retry-state persistence error does not falsely clear or overwrite the lease; lease expiry remains the recovery path.
+- CI run 53141077787 for head 24754d269487a5609e7ec32783a18394f8c2d7fb passed all quality gates. Web API/upload PostgreSQL integration is now 58/58 across 10 files; Outbox integration is 12/12. GAP-019 remains open for full source-to-test DB branch reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.

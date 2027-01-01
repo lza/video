@@ -688,3 +688,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - This test verifies only the application compensation-failure boundary. It does not claim the actual cloud Lifecycle policy is deployed or working; the 24-hour incomplete multipart cleanup must be implemented and verified in WP-05.
 - CI run 53138853702 for head 82643bee9f1913d9e7b5461f67ea11cf3175a157 passed all quality gates. Web API/upload PostgreSQL integration: 57/57 across 10 files; uploads.integration.ts 16/16. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements, branches, functions and lines all 100%. Formatting, lint, typecheck, Drizzle history/baseline, empty PostgreSQL migration, vulnerability audit, license inventory and Next.js build passed.
 - GAP-019 remains open pending exhaustive source-to-test database branch reconciliation. PR #17 remains Open / Draft; do not merge or start WP-05. API identity/authentication/authorization/audit remain deferred to future 3A integration.
+
+
+## WP-04 Outbox failed-dispatch persistence boundary — verified 2027-01-01
+
+- Added real PostgreSQL failure injection for the branch where worker dispatch fails and the database then rejects the retry-state persistence (`PROCESSING → PENDING`). Assertions prove the failure propagates, the event remains `PROCESSING`, attempt count stays 1, and its lease token/expiry remain intact. Once the trigger is removed and the lease expires, the next claim increments attempts to 2, obtains a new lease, and completes the event.
+- This closes the specific test-evidence gap for `failOutboxEvent()` persistence failure; it does not close GAP-019 globally.
+- CI run 53141077787 for head 24754d269487a5609e7ec32783a18394f8c2d7fb passed all quality gates. Web API/upload PostgreSQL integration: 58/58 across 10 files; Outbox integration: 12/12. Formatting, lint, typecheck, Drizzle checks, empty PostgreSQL migration, shared/security tests, DB tests, unit coverage, dependency audit, license inventory and Next.js build passed.
+- PR #17 remains Open / Draft / not merged. WP-05 remains blocked until WP-04's remaining database-state branches are reconciled and accepted. API identity/authentication/authorization/audit remain deferred to future 3A integration.
