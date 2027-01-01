@@ -984,20 +984,24 @@ describe("WP-04 upload and handoff API integration", () => {
     const previousUploadIds = new Set(storage.uploads.keys());
 
     await writeSql`
-      CREATE OR REPLACE FUNCTION public.test_reject_handoff_asset_insert()
+      CREATE OR REPLACE FUNCTION public.test_reject_handoff_session_insert()
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
-        IF NEW.original_filename = 'wp04-handoff-claim-rollback.mp4' THEN
-          RAISE EXCEPTION 'injected upload asset persistence failure';
+        IF EXISTS (
+          SELECT 1 FROM media_assets
+          WHERE id = NEW.asset_id
+            AND original_filename = 'wp04-handoff-claim-rollback.mp4'
+        ) THEN
+          RAISE EXCEPTION 'injected upload session persistence failure';
         END IF;
         RETURN NEW;
       END;
       $test$
     `;
     await writeSql`
-      CREATE TRIGGER test_reject_handoff_asset_insert
-      BEFORE INSERT ON media_assets
-      FOR EACH ROW EXECUTE FUNCTION public.test_reject_handoff_asset_insert()
+      CREATE TRIGGER test_reject_handoff_session_insert
+      BEFORE INSERT ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_handoff_session_insert()
     `;
     try {
       const response = await initializeUpload(
@@ -1028,16 +1032,27 @@ describe("WP-04 upload and handoff API integration", () => {
       });
 
       const persisted = await readSql<
-        { asset_count: number; session_count: number }[]
+        {
+          asset_count: number;
+          source_resource_count: number;
+          session_count: number;
+        }[]
       >`
         SELECT
           (SELECT count(*)::int FROM media_assets
            WHERE client_request_id = ${clientRequestId}::uuid) AS asset_count,
+          (SELECT count(*)::int FROM source_resources sr
+           JOIN media_assets a ON a.id = sr.asset_id
+           WHERE a.client_request_id = ${clientRequestId}::uuid) AS source_resource_count,
           (SELECT count(*)::int FROM upload_sessions s
            JOIN media_assets a ON a.id = s.asset_id
            WHERE a.client_request_id = ${clientRequestId}::uuid) AS session_count
       `;
-      expect(persisted[0]).toEqual({ asset_count: 0, session_count: 0 });
+      expect(persisted[0]).toEqual({
+        asset_count: 0,
+        source_resource_count: 0,
+        session_count: 0,
+      });
 
       const compensated = [...storage.uploads.entries()].filter(
         ([uploadId]) => !previousUploadIds.has(uploadId),
@@ -1046,10 +1061,10 @@ describe("WP-04 upload and handoff API integration", () => {
       expect(compensated[0]?.[1].aborted).toBe(true);
     } finally {
       await writeSql`
-        DROP TRIGGER IF EXISTS test_reject_handoff_asset_insert ON media_assets
+        DROP TRIGGER IF EXISTS test_reject_handoff_session_insert ON upload_sessions
       `;
       await writeSql`
-        DROP FUNCTION IF EXISTS public.test_reject_handoff_asset_insert()
+        DROP FUNCTION IF EXISTS public.test_reject_handoff_session_insert()
       `;
     }
   });
