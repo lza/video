@@ -4,14 +4,18 @@ import { z } from "zod";
 import * as schema from "./schema";
 
 const databaseEnvironmentSchema = z.object({
-  DATABASE_POOL_URL: z.url().refine(
-    (value) => value.startsWith("postgres://") || value.startsWith("postgresql://"),
-    "DATABASE_POOL_URL must use PostgreSQL",
-  ),
+  DATABASE_POOL_URL: z
+    .url()
+    .refine(
+      (value) =>
+        value.startsWith("postgres://") || value.startsWith("postgresql://"),
+      "DATABASE_POOL_URL must use PostgreSQL",
+    ),
   DATABASE_READ_POOL_URL: z
     .url()
     .refine(
-      (value) => value.startsWith("postgres://") || value.startsWith("postgresql://"),
+      (value) =>
+        value.startsWith("postgres://") || value.startsWith("postgresql://"),
       "DATABASE_READ_POOL_URL must use PostgreSQL",
     )
     .optional(),

@@ -2,20 +2,27 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 
-const migrationDirectory = fileURLToPath(new URL("../packages/db/drizzle/", import.meta.url));
+const migrationDirectory = fileURLToPath(
+  new URL("../packages/db/drizzle/", import.meta.url),
+);
 const journalPath = join(migrationDirectory, "meta", "_journal.json");
 const journal = JSON.parse(await readFile(journalPath, "utf8"));
-const entries = journal.entries.filter((entry) => entry.tag.startsWith("0000_"));
+const entries = journal.entries.filter((entry) =>
+  entry.tag.startsWith("0000_"),
+);
 
 if (entries.length !== 1) {
-  throw new Error(`Expected exactly one baseline migration, found ${entries.length}`);
+  throw new Error(
+    `Expected exactly one baseline migration, found ${entries.length}`,
+  );
 }
 
 const migrationPath = join(migrationDirectory, `${entries[0].tag}.sql`);
 let migration = await readFile(migrationPath, "utf8");
 
 if (!migration.startsWith("SET lock_timeout = '3s';")) {
-  migration = "SET lock_timeout = '3s';\n\n--> statement-breakpoint\n" + migration;
+  migration =
+    "SET lock_timeout = '3s';\n\n--> statement-breakpoint\n" + migration;
 }
 
 const kernelStatements = [

@@ -18,9 +18,7 @@ import { sql } from "drizzle-orm";
 
 const id = () => uuid("id").primaryKey().$defaultFn(uuidv7);
 const createdAt = (name = "created_at") =>
-  timestamp(name, { withTimezone: true, mode: "date" })
-    .notNull()
-    .defaultNow();
+  timestamp(name, { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = () =>
   timestamp("updated_at", { withTimezone: true, mode: "date" })
     .notNull()
@@ -123,8 +121,14 @@ export const mediaAssets = pgTable(
     failureReason: text("failure_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
-    publishedAt: timestamp("published_at", { withTimezone: true, mode: "date" }),
-    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    publishedAt: timestamp("published_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
   },
   (table) => [
     uniqueIndex("media_assets_client_request_id_uq").on(table.clientRequestId),
@@ -133,10 +137,7 @@ export const mediaAssets = pgTable(
       table.createdAt,
       table.id,
     ),
-    check(
-      "media_assets_byte_size_positive_ck",
-      sql`${table.byteSize} > 0`,
-    ),
+    check("media_assets_byte_size_positive_ck", sql`${table.byteSize} > 0`),
     check(
       "media_assets_progress_range_ck",
       sql`${table.progressPercent} BETWEEN 0 AND 100`,
@@ -158,7 +159,10 @@ export const sourceResources = pgTable(
     createdAt: createdAt(),
   },
   (table) => [
-    index("source_resources_asset_created_idx").on(table.assetId, table.createdAt),
+    index("source_resources_asset_created_idx").on(
+      table.assetId,
+      table.createdAt,
+    ),
   ],
 );
 
@@ -172,7 +176,10 @@ export const logicalResources = pgTable(
     createdAt: createdAt(),
   },
   (table) => [
-    index("logical_resources_asset_type_idx").on(table.assetId, table.resourceType),
+    index("logical_resources_asset_type_idx").on(
+      table.assetId,
+      table.resourceType,
+    ),
   ],
 );
 
@@ -186,8 +193,13 @@ export const storageMappings = pgTable(
     purpose: storagePurpose("storage_purpose").notNull(),
     byteSize: bigint("byte_size", { mode: "number" }).notNull(),
     sha256: varchar("sha256", { length: 64 }).notNull(),
-    validation: validationStatus("validation_status").notNull().default("PENDING"),
-    validatedAt: timestamp("validated_at", { withTimezone: true, mode: "date" }),
+    validation: validationStatus("validation_status")
+      .notNull()
+      .default("PENDING"),
+    validatedAt: timestamp("validated_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -211,10 +223,15 @@ export const logicalTracks = pgTable(
     sourceStreamIndex: integer("source_stream_index"),
     language: varchar("language", { length: 35 }),
     codec: varchar("codec", { length: 64 }),
-    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
     createdAt: createdAt(),
   },
-  (table) => [index("logical_tracks_asset_type_idx").on(table.assetId, table.type)],
+  (table) => [
+    index("logical_tracks_asset_type_idx").on(table.assetId, table.type),
+  ],
 );
 
 export const segments = pgTable(
@@ -233,7 +250,10 @@ export const segments = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
-    uniqueIndex("segments_job_segment_idx_uq").on(table.jobId, table.segmentIndex),
+    uniqueIndex("segments_job_segment_idx_uq").on(
+      table.jobId,
+      table.segmentIndex,
+    ),
     index("segments_job_status_index_idx").on(
       table.jobId,
       table.status,
@@ -254,8 +274,13 @@ export const segmentTracks = pgTable(
     objectKey: text("object_key"),
     byteSize: bigint("byte_size", { mode: "number" }),
     sha256: varchar("sha256", { length: 64 }),
-    validation: validationStatus("validation_status").notNull().default("PENDING"),
-    validatedAt: timestamp("validated_at", { withTimezone: true, mode: "date" }),
+    validation: validationStatus("validation_status")
+      .notNull()
+      .default("PENDING"),
+    validatedAt: timestamp("validated_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     failureReason: text("failure_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -278,17 +303,28 @@ export const trackArtifacts = pgTable(
     objectKey: text("object_key"),
     byteSize: bigint("byte_size", { mode: "number" }),
     sha256: varchar("sha256", { length: 64 }),
-    segmentOrder: jsonb("segment_order").$type<string[]>().notNull().default([]),
+    segmentOrder: jsonb("segment_order")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     archiveMappingId: uuid("archive_mapping_id"),
-    validation: validationStatus("validation_status").notNull().default("PENDING"),
-    validatedAt: timestamp("validated_at", { withTimezone: true, mode: "date" }),
+    validation: validationStatus("validation_status")
+      .notNull()
+      .default("PENDING"),
+    validatedAt: timestamp("validated_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     reusable: boolean("reusable").notNull().default(false),
     failureReason: text("failure_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
-    index("track_artifacts_asset_track_idx").on(table.assetId, table.logicalTrackId),
+    index("track_artifacts_asset_track_idx").on(
+      table.assetId,
+      table.logicalTrackId,
+    ),
   ],
 );
 
@@ -299,10 +335,14 @@ export const packagingPlans = pgTable(
     assetId: uuid("asset_id").notNull(),
     stage: packagingStage("stage").notNull(),
     inputTrackIds: jsonb("input_track_ids").$type<string[]>().notNull(),
-    outputConfig: jsonb("output_config").$type<Record<string, unknown>>().notNull(),
+    outputConfig: jsonb("output_config")
+      .$type<Record<string, unknown>>()
+      .notNull(),
     createdAt: createdAt(),
   },
-  (table) => [index("packaging_plans_asset_stage_idx").on(table.assetId, table.stage)],
+  (table) => [
+    index("packaging_plans_asset_stage_idx").on(table.assetId, table.stage),
+  ],
 );
 
 export const packagingExecutions = pgTable(
@@ -313,9 +353,15 @@ export const packagingExecutions = pgTable(
     status: packagingStatus("status").notNull().default("PENDING"),
     attempt: integer("attempt").notNull().default(0),
     failureReason: text("failure_reason"),
-    outputMappings: jsonb("output_mappings").$type<string[]>().notNull().default([]),
+    outputMappings: jsonb("output_mappings")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
-    completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
+    completedAt: timestamp("completed_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -366,7 +412,9 @@ export const visualTasks = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index("visual_tasks_asset_status_idx").on(table.assetId, table.status)],
+  (table) => [
+    index("visual_tasks_asset_status_idx").on(table.assetId, table.status),
+  ],
 );
 
 export const playbackTickets = pgTable(
@@ -376,7 +424,10 @@ export const playbackTickets = pgTable(
     assetId: uuid("asset_id").notNull(),
     tokenDigest: varchar("token_digest", { length: 64 }).notNull(),
     status: ticketStatus("status").notNull().default("ACTIVE"),
-    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     consumedAt: timestamp("consumed_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),
   },
@@ -393,12 +444,18 @@ export const mobileHandoffTickets = pgTable(
     tokenDigest: varchar("token_digest", { length: 64 }).notNull(),
     status: ticketStatus("status").notNull().default("ACTIVE"),
     claimedAssetId: uuid("claimed_asset_id"),
-    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex("mobile_handoff_tickets_token_digest_uq").on(table.tokenDigest),
-    index("mobile_handoff_tickets_expiry_idx").on(table.status, table.expiresAt),
+    index("mobile_handoff_tickets_expiry_idx").on(
+      table.status,
+      table.expiresAt,
+    ),
   ],
 );
 
@@ -408,13 +465,19 @@ export const assetShareLinks = pgTable(
     id: id(),
     assetId: uuid("asset_id").notNull(),
     tokenDigest: varchar("token_digest", { length: 64 }).notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex("asset_share_links_token_digest_uq").on(table.tokenDigest),
-    index("asset_share_links_asset_expiry_idx").on(table.assetId, table.expiresAt),
+    index("asset_share_links_asset_expiry_idx").on(
+      table.assetId,
+      table.expiresAt,
+    ),
   ],
 );
 
@@ -427,11 +490,17 @@ export const outboxEvents = pgTable(
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     status: outboxStatus("status").notNull().default("PENDING"),
     attempts: integer("attempts").notNull().default(0),
-    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true, mode: "date" })
+    nextAttemptAt: timestamp("next_attempt_at", {
+      withTimezone: true,
+      mode: "date",
+    })
       .notNull()
       .defaultNow(),
     createdAt: createdAt(),
-    processedAt: timestamp("processed_at", { withTimezone: true, mode: "date" }),
+    processedAt: timestamp("processed_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
   },
   (table) => [
     index("outbox_events_status_next_created_idx").on(
@@ -455,5 +524,7 @@ export const outboxHistoryArchive = pgTable(
     }).notNull(),
     archivedAt: createdAt("archived_at"),
   },
-  (table) => [index("outbox_history_archive_aggregate_idx").on(table.aggregateId)],
+  (table) => [
+    index("outbox_history_archive_aggregate_idx").on(table.aggregateId),
+  ],
 );
