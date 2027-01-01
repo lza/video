@@ -795,6 +795,80 @@ describe("WP-04 upload and handoff API integration", () => {
     ).toBe(409);
   });
 
+  it("rolls back manual abort when the Asset is no longer UPLOADING", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "manual-abort-asset-conflict.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const sessionRows = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const providerUpload = storage.uploads.get(
+      sessionRows[0]!.provider_upload_id,
+    );
+    expect(providerUpload).toBeDefined();
+    await writeSql`
+      UPDATE media_assets SET status = 'TRANSCODING'
+      WHERE id = ${initialized.assetId}::uuid
+    `;
+
+    const failed = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(failed.status).toBe(409);
+    expect((await failed.json()).error.code).toBe("CONFLICT");
+    expect(providerUpload!.aborted).toBe(true);
+    const rolledBack = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(rolledBack[0]).toEqual({
+      session_status: "ABORTING",
+      asset_status: "TRANSCODING",
+    });
+
+    await writeSql`
+      UPDATE media_assets SET status = 'UPLOADING'
+      WHERE id = ${initialized.assetId}::uuid
+    `;
+    const recovered = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(recovered.status).toBe(200);
+    const completed = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(completed[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
+  });
+
   it("keeps manual abort retryable when provider cleanup succeeds but DB finalization rolls back", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),

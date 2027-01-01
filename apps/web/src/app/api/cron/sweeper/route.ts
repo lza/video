@@ -83,18 +83,27 @@ export const POST = withApiHandler(
           uploadId: session.provider_upload_id,
         });
         await writeSql.begin(async (tx) => {
+          const finalizedSession = await tx<{ id: string }[]>`
+            UPDATE upload_sessions
+            SET status = 'ABORTED', aborted_at = now(), updated_at = now()
+            WHERE id = ${session.id}::uuid AND status = 'ABORTING'
+            RETURNING id
+          `;
+          if (finalizedSession.length !== 1) {
+            throw new Error("Upload session state changed during Sweeper cleanup");
+          }
+          const finalizedAsset = await tx<{ id: string }[]>`
+            UPDATE media_assets SET status = 'ABORTED', updated_at = now()
+            WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
+            RETURNING id
+          `;
+          if (finalizedAsset.length !== 1) {
+            throw new Error("Asset state changed during Sweeper cleanup");
+          }
           await tx`
-          UPDATE upload_sessions SET status = 'ABORTED', aborted_at = now(), updated_at = now()
-          WHERE id = ${session.id}::uuid AND status = 'ABORTING'
-        `;
-          await tx`
-          UPDATE media_assets SET status = 'ABORTED', updated_at = now()
-          WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
-        `;
-          await tx`
-          UPDATE mobile_handoff_tickets SET status = 'REVOKED'
-          WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
-        `;
+            UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+            WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
+          `;
         });
         aborted += 1;
       } catch {

@@ -691,20 +691,38 @@ export async function abortUpload(input: UploadAbortInput) {
   }
   try {
     await writeSql.begin(async (tx) => {
-      await tx`
-        UPDATE upload_sessions SET status = 'ABORTED', aborted_at = now(), updated_at = now()
+      const finalizedSession = await tx<{ id: string }[]>`
+        UPDATE upload_sessions
+        SET status = 'ABORTED', aborted_at = now(), updated_at = now()
         WHERE id = ${session.id}::uuid AND status = 'ABORTING'
+        RETURNING id
       `;
-      await tx`
+      if (finalizedSession.length !== 1) {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Upload session state changed during abort",
+        );
+      }
+      const finalizedAsset = await tx<{ id: string }[]>`
         UPDATE media_assets SET status = 'ABORTED', updated_at = now()
         WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
+        RETURNING id
       `;
+      if (finalizedAsset.length !== 1) {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Asset state changed during upload abort",
+        );
+      }
       await tx`
         UPDATE mobile_handoff_tickets SET status = 'REVOKED'
         WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
       `;
     });
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     safeLogger.error("upload.abort.persistence_failed", {
       error: error instanceof Error ? error : new Error("Unknown error"),
     });

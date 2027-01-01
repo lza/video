@@ -1139,6 +1139,77 @@ describe("WP-04 remaining control-plane routes", () => {
     });
   });
 
+  it("keeps an expired upload ABORTING when Asset finalization cannot commit", async () => {
+    const clientRequestId = uuidv7();
+    const initialized = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "sweeper-asset-conflict.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initialized.status).toBe(201);
+    const body = await initialized.json();
+    await writeSql`
+      UPDATE upload_sessions
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${body.uploadSessionId}::uuid
+    `;
+    await writeSql`
+      UPDATE media_assets SET status = 'TRANSCODING'
+      WHERE id = ${body.assetId}::uuid
+    `;
+
+    const failedCleanup = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const failedBody = await failedCleanup.json();
+    expect(failedBody.cleanupFailed).toBeGreaterThanOrEqual(1);
+    const retained = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${body.uploadSessionId}::uuid
+    `;
+    expect(retained[0]).toEqual({
+      session_status: "ABORTING",
+      asset_status: "TRANSCODING",
+    });
+
+    await writeSql`
+      UPDATE media_assets SET status = 'UPLOADING'
+      WHERE id = ${body.assetId}::uuid
+    `;
+    await writeSql`
+      UPDATE upload_sessions SET updated_at = now() - interval '3 minutes'
+      WHERE id = ${body.uploadSessionId}::uuid
+    `;
+    const recoveredCleanup = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const recoveredBody = await recoveredCleanup.json();
+    expect(recoveredBody.uploadsAborted).toBeGreaterThanOrEqual(1);
+    const recovered = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${body.uploadSessionId}::uuid
+    `;
+    expect(recovered[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
+  });
+
   it("reconciles expired uploads and retries failed storage cleanup", async () => {
     const empty = await runSweeper(post("http://localhost/api/cron/sweeper"));
     expect(empty.status).toBe(200);
