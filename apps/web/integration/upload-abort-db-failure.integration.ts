@@ -10,16 +10,21 @@ const assetId = "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a46";
 vi.mock("@video/db", () => ({
   readSql: vi.fn().mockResolvedValue([
     {
-      id: sessionId,
-      asset_id: assetId,
+      id: "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a45",
+      asset_id: "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a46",
       object_key: "assets/source.mp4",
       provider_upload_id: "provider-upload",
       status: "ACTIVE",
     },
   ]),
-  writeSql: Object.assign(vi.fn().mockResolvedValue([{ id: sessionId }]), {
-    begin: vi.fn().mockRejectedValue(new Error("db failure")),
-  }),
+  writeSql: Object.assign(
+    vi.fn().mockResolvedValue([
+      { id: "01941f7c-9b2d-7c12-9a3b-8c0d1e2f3a45" },
+    ]),
+    {
+      begin: vi.fn().mockRejectedValue(new Error("db failure")),
+    },
+  ),
 }));
 
 vi.mock("@/server/storage-runtime", () => ({
