@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `7f09bd30ad64c06481f2adb1fb646c0e8b0c039f`
+**当前代码提交：** `a2fdef639ddf53938c6573a5270c831898cc1c16`
 **最近一次已同步文档提交：** `7c6a93b025d0fd91631141d4fa25c6fb4ca0f790`
-**最新 Shared CI：** Run `53147433257`（head `7f09bd30ad64c06481f2adb1fb646c0e8b0c039f`）全部通过。
+**最新 Shared CI：** Run `53148814696`（head `a2fdef639ddf53938c6573a5270c831898cc1c16`）全部通过。
 
 ## 目标与范围
 
@@ -25,7 +25,7 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 62/62 tests，11 files |
+| Web API / Upload PostgreSQL integration | 64/64 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
@@ -167,4 +167,13 @@
 - First case: after the request observes a `COMPLETING` session and storage HEAD succeeds, a concurrent state change moves the row to `ABORTING`. The finalizer's conditional session update affects zero rows; the route returns 409, Asset remains `UPLOADING`, and no START_MASTER event is written.
 - Second case: after the request observes `COMPLETING`, a concurrent writer moves the session to `COMPLETED` without its required Outbox event. The finalizer detects the missing persisted job event and returns 409 rather than fabricating a job ID or reporting success; the test confirms no START_MASTER event exists.
 - Shared CI run `53147433257` for head `7f09bd30ad64c06481f2adb1fb646c0e8b0c039f` passed all quality gates. Web API/upload PostgreSQL integration is now 62/62 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Manual Abort and Sweeper atomic Asset-state finalization — verified
+
+- Source audit found that manual Abort and Sweeper finalization previously updated UploadSession and Asset without checking either UPDATE row count. If the Asset had moved out of `UPLOADING`, the UploadSession could be committed as `ABORTED` while the Asset remained in another state.
+- Both paths now require exactly one `ABORTING → ABORTED` UploadSession update and exactly one `UPLOADING → ABORTED` Asset update inside the same PostgreSQL transaction. A mismatch throws and rolls back the entire transaction. Manual Abort preserves the 409 conflict for state mismatch; Sweeper records an item-level cleanup failure and leaves the row retryable in `ABORTING`.
+- Added real PostgreSQL integration tests for both paths. Manual Abort returns 409 and preserves `ABORTING` + the changed Asset state; after restoring the Asset precondition, retry reaches `ABORTED` atomically. Sweeper similarly retains `ABORTING` when Asset finalization cannot commit and succeeds on a later retry.
+- Shared CI run `53148814696` for head `a2fdef639ddf53938c6573a5270c831898cc1c16` passed all quality gates. Web API/upload PostgreSQL integration is 64/64 across 11 files; uploads 18/18, control-plane 21/21, Outbox 12/12; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

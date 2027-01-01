@@ -744,3 +744,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - A concurrent transition to `ABORTING` maps to 409; the Asset remains `UPLOADING` and no START_MASTER event is emitted. A concurrent transition to `COMPLETED` without a persisted START_MASTER event also maps to 409; the finalizer does not fabricate a job ID or return success.
 - Shared CI run `53147433257` for head `7f09bd30ad64c06481f2adb1fb646c0e8b0c039f` passed all quality gates. Web API/upload PostgreSQL integration 62/62 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
 - These tests cover the two identified defensive branches only; they do not close GAP-019 globally. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## WP-04 Manual Abort and Sweeper atomic Asset-state finalization — verified 2027-01-01
+
+- Source-to-test review identified a partial-transition risk: manual Abort and Sweeper finalization did not verify the affected-row count for UploadSession and Asset updates. An Asset no longer in `UPLOADING` could leave a committed `ABORTED` session paired with a non-ABORTED Asset.
+- Fixed both transaction paths to require exactly one matching UploadSession and Asset row. If either precondition misses, the transaction rolls back. Manual Abort surfaces 409 `CONFLICT` for the state mismatch; Sweeper catches the per-item failure and preserves `ABORTING` for retry.
+- Added PostgreSQL-backed integration tests. Manual Abort state mismatch retains `ABORTING` and the independently changed Asset state; after restoring the precondition, retry reaches `ABORTED`. Sweeper retains `ABORTING` when Asset finalization misses, then retries to `ABORTED` after the Asset is returned to `UPLOADING`.
+- Shared CI run `53148814696` for head `a2fdef639ddf53938c6573a5270c831898cc1c16` passed all quality gates. Web API/upload PostgreSQL integration 64/64 across 11 files (uploads 18/18, control-plane 21/21, Outbox 12/12); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with 100% statements/branches/functions/lines.
+- This closes the specific partial-abort transition gap only; GAP-019 remains open globally. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
