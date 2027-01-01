@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { SAFE_ASSET_COLUMNS, selectSafeAssetSchema, insertUploadSessionSchema, insertAssetShareLinkSchema } from "./validation";
+import {
+  SAFE_ASSET_COLUMNS,
+  selectSafeAssetSchema,
+  insertUploadSessionSchema,
+  insertAssetShareLinkSchema,
+} from "./validation";
 
 describe("safe Asset projection", () => {
   it("contains only approved public Asset columns", () => {
@@ -45,7 +50,6 @@ describe("safe Asset projection", () => {
   });
 });
 
-
 describe("WP-04 persistence validation", () => {
   it("validates upload session size and part invariants", () => {
     const valid = {
@@ -59,8 +63,16 @@ describe("WP-04 persistence validation", () => {
       expiresAt: new Date("2027-01-02T00:00:00Z"),
     };
     expect(insertUploadSessionSchema.safeParse(valid).success).toBe(true);
-    expect(insertUploadSessionSchema.safeParse({ ...valid, partSizeBytes: 0 }).success).toBe(false);
-    expect(insertUploadSessionSchema.safeParse({ ...valid, expectedByteSize: 20_000_000_001 }).success).toBe(false);
+    expect(
+      insertUploadSessionSchema.safeParse({ ...valid, partSizeBytes: 0 })
+        .success,
+    ).toBe(false);
+    expect(
+      insertUploadSessionSchema.safeParse({
+        ...valid,
+        expectedByteSize: 20_000_000_001,
+      }).success,
+    ).toBe(false);
   });
 
   it("enforces ShareLink view-count bounds", () => {
@@ -72,7 +84,11 @@ describe("WP-04 persistence validation", () => {
       expiresAt: new Date("2027-01-02T00:00:00Z"),
     };
     expect(insertAssetShareLinkSchema.safeParse(valid).success).toBe(true);
-    expect(insertAssetShareLinkSchema.safeParse({ ...valid, viewCount: 4 }).success).toBe(false);
-    expect(insertAssetShareLinkSchema.safeParse({ ...valid, maxViews: 0 }).success).toBe(false);
+    expect(
+      insertAssetShareLinkSchema.safeParse({ ...valid, viewCount: 4 }).success,
+    ).toBe(false);
+    expect(
+      insertAssetShareLinkSchema.safeParse({ ...valid, maxViews: 0 }).success,
+    ).toBe(false);
   });
 });

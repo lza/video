@@ -476,7 +476,9 @@ export const uploadSessions = pgTable(
     providerUploadId: text("provider_upload_id").notNull(),
     status: uploadSessionStatus("status").notNull().default("ACTIVE"),
     partSizeBytes: bigint("part_size_bytes", { mode: "number" }).notNull(),
-    expectedByteSize: bigint("expected_byte_size", { mode: "number" }).notNull(),
+    expectedByteSize: bigint("expected_byte_size", {
+      mode: "number",
+    }).notNull(),
     expectedPartCount: integer("expected_part_count").notNull(),
     expiresAt: timestamp("expires_at", {
       withTimezone: true,
@@ -494,12 +496,30 @@ export const uploadSessions = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
-    uniqueIndex("upload_sessions_provider_upload_id_uq").on(table.providerUploadId),
-    index("upload_sessions_asset_status_created_idx").on(table.assetId, table.status, table.createdAt),
-    index("upload_sessions_status_expires_idx").on(table.status, table.expiresAt),
-    check("upload_sessions_part_size_positive_ck", sql.raw('"upload_sessions"."part_size_bytes" > 0')),
-    check("upload_sessions_expected_size_positive_ck", sql.raw('"upload_sessions"."expected_byte_size" > 0')),
-    check("upload_sessions_expected_parts_positive_ck", sql.raw('"upload_sessions"."expected_part_count" > 0')),
+    uniqueIndex("upload_sessions_provider_upload_id_uq").on(
+      table.providerUploadId,
+    ),
+    index("upload_sessions_asset_status_created_idx").on(
+      table.assetId,
+      table.status,
+      table.createdAt,
+    ),
+    index("upload_sessions_status_expires_idx").on(
+      table.status,
+      table.expiresAt,
+    ),
+    check(
+      "upload_sessions_part_size_positive_ck",
+      sql.raw('"upload_sessions"."part_size_bytes" > 0'),
+    ),
+    check(
+      "upload_sessions_expected_size_positive_ck",
+      sql.raw('"upload_sessions"."expected_byte_size" > 0'),
+    ),
+    check(
+      "upload_sessions_expected_parts_positive_ck",
+      sql.raw('"upload_sessions"."expected_part_count" > 0'),
+    ),
   ],
 );
 
@@ -520,9 +540,20 @@ export const assetShareLinks = pgTable(
   },
   (table) => [
     uniqueIndex("asset_share_links_token_digest_uq").on(table.tokenDigest),
-    index("asset_share_links_asset_expiry_idx").on(table.assetId, table.expiresAt),
-    check("asset_share_links_max_views_positive_ck", sql.raw('"asset_share_links"."max_views" > 0')),
-    check("asset_share_links_view_count_range_ck", sql.raw('"asset_share_links"."view_count" >= 0 AND "asset_share_links"."view_count" <= "asset_share_links"."max_views"')),
+    index("asset_share_links_asset_expiry_idx").on(
+      table.assetId,
+      table.expiresAt,
+    ),
+    check(
+      "asset_share_links_max_views_positive_ck",
+      sql.raw('"asset_share_links"."max_views" > 0'),
+    ),
+    check(
+      "asset_share_links_view_count_range_ck",
+      sql.raw(
+        '"asset_share_links"."view_count" >= 0 AND "asset_share_links"."view_count" <= "asset_share_links"."max_views"',
+      ),
+    ),
   ],
 );
 
@@ -535,18 +566,44 @@ export const outboxEvents = pgTable(
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     status: outboxStatus("status").notNull().default("PENDING"),
     attempts: integer("attempts").notNull().default(0),
-    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    nextAttemptAt: timestamp("next_attempt_at", {
+      withTimezone: true,
+      mode: "date",
+    })
+      .notNull()
+      .defaultNow(),
     leaseToken: uuid("lease_token"),
-    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true, mode: "date" }),
+    leaseExpiresAt: timestamp("lease_expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     lastErrorCode: varchar("last_error_code", { length: 128 }),
-    lastErrorAt: timestamp("last_error_at", { withTimezone: true, mode: "date" }),
+    lastErrorAt: timestamp("last_error_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     createdAt: createdAt(),
-    processedAt: timestamp("processed_at", { withTimezone: true, mode: "date" }),
+    processedAt: timestamp("processed_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
   },
   (table) => [
-    index("outbox_events_status_next_created_idx").on(table.status, table.nextAttemptAt, table.createdAt),
-    check("outbox_events_attempts_nonnegative_ck", sql.raw('"outbox_events"."attempts" >= 0')),
-    check("outbox_events_lease_consistency_ck", sql.raw('("outbox_events"."status" = \'PROCESSING\' AND "outbox_events"."lease_token" IS NOT NULL AND "outbox_events"."lease_expires_at" IS NOT NULL) OR ("outbox_events"."status" <> \'PROCESSING\' AND "outbox_events"."lease_token" IS NULL AND "outbox_events"."lease_expires_at" IS NULL)')),
+    index("outbox_events_status_next_created_idx").on(
+      table.status,
+      table.nextAttemptAt,
+      table.createdAt,
+    ),
+    check(
+      "outbox_events_attempts_nonnegative_ck",
+      sql.raw('"outbox_events"."attempts" >= 0'),
+    ),
+    check(
+      "outbox_events_lease_consistency_ck",
+      sql.raw(
+        '("outbox_events"."status" = \'PROCESSING\' AND "outbox_events"."lease_token" IS NOT NULL AND "outbox_events"."lease_expires_at" IS NOT NULL) OR ("outbox_events"."status" <> \'PROCESSING\' AND "outbox_events"."lease_token" IS NULL AND "outbox_events"."lease_expires_at" IS NULL)',
+      ),
+    ),
   ],
 );
 

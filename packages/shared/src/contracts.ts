@@ -114,7 +114,10 @@ export const uploadInitRequestSchema = z.object({
   mimeType: z.string().min(1).max(255),
   byteSize: z.number().int().positive().max(20_000_000_000),
   sourceSha256: sha256Schema.optional(),
-  handoffToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
+  handoffToken: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/)
+    .optional(),
 });
 
 export const uploadStatusQuerySchema = z.object({
