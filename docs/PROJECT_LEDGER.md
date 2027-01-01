@@ -12,6 +12,12 @@
 
 ## 当前阶段与唯一开放工作包
 
+### 当前状态（2027-01-01）
+
+**WP-00、WP-01、WP-02、WP-03 均已完成并关闭；当前唯一开放工作包为 WP-04 — 后端 API 与业务状态控制面（文档先行，尚未进入代码实现）。** WP-03 正式 PR #9 已合并，merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9`；正式 Shared CI run `53084097817` 在 PR HEAD `96fd440b5b538010d1016c7a6f8e3ffd5516a36d` 上全绿，且合并树与已验证 PR HEAD tree 完全一致。
+
+CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04`，不使用 Node Job Container；Runner 预装 Git 与 CA certificates，Node.js / pnpm 仍显式固定版本，PostgreSQL 16 使用独立 service container。`ubuntu-slim` 仅预留给未来真正独立的轻量检查；当前没有适合拆分的轻量 Job，因此不为使用 slim 而人为拆分质量门禁。
+
 ### WP-00 — 仓库基线建立与现状盘点
 
 **状态：已完成并关闭（2026-12-31；PR #1 与 PR #2 均已合并）**
@@ -41,7 +47,7 @@
 
 ### 后续阶段
 
-已根据 WP-00 的仓库证据和差距矩阵提出 WP-01 至 WP-10 的依赖顺序，详见 `docs/ARCHITECTURE_GAP_MATRIX.md`。该顺序为规划基线；每个工作包启动前仍须文档先行细化范围和验收条件。WP-00 已关闭；WP-01 尚未启动，启动前须完成文档先行设计。
+已根据仓库证据和差距矩阵提出 WP-01 至 WP-10 的依赖顺序，详见 `docs/ARCHITECTURE_GAP_MATRIX.md`。WP-00 至 WP-03 已完成并关闭；WP-04 是当前唯一开放工作包，先完成文档先行设计与验收条件，再开始实现。
 
 ## 统一状态定义
 
@@ -62,13 +68,17 @@
 | 项目台账 | 已完成 | 本文件已持续更新，记录技术栈、WP-00 证据和后续依赖顺序 |
 | 工程治理规则 | 已完成 | `docs/ENGINEERING_GOVERNANCE.md` 已入库并回读核对 |
 | 架构差距与证据矩阵 | 已完成（基线盘点） | `docs/ARCHITECTURE_GAP_MATRIX.md`；21 个架构域条目均列明证据、依赖、风险与验收条件 |
-| 代码实现 | 未开始 | WP-00 已关闭；按 WP-01 设计与质量门禁完成前仍不得提前实现 |
+| 代码实现 | WP-04 文档先行 | WP-01 工程基线、WP-02 数据库基线、WP-03 共享契约与安全运行时均已合并；WP-04 先完成 API/状态控制面设计，尚未写入业务代码 |
 
 ## 工作包交付记录
 
 | 工作包 | 文档先行 | 代码 / 配置 | 验证证据 | Git 提交 / PR | 状态 |
 |---|---|---|---|---|---|
 | WP-00 | 架构基线、台账、治理规则、仓库盘点和差距矩阵已入库 | 无应用代码变更 | PR #1、PR #2 合并后文档回读；无 CI workflow/status/runs，未声称 CI 通过；PR #1 与 PR #2 的纯文档例外均单独记录 | PR #1 Squash Merge：`82a2b651e348f010c79018038a7f3003e52a17d2`；PR #2 Merge Commit：`2a9769b734c38bb403540c7539c98316096fb06d` | 已完成并关闭（WP-01 建立正式 CI 门禁） |
+| WP-01 | Monorepo、Node/pnpm、Next.js、严格 TS、基础质量门禁 | 工程骨架、Dockerfile、Actions CI | PR #4/#5/#6 对应 CI 成功；main Ruleset `30985442` active，required `Quality gates` | PR #4/#5/#6 已合并 | 已完成并关闭 |
+| WP-02 | PostgreSQL 16 / Drizzle / drizzle-zod、无审计版 17 表 baseline | schema、validation、连接池、唯一 baseline migration、DB tests | PR #7 Shared CI `53079380198` success；空 PostgreSQL 16 migration 与 DB unit/integration 通过 | PR #7 merge commit `6b2e862dcf1557b47a071446493973360ac1b273` | 已完成并关闭 |
+| WP-03 | 共享契约、环境校验、密钥环、加解密、日志脱敏、路径与 W3C trace context | `packages/shared`、DB safe projection 回归、共享 DTO/Worker contracts | PR #9 Shared CI `53084097817` success；shared 100% coverage、PostgreSQL 16 migration/integration、Next build 全绿 | PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9` | 已完成并关闭 |
+| WP-04 | REST API 与业务状态控制面文档先行设计 | 尚未实现；先建立 endpoint/状态机/事务/Outbox/测试矩阵 | 待文档评审与后续正式 PR Shared CI | 待建立正式工作分支；不得提前实现代码 | 进行中（文档先行） |
 
 ## 继续工作时的恢复协议
 
@@ -243,27 +253,63 @@
 - 正式交付仍以 PR #7 为唯一载体；PR #8 仅为临时验证通道，已关闭且未合并。PR #7 head `acd784172e631910a3016402d05728eb7415ee08` 的正式 Shared CI run `53079123456` 结论为 success，全部 Quality gates 通过；PR #7 已具备合并条件。WP-02 在 PR #7 合并前保持开放，WP-03 不得提前启动。
 
 
-## WP-02 / WP-03 状态纠偏（2027-01-01；本节优先于上述历史快照）
+## WP-02 / WP-03 / WP-04 状态纠偏（2027-01-01；本节优先于上述历史快照）
 
 - WP-02 已于 PR #7 合并并关闭，merge commit：`6b2e862dcf1557b47a071446493973360ac1b273`。正式 CI run `53079380198` 全部 Quality Gates 成功。此前 WP-02 小节中“待合并”“不得启动 WP-03”等历史快照均已过期，不再代表当前状态。
-- 当前唯一开放工作包：**WP-03 — 共享契约与安全运行时**。启动基线为 main HEAD `6b2e862dcf1557b47a071446493973360ac1b273`，启动时开放 PR 为 0。
+- WP-03 已完成并关闭；当前唯一开放工作包：**WP-04 — 后端 API 与业务状态控制面（文档先行）**。WP-04 当前仅进行文档/验收设计，尚未进入代码实现。
 - 用户批准 S3 静态凭证成对可选：`S3_ACCESS_KEY_ID` 与 `S3_SECRET_ACCESS_KEY` 必须同时提供或同时省略；省略时由后续对象存储适配器使用 AWS SDK 默认凭证提供链解析 IAM Role / workload identity。env parser 不执行云端探测或权限验证。
 - CI Runner：完整 Quality Gates 使用 GitHub 托管 `ubuntu-24.04`，不使用 Node Job Container；Git/CA certificates 由 Runner 预装，Node.js/pnpm 版本仍精确固定，PostgreSQL 16 使用独立 service container。`ubuntu-slim` 仅预留给未来确实独立的轻量 Job；当前不人为拆分主质量门禁。
 - WP-03 交付范围：共享 Zod DTO / 上传与 Worker 消息契约；复核并测试 DB `SAFE_ASSET_COLUMNS` 最小投影；Fail-Fast 环境配置解析与环境隔离；最多三个版本的 AES-256-GCM 密钥环；安全对象 Key 生成器；结构化日志脱敏；W3C traceparent 工具；完整单元测试和文档同步。
 - REST Handler 尚未实现的接口不在 WP-03 臆造字段；完整端点请求/响应 schema 随 WP-04 Route Handler 实现同步落地。OTLP exporter 的初始化与关闭由实际 Web/Worker runtime 接入时验收，WP-03 仅提供 W3C traceparent 上下文 primitives。
 - `@video/shared` 根入口仅导出浏览器安全的 contracts/paths；`env`、`crypto`、`logger`、`telemetry` 通过 package exports 显式子路径导入，禁止客户端组件引用 Node-only 模块。
-- 正式交付 PR #9（`https://github.com/lza/video/pull/9`）已开放，唯一正式分支为 `feat/wp03-shared-contracts-security-runtime`。正式分支在 SHA `035549a0325075c30e4287a6210c2dbe4cfd39fe` 的 CI run `53083511314` 仅因 README 与 env.test 格式检查失败；临时验证 PR #11 run `53083666223` 基于该正式分支执行 Prettier 后，format、lint、typecheck、Drizzle check、PostgreSQL 16 空库 migration、shared tests、DB tests、integration、100% coverage、audit、license 与 Next build 全部通过。当前受控提交已纳入这两份格式化文件和文档同步，正式新 SHA 的 Shared CI 仍须全绿后才可关闭 WP-03。临时 PR #8/#10/#11 均关闭且未合并。
-- 验收门禁：冻结安装、format、lint、typecheck、共享模块 100% statements/branches/functions/lines、DB unit tests、现有 DB integration、Next build、security audit 和 license inventory 全部通过；失败先修复当前 WP-03。
+- WP-03 正式交付 PR #9（`https://github.com/lza/video/pull/9`）已合并，merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9`；验收 HEAD `96fd440b5b538010d1016c7a6f8e3ffd5516a36d` 的正式 Shared CI run `53084097817` 全绿。PR HEAD tree 与 merge commit tree 均为 `6356624189050c4ee61d52f79a124cb2ef90852b`，因此 CI 验证的正是合并后的代码树。临时 PR #8/#10/#11/#12/#13 均已关闭且未合并。
+- WP-03 验收门禁全部通过：冻结安装、format、lint、typecheck、共享模块 100% statements/branches/functions/lines、DB unit tests、PostgreSQL 16 integration、Next build、security audit 和 license inventory。审计仍延期至接入用户系统后统一设计。
 
 
 ## WP-03 最终验收记录（2027-01-01）
 
-- **状态：实现完成、全部 CI 验收通过，PR #9 待合并。**
+- **状态：已完成并关闭；PR #9 已合并，正式 CI 全部通过。**
 - 正式交付 PR：`https://github.com/lza/video/pull/9`。
-- 验收 HEAD：`2e015823c828bb295fd18f686b3e544e341d9f09`。
-- 正式 Shared CI：run `53083889669`，结论 `success`。
+- 验收 HEAD：`96fd440b5b538010d1016c7a6f8e3ffd5516a36d`。
+- 正式 Shared CI：run `53084097817`，结论 `success`；合并 commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9` 的 Git tree 与该 HEAD 完全一致。
 - 全部门禁通过：冻结依赖安装、Node/pnpm runtime、Drizzle artifact drift、Prettier、ESLint、TypeScript、Drizzle history、PostgreSQL 16 空库 baseline migration、shared unit tests（statements/branches/functions/lines 均 100%）、DB unit tests、PostgreSQL integration tests、unit coverage、依赖漏洞审计、生产依赖许可证清单、Next.js build。
 - 额外验证：browser-safe `@video/shared` 根入口只导出 contracts 与 object-key helpers；Node-only env/crypto/logger/telemetry 仅通过显式子路径导入。临时验证 PR #8/#10/#11/#12/#13 均已关闭且未合并。
 - 用户批准的 S3 规则已落地：静态 access/secret 必须成对提供或成对省略；省略时由后续 AWS SDK storage adapter 使用默认凭证链解析 IAM Role；env parser 不访问云端做权限探测。
 - WP-03 不实现 API Route Handler、用户系统、对象存储适配器或 OTLP exporter runtime；未实现端点的完整 request/response DTO 在 WP-04 随 Route Handler 同步验收。审计功能仍延期。
-- PR #9 合并后关闭 WP-03；WP-04 仍未启动。
+- PR #9 已合并并关闭 WP-03；WP-04 已成为当前唯一开放工作包，先进行文档先行设计，尚未开始实现。
+
+## WP-04 — 后端 API 与业务状态控制面（当前唯一开放工作包）
+
+**状态：进行中（文档先行）；尚未开始 Route Handler 或业务代码实现。**
+
+### 工作包范围
+
+1. 按 `ARCHITECTURE.md` 建立 REST endpoint inventory 与 Route Handler 边界，不虚构架构未定义的接口。
+2. 定义统一请求解析、Zod 校验、错误映射、响应 envelope、request/trace context 与共享中间件边界。
+3. 设计并实现 Asset 状态机与允许的状态迁移、失败分类和终态行为。
+4. 设计 Ticket 生命周期、过期/消费/撤销语义及对应业务事务。
+5. 设计 Outbox 事件产生、事务写入、投递状态、重试与补偿边界；Outbox 不作为审计日志。
+6. 定义限流、健康探针、幂等键、并发冲突与业务错误语义。
+7. 为每条已实现 API 建立 integration tests，断言 HTTP 状态与数据库业务结果；按治理目标覆盖所有 API routes 与 DB branches。
+
+### 明确边界
+
+- 使用 WP-03 已合并的共享 DTO、上传/QoE/Worker message contracts 与安全运行时；只有实际实现的 endpoint 才补充精确 request/response schema。
+- 不引入用户认证/授权系统，不伪造已验证操作者身份；业务审计整体延期至未来接入用户系统后统一设计。
+- 不在数据库事务中调用外部 HTTP；保持 PostgreSQL 无物理外键，以应用层逻辑引用和完整性检查维护关系。
+- 对象存储适配器、CDN、IAM 和双桶生命周期属于 WP-05；浏览器上传 UX 属于 WP-06；媒体处理与转码属于 WP-07。
+- 不把 Analytics 人工确认扩展成审批或审计流程。
+
+### 文档先行验收条件
+
+- [ ] 从架构文档和现有 schema 建立完整 endpoint inventory，标记每个 endpoint 的业务目的、输入/输出、依赖和所属后续工作包。
+- [ ] 建立 Asset/Ticket 状态机图、状态迁移表、并发与失败语义。
+- [ ] 为每类 Route Handler 明确 Zod schema、错误码、响应 envelope、middleware 顺序和 request/trace context。
+- [ ] 为每个 DB transaction 明确读写集合、锁/并发策略、幂等边界与 Outbox 事件；证明没有外部 HTTP 位于事务内。
+- [ ] 定义限流、健康探针、Ticket expiry、Outbox retry/compensation 与终态处理验收。
+- [ ] 建立逐 endpoint integration test matrix，要求 HTTP status 与数据库业务结果双重断言；明确 100% API route / DB branch 覆盖目标。
+- [ ] 同步 `ARCHITECTURE.md`、本台账和 `docs/ARCHITECTURE_GAP_MATRIX.md`，完成文档内部一致性审查后，才开始 Route Handler 实现。
+
+### 当前下一步
+
+先完成 endpoint inventory、Asset/Ticket 状态机、事务/Outbox 与测试矩阵的文档审查；在该设计工作包内部完成全部相关源码证据审查和文档更新后，再进入实现，不另开并行工作包。
