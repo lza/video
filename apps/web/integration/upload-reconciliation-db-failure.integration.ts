@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { readSql, writeSql } from "@video/db";
+import { storagePort } from "@/server/storage-runtime";
+import { reconcileCompletingUploads } from "../src/server/uploads";
 
 vi.mock("@video/db", () => ({
   readSql: vi
@@ -29,12 +32,8 @@ vi.mock("@/server/storage-runtime", () => ({
   },
 }));
 
-import { readSql, writeSql } from "@video/db";
-import { storagePort } from "@/server/storage-runtime";
-import { reconcileCompletingUploads } from "../src/server/uploads";
-
 describe("COMPLETING upload reconciliation database failures", () => {
-  it("counts a finalization transaction failure without reporting completion", async () => {
+  it("counts finalization failure without reporting completion", async () => {
     await expect(reconcileCompletingUploads()).resolves.toEqual({
       completed: 0,
       failed: 1,
