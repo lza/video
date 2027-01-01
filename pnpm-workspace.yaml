@@ -3,5 +3,5 @@ packages:
   - "packages/*"
   - "workers/*"
 
-onlyBuiltDependencies:
-  - "esbuild"
+allowBuilds:
+  esbuild: true

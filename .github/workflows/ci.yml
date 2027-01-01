@@ -21,28 +21,61 @@ concurrency:
 jobs:
   quality:
     name: Quality gates
-    runs-on: ubuntu-latest
-    container:
-      image: node:26.15.0-bookworm-slim
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: video_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d video_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_POOL_URL: postgresql://postgres:postgres@localhost:5432/video_test
+      DATABASE_READ_POOL_URL: postgresql://postgres:postgres@localhost:5432/video_test
+      DATABASE_MIGRATION_URL: postgresql://postgres:postgres@localhost:5432/video_test
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Set up Node.js
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: 26.15.0
       - name: Install pinned pnpm
         run: npm install --global --allow-scripts=pnpm pnpm@12.31.0
-      - name: Verify runtime versions
+      - name: Verify runtime versions and hosted Git
         run: |
           test "$(node --version)" = "v26.15.0"
           test "$(pnpm --version)" = "12.31.0"
-      - name: Install workspace dependencies
+          git --version
+      - name: Install workspace dependencies with frozen lockfile
         run: pnpm install --frozen-lockfile --strict-peer-dependencies
       - name: Check runtime contract
         run: pnpm check:runtime
+      - name: Regenerate Drizzle baseline and verify committed artifacts
+        run: |
+          pnpm db:generate
+          git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
+      - name: Check Drizzle migration history
+        run: pnpm db:check
+      - name: Apply baseline migration to empty PostgreSQL
+        run: pnpm db:migrate
+      - name: Database package unit tests
+        run: pnpm test:db
+      - name: PostgreSQL integration tests
+        run: pnpm test:db:integration
       - name: Unit tests and coverage
         run: pnpm test
       - name: Dependency vulnerability audit
