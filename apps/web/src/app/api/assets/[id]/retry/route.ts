@@ -51,6 +51,6 @@ export const POST = withApiHandler(
   {
     body: emptyBodySchema,
     readOnlyWrite: true,
-    rateLimit: { limit: 60, windowMs: 60_000 },
+    rateLimit: { limit: 60, windowMs: 60_000, burst: { limit: 15, windowMs: 10_000 } },
   },
 );
