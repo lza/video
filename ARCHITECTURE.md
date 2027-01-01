@@ -1143,3 +1143,8 @@ Shared CI run 53120888589 passed with 36 Web integration tests, including Outbox
 ## WP-04 Sweeper retention evidence (2027-01-01)
 
 Shared CI run 53121994795 passed with 39 Web integration tests, including Outbox advisory-lock contention and empty-claim behavior. The next increment adds DB-backed sweeper retention assertions for expired playback tickets, expired ACTIVE/REVOKED handoff tickets while preserving CLAIMED tickets, and completed Outbox events older than seven days, covering both archive insert and conflict-update paths while retaining recent events. It awaits CI; GAP-019 remains open.
+
+
+## WP-04 Handoff state transition evidence (2027-01-01)
+
+Shared CI run 53122989371 passed the sweeper retention branch suite. The next increment covers expired Handoff claim rejection, status projection for CLAIMED and REVOKED tickets, and rejection of a repeated claim after upload initialization. It awaits CI; GAP-019 remains open.

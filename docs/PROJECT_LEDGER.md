@@ -541,3 +541,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 新增隔离式数据库边界测试：stale `COMPLETING` Session 的对象 HEAD 校验成功后，最终状态持久化事务失败；reconciliation 应将该 Session 计入 `failed`，不计入 `completed`，并让失败留在可由后续 Sweeper 重试的状态。
 - 测试只 mock `writeSql.begin` 事务边界及 Storage HEAD，不破坏共享 PostgreSQL 服务或其他集成测试。该项补充的是事务失败处理证据，不代替 PostgreSQL 成功路径及最终状态断言。
 - 当前提交对应 Shared CI 尚待核验；GAP-019 继续开放，PR #17 维持 Open / Draft。
+
+
+## WP-04 Sweeper retention 与 Handoff status/claim branches（2027-01-01）
+
+- Shared CI run `53122989371` success：7 个 integration files，Web PostgreSQL/API integration 40 tests（control-plane 18、uploads 6、review-playback 5、outbox 9、health DB failure 1、SSE failure 1）。Sweeper retention 删除过期 playback ticket、过期 ACTIVE/REVOKED handoff ticket，保留 CLAIMED，并归档旧 COMPLETED Outbox event（insert 与 conflict update），保留近期事件。
+- 本轮补充 Handoff 过期 claim 拒绝、CLAIMED/REVOKED status projection 与重复 claim 拒绝断言；对应提交 CI 待验证。GAP-019 仍开放。

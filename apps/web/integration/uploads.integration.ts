@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { v7 as uuidv7 } from "uuid";
 import { readSql, writeSql } from "@video/db";
 import { POST as createHandoff } from "../src/app/api/handoff/create/route";
+import { GET as handoffStatus } from "../src/app/api/handoff/[token]/status/route";
 import { GET as claimHandoff } from "../src/app/api/handoff/[token]/claim/route";
 import { POST as initializeUpload } from "../src/app/api/uploads/init/route";
 import { GET as getUploadStatus } from "../src/app/api/uploads/status/route";
@@ -573,6 +574,20 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(claimed[0]?.status).toBe("CLAIMED");
     expect(claimed[0]?.token_digest).not.toBe(handoff.token);
 
+    const claimedStatus = await handoffStatus(
+      new NextRequest(
+        `http://localhost/api/handoff/${handoff.token}/status`,
+      ),
+    );
+    expect(claimedStatus.status).toBe(200);
+    const claimedStatusBody = await claimedStatus.json();
+    expect(claimedStatusBody.status).toBe("CLAIMED");
+    expect(claimedStatusBody.assetId).toBe(initialized.assetId);
+    const repeatedClaim = await claimHandoff(
+      new NextRequest(`http://localhost/api/handoff/${handoff.token}/claim`),
+    );
+    expect(repeatedClaim.status).toBe(404);
+
     const aborted = await abortUpload(
       post("http://localhost/api/uploads/abort", {
         uploadSessionId: initialized.uploadSessionId,
@@ -585,6 +600,13 @@ describe("WP-04 upload and handoff API integration", () => {
       { status: string }[]
     >`SELECT status FROM mobile_handoff_tickets WHERE id = ${handoff.ticketId}::uuid`;
     expect(ticket[0]?.status).toBe("REVOKED");
+    const revokedStatus = await handoffStatus(
+      new NextRequest(
+        `http://localhost/api/handoff/${handoff.token}/status`,
+      ),
+    );
+    expect(revokedStatus.status).toBe(200);
+    expect((await revokedStatus.json()).status).toBe("REVOKED");
     const asset = await readSql<
       { status: string }[]
     >`SELECT status FROM media_assets WHERE id = ${initialized.assetId}::uuid`;

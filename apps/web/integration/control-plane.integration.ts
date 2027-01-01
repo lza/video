@@ -17,6 +17,7 @@ import { GET as systemHealth } from "../src/app/api/system/health/route";
 import { POST as submitQoe } from "../src/app/api/telemetry/qoe/route";
 import { POST as chunkComplete } from "../src/app/api/worker/chunk-complete/route";
 import { POST as createHandoff } from "../src/app/api/handoff/create/route";
+import { GET as claimHandoff } from "../src/app/api/handoff/[token]/claim/route";
 import { POST as initializeUpload } from "../src/app/api/uploads/init/route";
 import {
   UnavailableStoragePort,
@@ -630,6 +631,12 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(expired.status).toBe(200);
     expect((await expired.json()).status).toBe("EXPIRED");
+    const expiredClaim = await claimHandoff(
+      new NextRequest(
+        `http://localhost/api/handoff/${expiredTicket.token}/claim`,
+      ),
+    );
+    expect(expiredClaim.status).toBe(404);
   });
 
   it("reports healthy, degraded and failed storage health with cache semantics", async () => {

@@ -238,3 +238,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Outbox advisory-lock contention 与 empty-claim 分支已由 Shared CI run `53121994795` 全绿验证，Web integration 39 tests 全部通过。
 - 本轮增加 Sweeper 历史生命周期集成断言：删除过期 PlaybackTicket；删除过期 ACTIVE/REVOKED HandoffTicket 但保留 CLAIMED；归档超过 7 天的 COMPLETED Outbox event，覆盖 archive 新增与 `ON CONFLICT` 更新两条路径，同时保留未达到保留期限的事件。该组测试待当前提交 CI。
+
+
+### WP-04 Sweeper retention 与 Handoff 状态分支（2027-01-01）
+
+- Sweeper ticket/Outbox archive 生命周期由 Shared CI run `53122989371` 全绿验证：Web integration 40 tests；PlaybackTicket 过期删除、HandoffTicket 过期 ACTIVE/REVOKED 删除而保留 CLAIMED、Outbox 7 天归档新增与 ON CONFLICT 更新，以及近期事件保留均有 DB 状态断言。
+- 本轮扩展 Handoff API 状态分支：ACTIVE 过期时 status 返回 EXPIRED 且 claim 返回 404；上传初始化 claim 后 status 返回 CLAIMED/assetId，重复 claim 返回 404；Abort 后 status 返回 REVOKED。该提交待 CI。
