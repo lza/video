@@ -492,3 +492,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Web PostgreSQL/API integration now has 36 passing tests across 5 files: control-plane 17, uploads 6, review-playback 5, outbox 7, and SSE polling failure 1. Outbox assertions cover expired PROCESSING lease reclamation, attempts increment, replacement token, rejection of stale-token complete/renew/fail, dispatcher success, safe failure/backoff, lease loss, and terminal exhaustion.
 - SSE polling query failure emits `DEPENDENCY_UNAVAILABLE` on the established stream and stream cancellation releases resources. Sweeper COMPLETING reconciliation covers missing object, HEAD error, byte-size mismatch, and verified completion.
 - This remains incremental route/service branch evidence, not proof of all DB branches at 100%. GAP-019 stays open; PR #17 remains Open / Draft and must not be merged yet.
+
+
+## WP-04 Outbox dispatcher 与 health DB failure（2027-01-01）
+
+- Shared CI run `53120888589` success：Web PostgreSQL/API integration 36 tests 全部通过（control-plane 17、uploads 6、review-playback 5、outbox 7、SSE failure 1）；Outbox 过期 lease 回收、旧 token fencing、dispatch success/failure/backoff/leaseLost 均有数据库状态断言。
+- 当前新增 system health 的数据库依赖失败隔离测试，验证 writeSql 拒绝时响应 503/degraded、database unavailable / storage ok、缓存响应一致且只执行一次数据库探针；对应提交 CI 待验证。
+- GAP-019 仍开放，不宣称 DB branch 100%。PR #17 继续 Open / Draft。

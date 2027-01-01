@@ -226,3 +226,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Shared CI run `53120341623` 已通过 SSE polling DB failure 测试，Web integration 共 33 tests / 5 files；SSE stream 在 read query reject 时发送 `DEPENDENCY_UNAVAILABLE` 并完成 cancel cleanup。
 - 当前新增 Outbox dispatcher ready/success、worker dispatch failure/backoff、安全错误码，以及 dispatch 期间 lease 被替换后的 `leaseLost` 计数与 DB 状态断言。过期 PROCESSING lease 回收和旧 token fencing 已随本提交一并等待 CI 验证。
+
+
+### WP-04 Outbox dispatcher 与数据库健康探针增量（2027-01-01）
+
+- Outbox lease/dispatcher 扩展由 Shared CI run `53120888589` 全绿验证：Web integration 36 tests（control-plane 17、uploads 6、review-playback 5、outbox 7、SSE failure 1）。包含过期 lease reclaim、attempts 递增、旧 token fencing、dispatch success/failure/backoff/leaseLost。
+- 本轮新增独立隔离的 system health 数据库探针失败测试：writeSql 失败时数据库标记 unavailable、storage 保持 ok、返回 503/degraded，并验证缓存命中避免重复探针。该用例待当前提交 CI 验证。

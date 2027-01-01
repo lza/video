@@ -1133,3 +1133,8 @@ Shared CI run 53118736558 passed with 31 Web PostgreSQL integration tests (contr
 ## WP-04 Outbox dispatcher branch evidence (2027-01-01)
 
 Shared CI run 53120341623 passed all quality gates and 33 Web integration tests, including the isolated SSE polling-query failure event and cancellation. The Outbox suite now additionally covers expired PROCESSING lease reclamation, attempts increment, replacement token fencing, dispatch success, worker dispatch failure/backoff, and lease loss during dispatch. This increment awaits its own Shared CI run; GAP-019 remains open.
+
+
+## WP-04 Outbox and health database-failure evidence (2027-01-01)
+
+Shared CI run 53120888589 passed with 36 Web integration tests, including Outbox lease reclamation, stale-token fencing, dispatcher success/failure/backoff, and lease-loss handling. The next increment adds an isolated system-health database-probe failure test asserting a degraded 503 response, independent storage health, and cache reuse without repeating the failed database probe. It awaits CI; GAP-019 remains open.
