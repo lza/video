@@ -352,6 +352,112 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(events).toHaveLength(1);
     expect(events[0]?.payload["jobId"]).toBe(persistedJobId);
   });
+  it("rejects finalization when the session changes or its completion event is missing", async () => {
+    async function createCompletingUpload(filename: string) {
+      const clientRequestId = uuidv7();
+      const initializedResponse = await initializeUpload(
+        post(
+          "http://localhost/api/uploads/init",
+          {
+            clientRequestId,
+            originalFilename: filename,
+            mimeType: "video/mp4",
+            byteSize: 1024,
+          },
+          { "idempotency-key": clientRequestId },
+        ),
+      );
+      expect(initializedResponse.status).toBe(201);
+      const initialized = await initializedResponse.json();
+      const rows = await readSql<
+        { object_key: string; provider_upload_id: string }[]
+      >`
+        SELECT object_key, provider_upload_id FROM upload_sessions
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      const providerUpload = storage.uploads.get(rows[0]!.provider_upload_id);
+      expect(providerUpload).toBeDefined();
+      providerUpload!.completed = true;
+      await writeSql`
+        UPDATE upload_sessions SET status = 'COMPLETING', updated_at = now()
+        WHERE id = ${initialized.uploadSessionId}::uuid AND status = 'ACTIVE'
+      `;
+      return initialized as { uploadSessionId: string; assetId: string };
+    }
+
+    const changedSession = await createCompletingUpload(
+      "finalizer-session-race.mp4",
+    );
+    storage.beforeHeadObject = async () => {
+      await writeSql`
+        UPDATE upload_sessions SET status = 'ABORTING'
+        WHERE id = ${changedSession.uploadSessionId}::uuid
+      `;
+    };
+    const changedResponse = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: changedSession.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(changedResponse.status).toBe(409);
+    expect((await changedResponse.json()).error.code).toBe("CONFLICT");
+    const changedState = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${changedSession.uploadSessionId}::uuid
+    `;
+    expect(changedState[0]).toEqual({
+      session_status: "ABORTING",
+      asset_status: "UPLOADING",
+    });
+    const changedEvents = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id = ${changedSession.assetId}::uuid
+        AND event_type = 'START_MASTER'
+    `;
+    expect(changedEvents[0]?.count).toBe(0);
+
+    const missingEventSession = await createCompletingUpload(
+      "finalizer-missing-event.mp4",
+    );
+    storage.beforeHeadObject = async () => {
+      await writeSql`
+        UPDATE upload_sessions SET status = 'COMPLETED'
+        WHERE id = ${missingEventSession.uploadSessionId}::uuid
+      `;
+    };
+    const missingEventResponse = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: missingEventSession.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(missingEventResponse.status).toBe(409);
+    expect((await missingEventResponse.json()).error.code).toBe("CONFLICT");
+    const missingEventState = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${missingEventSession.uploadSessionId}::uuid
+    `;
+    expect(missingEventState[0]).toEqual({
+      session_status: "COMPLETED",
+      asset_status: "UPLOADING",
+    });
+    const missingEvents = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id = ${missingEventSession.assetId}::uuid
+        AND event_type = 'START_MASTER'
+    `;
+    expect(missingEvents[0]?.count).toBe(0);
+  });
+
   it("allows only one concurrent completion claim", async () => {
     const clientRequestId = uuidv7();
     const initializedResponse = await initializeUpload(
