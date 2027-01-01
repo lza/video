@@ -625,7 +625,7 @@ describe("WP-04 remaining control-plane routes", () => {
   });
 
   it("reports healthy, degraded and failed storage health with cache semantics", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["Date"] });
     try {
       storage.healthy = true;
       const healthy = await systemHealth(
@@ -645,7 +645,7 @@ describe("WP-04 remaining control-plane routes", () => {
       expect(cachedHealthy.status).toBe(200);
       expect(await cachedHealthy.json()).toEqual(healthyBody);
 
-      await vi.advanceTimersByTimeAsync(30_001);
+      vi.setSystemTime(Date.now() + 30_001);
       const degraded = await systemHealth(
         new NextRequest("http://localhost/api/system/health"),
       );
