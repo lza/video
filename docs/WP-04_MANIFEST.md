@@ -1,0 +1,51 @@
+# WP-04 Manifest — 后端 API 与业务状态控制面
+
+**状态：进行中 / 不可合并**
+**仓库：** `lza/video`
+**分支：** `feat/wp04-control-plane`
+**PR：** #17 — Open / Draft
+**当前代码提交：** `995886178166a13486ba6cc3ae1cc67c62df4971`
+**最新文档树提交：** `e977ddbe215b114299573f15f869ea3579a25cf4`
+**最新 Shared CI：** Run `53130556640`（文档树）通过；代码树 Run `53130152140` 通过。
+
+## 目标与范围
+
+交付视频系统的后端 REST API、Route Handler、Service、Asset/Ticket/UploadSession 状态控制、PostgreSQL 事务、Outbox、Sweeper、健康探针及其可重复的 API/DB 集成测试。StoragePort 作为注入边界，不在 WP-04 实现真实云存储适配器。
+
+## 明确排除
+
+- 用户 3A 集成。
+- API 用户身份认证、授权、角色/权限与业务审计；统一延期到未来 3A 接入。
+- 真实 S3/COS adapter、IAM、CORS、双桶配置和对象存储 Lifecycle 实际部署（WP-05）。
+- Uppy/浏览器真实上传 E2E（WP-06）。
+- 媒体探测、转码、封装等媒体处理故障注入（WP-07）。
+
+## 当前验证证据
+
+| 验证面 | 当前证据 |
+|---|---|
+| API Route Handler | 23/23 路由均有直接 integration-test 入口 |
+| Web API / Upload PostgreSQL integration | 48/48 tests，10 files |
+| Shared contracts | 48/48 tests |
+| DB unit | 17/17 tests |
+| DB integration | 4/4 tests |
+| Unit coverage | Statements / branches / functions / lines 均 100% |
+| Shared CI | Code head Run `53130152140` success；包含台账/矩阵/本 Manifest 的文档树 Run `53130556640` success |
+
+已覆盖的增量证据包括：Sweeper 过期资源清理与恢复、Outbox lease reclamation / stale-token fencing / dispatch retry、health probe degraded behavior、Handoff 生命周期与 claim、upload initialization DB failure compensation、upload abort finalization DB failure 映射 503、concurrent upload finalizer 复用已持久化 jobId、ACTIVE→COMPLETING 原子 claim 竞争、对象大小/ETag/HEAD 完整性失败与重试。
+
+## 关闭 WP-04 前的验收清单
+
+- [x] 23/23 Route Handler 具备直接 integration 入口。
+- [x] Shared CI 的 format、lint、typecheck、migration/baseline、PostgreSQL、security audit、license、coverage 与 Next.js build 门禁通过。
+- [x] 已建立 Web API/upload、Shared、DB unit、DB integration 的当前测试基线。
+- [ ] 完成源码逐分支核对：每个 API/Service/DB 状态迁移、补偿、并发和恢复分支都映射到明确测试；对真实数据库分支断言最终业务状态。
+- [ ] 将 GAP-019 中剩余 WP-04 DB branch gaps 全部关闭，并以同一完整工作包提交、PR Shared CI 验证。
+- [ ] 完成最终验收复核后才允许关闭 WP-04、将 PR #17 从 Draft 转为可合并状态；不得提前启动 WP-05。
+
+## 跨工作包依赖
+
+- WP-05 必须在私有对象存储桶上实际配置并验证 24 小时 incomplete multipart Lifecycle 兜底。初始化持久化失败且 AbortMultipart 补偿也失败时，不存在 UploadSession 可供 Sweeper 发现，因此不能把该兜底误称为 Sweeper 行为。
+- WP-06 / WP-07 的真实浏览器与媒体故障注入按各自工作包验收，不计入 WP-04 已完成证据。
+
+**GAP-019 当前状态：部分完成，保持开放。PR #17 保持 Open / Draft，不合并。**

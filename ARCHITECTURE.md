@@ -1155,3 +1155,22 @@ Upload reconciliation finalization failure coverage passed Shared CI run 5312402
 ## WP-04 Handoff lifecycle evidence (2027-01-01)
 
 Shared CI run 53124021588 passed with 41 Web integration tests across seven files. Handoff status and claim behavior now covers ACTIVE, EXPIRED, CLAIMED, and REVOKED states, including expired/repeated claim rejection and claimed asset projection. The next increment tests the handoff creation persistence-failure mapping to 503 / DEPENDENCY_UNAVAILABLE; it awaits CI. GAP-019 remains open.
+
+
+## WP-04 implementation evidence refresh — 2027-01-01
+
+WP-04 remains the only open implementation work package. PR #17 remains Open / Draft on `feat/wp04-control-plane`; do not merge or start WP-05 until WP-04's acceptance matrix is closed.
+
+Current verified code head: `995886178166a13486ba6cc3ae1cc67c62df4971`. The subsequent documentation-only head is `e977ddbe215b114299573f15f869ea3579a25cf4`; Shared CI run `53130556640` passed on that tree. The immediately preceding code Shared CI run `53130152140` also passed all gates.
+
+Current WP-04 test evidence:
+- All 23/23 Route Handlers have direct integration-test entry points.
+- Web API/upload PostgreSQL integration: 48/48 tests across 10 files.
+- Shared contracts: 48/48; DB unit tests: 17/17; DB integration tests: 4/4.
+- Unit coverage: 100% statements, branches, functions and lines.
+- Added recovery and race evidence covers upload initialization compensation, abort finalization persistence failure, competing upload finalizers and job-ID reuse, concurrent ACTIVE→COMPLETING claim serialization, object-size/ETag/HEAD integrity failures and successful retry.
+- Sweeper/Outbox/health/handoff branch evidence is recorded in `docs/PROJECT_LEDGER.md`.
+
+Scope boundary remains unchanged: WP-04 tests the injected StoragePort boundary, not a deployed S3/COS adapter. The 24-hour incomplete-multipart Lifecycle fallback is specified but must be implemented and verified against the actual private bucket(s) in WP-05. Browser/Uppy E2E remains WP-06; media pipeline fault injection remains WP-07. User 3A integration, API identity/authentication/authorization and business audit remain explicitly deferred.
+
+GAP-019 remains partially complete. The present CI results prove the listed tests and gates, not that every remaining WP-04 DB state branch has been reconciled. The current acceptance status and remaining evidence are tracked in `docs/WP-04_MANIFEST.md` and `docs/ARCHITECTURE_GAP_MATRIX.md`.
