@@ -1055,3 +1055,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 - WP-04 集成测试基线 Shared CI：run `53103045181`（head `87bbc75731cb66ff407b5a00834e67fc136e6564`）全部通过。后续新增的错误/状态分支测试与 StoragePort 依赖失败映射仍需由其自身提交对应的 Shared CI 验证。
 - StoragePort 签发 Archive URL 或 REVIEW 目录凭证失败时，Route Handler 映射为 `503 DEPENDENCY_UNAVAILABLE`，不泄露底层异常；相关失败路径纳入 PostgreSQL API integration assertions。
+
+
+- 最新分支 CI run `53103648429`（head `5e551f757efe3a610fad3b94e46236d9713fe272`）全部通过。Web PostgreSQL integration 共 22 项测试（control-plane 14、uploads 2、review-playback 3、outbox 3），包括 Archive / REVIEW StoragePort 依赖不可用映射、只读模式、状态冲突、幂等与 Worker 失败分支。

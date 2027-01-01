@@ -15,6 +15,7 @@ import {
 import { configureStoragePort } from "../src/server/storage-runtime";
 
 class ReviewStoragePort implements StoragePort {
+  failGrant = false;
   readonly grants: {
     bucketPurpose: "REVIEW";
     assetId: string;
@@ -56,6 +57,7 @@ class ReviewStoragePort implements StoragePort {
     readonly allowedActions: readonly ["GetObject"];
     readonly expiresInSeconds: 1800;
   }) {
+    if (this.failGrant) throw new Error("Review storage grant failed");
     this.grants.push(input);
     return {
       accessKeyId: "temporary-access-key",
@@ -158,6 +160,22 @@ describe("WP-04 review content security", () => {
     `;
     return assetId;
   }
+
+  it("maps review storage grant failures to DEPENDENCY_UNAVAILABLE", async () => {
+    const assetId = await createReviewAsset();
+    storage.failGrant = true;
+    try {
+      const response = await createReviewSession(
+        post(`http://localhost/api/assets/${assetId}/play-session`, {}),
+      );
+      expect(response.status).toBe(503);
+      expect((await response.json()).error.code).toBe(
+        "DEPENDENCY_UNAVAILABLE",
+      );
+    } finally {
+      storage.failGrant = false;
+    }
+  });
 
   it("issues a read-only asset-prefix grant and consumes a one-time ClearKey ticket", async () => {
     const assetId = await createReviewAsset();
