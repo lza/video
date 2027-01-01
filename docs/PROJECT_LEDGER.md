@@ -696,3 +696,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - This closes the specific test-evidence gap for `failOutboxEvent()` persistence failure; it does not close GAP-019 globally.
 - CI run 53141077787 for head 24754d269487a5609e7ec32783a18394f8c2d7fb passed all quality gates. Web API/upload PostgreSQL integration: 58/58 across 10 files; Outbox integration: 12/12. Formatting, lint, typecheck, Drizzle checks, empty PostgreSQL migration, shared/security tests, DB tests, unit coverage, dependency audit, license inventory and Next.js build passed.
 - PR #17 remains Open / Draft / not merged. WP-05 remains blocked until WP-04's remaining database-state branches are reconciled and accepted. API identity/authentication/authorization/audit remain deferred to future 3A integration.
+
+
+## WP-04 Sweeper maintenance transaction atomicity — verified 2027-01-01
+
+- Added PostgreSQL failure injection at Outbox archive insertion, after the Sweeper transaction has attempted expired playback-ticket deletion. The same transaction includes expired Handoff deletion and marking expired uploads ABORTING. Assertions verify that the injected failure rolls back every earlier mutation and prevents later state changes: playback/Handoff rows remain, Outbox remains COMPLETED and unarchived, UploadSession remains ACTIVE, and Asset remains UPLOADING.
+- After trigger removal, retry succeeds: expired tickets are deleted, Outbox event is archived and removed from the active table, and expired upload cleanup reaches ABORTED for both session and Asset. This verifies the complete transaction rollback/retry boundary rather than only the happy path.
+- CI run 53141985505 for head 56d0f4e528f63e9be853111d580fc38ca7c979bc passed every quality gate. Web API/upload PostgreSQL integration: 59/59 across 10 files; control-plane 20/20; Outbox 12/12. Formatting, lint, typecheck, Drizzle checks, empty PostgreSQL migration, shared/security tests, DB tests, unit coverage, dependency audit, license inventory and Next.js build passed.
+- GAP-019 remains open until all remaining DB branches are mapped and accepted. PR #17 remains Open / Draft / not merged. WP-05 remains blocked; no real cloud Lifecycle or browser E2E claims are made.
