@@ -72,6 +72,8 @@ jobs:
         run: pnpm db:check
       - name: Apply baseline migration to empty PostgreSQL
         run: pnpm db:migrate
+      - name: Shared contracts and security runtime tests
+        run: pnpm test:shared
       - name: Database package unit tests
         run: pnpm test:db
       - name: PostgreSQL integration tests

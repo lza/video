@@ -95,3 +95,16 @@
 | GAP-020 | 正式 PR #7 CI run `53079123456` 在 `ubuntu-24.04` hosted runner 上全绿；冻结安装、migration drift、format、lint、typecheck、DB tests、coverage、security audit、license 和 Next build 均通过 | 待合并 | PR Quality gates 全绿，lockfile 冻结安装和 migration snapshot 检查通过 |
 
 WP-02 数据库模型与迁移规范详见 `docs/DATABASE_SCHEMA.md` 及 `ARCHITECTURE.md` 第五章。审计功能整体延期至接入用户系统后统一设计。正式 PR #7 Shared CI 已通过，当前待合并；合并后方可启动 WP-03。
+
+
+## WP-03 执行状态（2027-01-01；本节为当前状态）
+
+| GAP | WP-03 当前基线与目标 | 状态 | WP-03 验收条件 |
+|---|---|---|---|
+| GAP-002 | DB 已有 `SAFE_ASSET_COLUMNS` / `selectSafeAssetSchema`；WP-03 增加最小投影回归测试、共享 Asset/Resource/Track DTO、上传与 Worker 消息 Zod schema | 实现待验证 | DTO 不含 Object Key、存储凭证、永久签名 URL、内部 metadata；测试验证投影字段白名单；typecheck 与 schema tests 通过 |
+| GAP-005 | `@video/shared` 实现 env parser、IAM Role 凭证省略规则、AES-256-GCM 多版本密钥环、路径生成、safeLogger 脱敏 | 实现待验证 | 成对静态凭证约束；production/non-production 防串环境；最多 3 个互异 32-byte keys；vN envelope 加解密与错误测试；路径 traversal 防护；敏感日志字段/签名 URL 脱敏 |
+| GAP-017 | 提供 W3C traceparent 校验、创建与 child-span 传播 primitives；不在未接入实际服务前宣称 OTLP exporter 已运行 | 实现待验证 | 合法/非法 traceparent、zero IDs、sampling flags、header extraction 测试；运行时 exporter 生命周期由后续接入工作包验收 |
+| GAP-019 | 增加 shared 单元测试及 DB safe projection 回归测试 | 实现待验证 | Shared unit coverage statements/branches/functions/lines 100%；DB tests 与全套 CI 成功 |
+| GAP-020 | 保持 `ubuntu-24.04` hosted runner；CI 新增 shared package test gate | 实现待验证 | frozen install、format、lint、typecheck、shared tests、DB tests、integration、coverage、audit、license、Next build 全绿 |
+
+WP-03 是当前唯一开放工作包；WP-04 不得提前启动。工作包状态仅在正式 PR 合并且对应 Shared CI 全绿后更新为完成。

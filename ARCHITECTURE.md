@@ -470,8 +470,8 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | `DATABASE_READ_POOL_URL`      | 否   | `postgresql://...`                       | 只读副本连接池地址（未配置时自动回退使用 `DATABASE_POOL_URL`）。                   |
 | `S3_REGION`                   | 是   | 字符串（如 `ap-southeast-1`）            | 对象存储区域标识。                                                                 |
 | `S3_ENDPOINT`                 | 否   | `https://...`（本地沙盒可用 `http://`）  | 兼容腾讯云 COS 或本地 MinIO 端点；配置后强制启用虚拟主机风格。                     |
-| `S3_ACCESS_KEY_ID`            | 是   | 非空字符串                               | 对象存储访问密钥 ID（生产环境推荐通过 IAM Role 自动注入）。                        |
-| `S3_SECRET_ACCESS_KEY`        | 是   | 非空字符串                               | 对象存储访问密钥 Secret（禁止使用 `.env.example` 占位符）。                        |
+| `S3_ACCESS_KEY_ID`            | 条件 | 非空字符串                               | 与 `S3_SECRET_ACCESS_KEY` 成对提供；两者同时省略时由 AWS SDK 默认凭证链解析工作负载身份（如 IAM Role）。 |
+| `S3_SECRET_ACCESS_KEY`        | 条件 | 非空字符串                               | 与 `S3_ACCESS_KEY_ID` 成对提供；两者同时省略时不得回退到占位静态密钥。                |
 | `PRIVATE_REVIEW_BUCKET`       | 是   | 小写字母/数字/连字符                     | 私有审校与原始资产桶名称。                                                         |
 | `PUBLIC_CDN_BUCKET`           | 是   | 小写字母/数字/连字符                     | 公开分发桶名称（严禁与私有桶同名）。                                               |
 | `BACKUP_PRIVATE_BUCKET`       | 否   | 小写字母/数字/连字符                     | 异地灾备私有桶名称（开启灾备切换时必填）。                                         |
@@ -480,12 +480,24 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | `PRIVATE_CDN_DOMAIN`          | 是   | `https://...`                            | 私有审校流分发 CDN 域名（支持目录级 Cookie/Token 鉴权）。                          |
 | `MASTER_KEY_CURRENT_VERSION`  | 是   | `v1` / `v2` ...                          | 当前签发新视频 ClearKey 使用的主密钥版本号。                                       |
 | `MASTER_KEY_V1`               | 是   | 64 位十六进制字符串（32 字节）           | V1 主加密密钥（非开发环境禁止使用 `.env.example` 默认值）。                        |
-| `MASTER_KEY_V2`               | 否   | 64 位十六进制字符串（32 字节）           | 密钥轮换预留密钥（若配置，强制校验必须与 `MASTER_KEY_V1` 不同）。                  |
+| `MASTER_KEY_V2`               | 否   | 64 位十六进制字符串（32 字节）           | 密钥轮换密钥（若配置，必须与其他活动版本不同）。                                    |
+| `MASTER_KEY_V3`               | 否   | 64 位十六进制字符串（32 字节）           | 第三个并行活动密钥版本；最多同时保留三个不同版本。                                   |
 | `WORKER_WEBHOOK_SECRET`       | 是   | `>= 32` 位高熵随机字符串                 | 转码容器回调 `/api/worker/*` 与定时任务接口鉴权密钥。                              |
 | `READ_ONLY_MODE`              | 否   | `'true'` / `'false'`（默认 `'false'`）   | 应急维护只读开关（开启后所有写接口返回 `503`，查询与播放 100% 正常）。             |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否   | `http(s)://...`                          | OpenTelemetry OTLP/HTTP 追踪上报地址。                                             |
 | `OPS_WEBHOOK_URL`             | 否   | `https://...`                            | 可选企业微信 / 飞书运维周报与异常告警推送 Webhook。                                |
 | `NEXT_PUBLIC_BUILD_SHA`       | 否   | Git Commit SHA                           | 构建期注入版本指纹，用于 `/api/system/health` 与 `X-App-Version` 更新提示。        |
+
+### WP-03 共享运行时约束
+
+- `S3_ACCESS_KEY_ID` 与 `S3_SECRET_ACCESS_KEY` 必须同时提供或同时省略。省略时对象存储适配器必须使用 AWS SDK 默认凭证提供链；环境解析不主动访问云端验证 IAM Role 或权限。生产环境不得依赖静态凭证作为唯一身份方案。
+- `S3_ENDPOINT` 的 HTTP 仅允许本地开发沙盒使用；生产端点必须为 HTTPS。生产桶名必须包含 `-prod`，非生产环境不得连接生产桶。
+- 环境解析必须显式调用，不得在模块导入时隐式读取并冻结 `process.env`；未知的进程级环境变量不影响解析。
+- 密钥环最多同时加载三个不同的 32 字节密钥；当前签发版本必须存在。AES-256-GCM 信封采用 `vN:12-byte-IV-hex:16-byte-tag-hex:ciphertext-hex`，解密按信封版本路由，认证失败统一返回不泄露明文/密钥的错误。
+- 对外 Asset DTO 不包含数据库 Object Key、存储凭证、永久签名 URL、源文件 SHA-256、幂等键或内部 metadata。SAFE_ASSET_COLUMNS 是数据库查询层的显式最小列投影。
+- 对象路径必须由共享生成器构造，禁止将未校验用户输入直接拼接为对象 Key；PUBLIC、SOURCE、REVIEW、ARCHIVE、VISUAL 与 temp 前缀保持独立。
+- safeLogger 在结构化日志输出前递归脱敏敏感字段、Bearer 凭证及签名 URL 查询参数。W3C traceparent helpers 只负责上下文校验/创建/子 Span 透传；具体服务的 OTLP exporter 生命周期与 instrumentation 在各运行时接入工作包完成。
+- REST API 的稳定 DTO 与已定义的上传/QoE/Worker 消息契约集中于 `packages/shared`。各 Route Handler 的完整请求/响应 schema 必须与 WP-04 的具体接口实现同包验收，不允许为尚未实现的接口臆造业务字段。
 
 ## 十、 PostgreSQL 内核级触发器物理规范（`triggers.sql`）
 

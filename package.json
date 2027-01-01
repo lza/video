@@ -15,6 +15,7 @@
     "security:audit": "pnpm audit --audit-level=high",
     "security:licenses": "pnpm licenses list --prod",
     "test": "vitest run --coverage",
+    "test:shared": "pnpm --filter @video/shared test",
     "typecheck": "pnpm --recursive --if-present typecheck",
     "db:generate": "pnpm --filter @video/db db:generate && node scripts/patch-drizzle-baseline.mjs",
     "db:check": "pnpm --filter @video/db db:check",
