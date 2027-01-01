@@ -33,6 +33,7 @@ class TestStoragePort implements StoragePort {
   failSignUploadPart = false;
   failListParts = false;
   failCompleteMultipart = false;
+  returnEmptyCompletionEtag = false;
   failHeadObject = false;
   headObjectByteSizeOverride: number | undefined = undefined;
   failAbortMultipart = false;
@@ -99,7 +100,7 @@ class TestStoragePort implements StoragePort {
     const upload = this.uploads.get(input.uploadId);
     if (upload === undefined || upload.aborted) throw new Error("NoSuchUpload");
     upload.completed = true;
-    return { etag: "completed-etag" };
+    return { etag: this.returnEmptyCompletionEtag ? "" : "completed-etag" };
   }
 
   async abortMultipart(input: {
@@ -451,6 +452,69 @@ describe("WP-04 upload and handoff API integration", () => {
       session_status: "COMPLETING",
       asset_status: "UPLOADING",
     });
+  });
+  it("retries after multipart completion integrity failures", async () => {
+    const emptyEtagRequestId = uuidv7();
+    const emptyEtagInit = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId: emptyEtagRequestId,
+          originalFilename: "empty-etag.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": emptyEtagRequestId },
+      ),
+    );
+    const emptyEtagUpload = await emptyEtagInit.json();
+    storage.returnEmptyCompletionEtag = true;
+    const emptyEtagResponse = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: emptyEtagUpload.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    storage.returnEmptyCompletionEtag = false;
+    expect(emptyEtagResponse.status).toBe(503);
+    const emptyEtagRetry = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: emptyEtagUpload.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(emptyEtagRetry.status).toBe(200);
+
+    const badHeadRequestId = uuidv7();
+    const badHeadInit = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId: badHeadRequestId,
+          originalFilename: "bad-head.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": badHeadRequestId },
+      ),
+    );
+    const badHeadUpload = await badHeadInit.json();
+    storage.headObjectByteSizeOverride = 512;
+    const badHeadResponse = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: badHeadUpload.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    storage.headObjectByteSizeOverride = undefined;
+    expect(badHeadResponse.status).toBe(503);
+    const badHeadRetry = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: badHeadUpload.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(badHeadRetry.status).toBe(200);
   });
   it("maps upload provider failures and resumes COMPLETING sessions safely", async () => {
     const clientRequestId = uuidv7();
