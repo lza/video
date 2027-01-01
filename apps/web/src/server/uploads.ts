@@ -24,14 +24,14 @@ const allowedExtensions = new Set([
   ".m4v",
   ".ts",
 ]);
-const allowedMimeTypes = new Set([
-  "video/mp4",
-  "video/quicktime",
-  "video/x-matroska",
-  "video/webm",
-  "video/mp2t",
-  "application/octet-stream",
-]);
+const extensionMimeTypes: Readonly<Record<string, readonly string[]>> = {
+  ".mp4": ["video/mp4"],
+  ".mov": ["video/quicktime"],
+  ".mkv": ["video/x-matroska"],
+  ".webm": ["video/webm"],
+  ".m4v": ["video/mp4"],
+  ".ts": ["video/mp2t"],
+};
 
 function getExtension(filename: string): string {
   const basename = filename.split(/[\\/]/).at(-1) ?? "";
@@ -69,8 +69,13 @@ export async function initializeUpload(
       "Idempotency-Key must match clientRequestId",
     );
   }
-  if (!allowedMimeTypes.has(input.mimeType.toLowerCase())) {
-    throw new ApiError(400, "VALIDATION_ERROR", "Unsupported video MIME type");
+  const extension = getExtension(input.originalFilename);
+  const mimeType = input.mimeType.toLowerCase();
+  if (
+    mimeType !== "application/octet-stream" &&
+    !extensionMimeTypes[extension]?.includes(mimeType)
+  ) {
+    throw new ApiError(400, "VALIDATION_ERROR", "File extension and MIME type do not match");
   }
 
   const existing = await readSql<{ id: string; status: string }[]>`
@@ -105,7 +110,6 @@ export async function initializeUpload(
     };
   }
 
-  const extension = getExtension(input.originalFilename);
   const assetId = uuidv7();
   const sourceResourceId = uuidv7();
   const uploadSessionId = uuidv7();
@@ -218,9 +222,12 @@ async function loadActiveSession(uploadSessionId: string) {
       expires_at: Date;
     }[]
   >`
-    SELECT id, asset_id, source_resource_id, object_key, provider_upload_id,
-           status, part_size_bytes, expected_byte_size, expected_part_count, expires_at
-    FROM upload_sessions WHERE id = ${uploadSessionId}::uuid LIMIT 1
+    SELECT s.id, s.asset_id, s.source_resource_id, s.object_key, s.provider_upload_id,
+           s.status, s.part_size_bytes, s.expected_byte_size, s.expected_part_count,
+           s.expires_at, sr.mime_type AS source_mime_type
+    FROM upload_sessions s
+    JOIN source_resources sr ON sr.id = s.source_resource_id
+    WHERE s.id = ${uploadSessionId}::uuid LIMIT 1
   `;
   const session = rows[0];
   if (session === undefined)
@@ -286,8 +293,19 @@ export async function signUploadParts(input: UploadSignInput) {
         objectKey: session.object_key,
         uploadId: session.provider_upload_id,
         partNumber,
+        expectedPartBytes:
+          partNumber < session.expected_part_count
+            ? Number(session.part_size_bytes)
+            : Number(session.expected_byte_size) -
+              Number(session.part_size_bytes) * (session.expected_part_count - 1),
+        contentType: session.source_mime_type,
         expiresInSeconds: 300,
       }),
+      expectedByteSize:
+        partNumber < session.expected_part_count
+          ? Number(session.part_size_bytes)
+          : Number(session.expected_byte_size) -
+            Number(session.part_size_bytes) * (session.expected_part_count - 1),
       expiresAt: expiresAt.toISOString(),
     })),
   );
@@ -345,6 +363,7 @@ async function finalizeCompletedUpload(session: {
           assetId: session.asset_id,
           jobId,
           rawKey: session.object_key,
+          rawExtension: session.object_key.slice(session.object_key.lastIndexOf(".")),
           rawFileSize: Number(session.expected_byte_size),
         })}::jsonb)
     `;
@@ -370,7 +389,7 @@ export async function completeUpload(input: UploadCompleteInput) {
     }[]
   >`
     SELECT id, asset_id, object_key, provider_upload_id, status,
-           expected_byte_size, expected_part_count, expires_at
+           expected_byte_size, part_size_bytes, expected_part_count, expires_at
     FROM upload_sessions WHERE id = ${input.uploadSessionId}::uuid LIMIT 1
   `;
   const session = rows[0];
@@ -421,8 +440,17 @@ export async function completeUpload(input: UploadCompleteInput) {
   });
   const actual = [...actualParts].sort((a, b) => a.partNumber - b.partNumber);
   const actualBytes = actual.reduce((sum, part) => sum + part.byteSize, 0);
+  const partSize = Number(session.part_size_bytes);
+  const partSizesValid = actual.every(
+    (part, index) =>
+      part.byteSize > 0 &&
+      (index === actual.length - 1 ? part.byteSize <= partSize : part.byteSize === partSize),
+  );
+  const partNumbersValid = actual.every((part, index) => part.partNumber === index + 1);
   const valid =
     actual.length === session.expected_part_count &&
+    partSizesValid &&
+    partNumbersValid &&
     actualBytes === Number(session.expected_byte_size) &&
     submitted.length === actual.length &&
     submitted.every(

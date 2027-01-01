@@ -17,6 +17,8 @@ export interface StoragePort {
     readonly objectKey: string;
     readonly uploadId: string;
     readonly partNumber: number;
+    readonly expectedPartBytes: number;
+    readonly contentType: string;
     readonly expiresInSeconds: 300;
   }): Promise<string>;
   listParts(input: {

@@ -126,7 +126,11 @@ export const uploadStatusQuerySchema = z.object({
 
 export const uploadSignPartsRequestSchema = z.object({
   uploadSessionId: uuidSchema,
-  partNumbers: z.array(z.number().int().min(1)).min(1).max(10),
+  partNumbers: z
+    .array(z.number().int().min(1))
+    .min(1)
+    .max(10)
+    .refine((values) => new Set(values).size === values.length),
 });
 
 export const uploadCompleteRequestSchema = z

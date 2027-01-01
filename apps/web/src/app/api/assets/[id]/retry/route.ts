@@ -35,7 +35,7 @@ export const POST = withApiHandler(
       await tx`
       INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
       VALUES (${uuidv7()}::uuid, ${assetId}::uuid, 'START_MASTER',
-        ${JSON.stringify({ assetId, jobId, rawKey: source[0].object_key, rawFileSize: Number(source[0].byte_size) })}::jsonb)
+        ${JSON.stringify({ assetId, jobId, rawKey: source[0].object_key, rawExtension: source[0].object_key.slice(source[0].object_key.lastIndexOf(".")), rawFileSize: Number(source[0].byte_size) })}::jsonb)
     `;
     });
     return NextResponse.json(

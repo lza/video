@@ -124,6 +124,12 @@ describe("shared API and worker contracts", () => {
       }).success,
     ).toBe(false);
     expect(
+      uploadSignPartsRequestSchema.safeParse({
+        uploadSessionId: id,
+        partNumbers: [1, 1],
+      }).success,
+    ).toBe(false);
+    expect(
       uploadCompleteRequestSchema.safeParse({
         uploadSessionId: id,
         parts: [{ partNumber: 1, etag: "etag" }],
