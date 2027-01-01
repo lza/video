@@ -64,10 +64,26 @@ export const POST = withApiHandler(
     }
     const issued = issueOpaqueToken();
     const expiresAt = new Date(Date.now() + 30_000);
-    await writeSql`
-    INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
-    VALUES (${uuidv7()}::uuid, ${assetId}::uuid, ${issued.digest}, ${expiresAt.toISOString()})
-  `;
+    await writeSql.begin(async (tx) => {
+      const currentAsset = await tx<{ status: string }[]>`
+        SELECT status FROM media_assets
+        WHERE id = ${assetId}::uuid
+        FOR SHARE
+      `;
+      if (currentAsset[0] === undefined)
+        throw new ApiError(404, "NOT_FOUND", "Asset not found");
+      if (currentAsset[0].status !== "REVIEW_READY") {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Asset is not available for review playback",
+        );
+      }
+      await tx`
+        INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
+        VALUES (${uuidv7()}::uuid, ${assetId}::uuid, ${issued.digest}, ${expiresAt.toISOString()})
+      `;
+    });
     return NextResponse.json(
       {
         manifestUrl: grant.manifestUrl,

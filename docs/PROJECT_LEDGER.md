@@ -842,3 +842,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - PostgreSQL integration asserts orphan and FAILED-Asset callbacks leave Segment PENDING and create no START_PACKAGER event. Current-head CI is pending; GAP-019 remains open.
 
 - Shared CI run `53160347293` passed on head `ddbc768a0d8842036a1c7cba30ffe913a80641cf`. Web API/upload PostgreSQL integration 73/73 across 11 files; control-plane 25/25. ShareLink view-count rollback and Worker missing/non-TRANSCODING Asset guards passed PostgreSQL integration. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 18/18 with 100% statements/branches/functions/lines. GAP-019 remains open.
+
+
+## WP-04 Review playback Asset-state recheck — pending CI
+
+- After the external review storage grant is created, PlaybackTicket persistence now re-locks and revalidates the Asset as REVIEW_READY in a short DB transaction. The external call remains outside the transaction. A deterministic integration test changes the Asset to FAILED during grant creation and asserts 409 with no ticket row.
+- Current-head CI is pending; GAP-019 remains open.

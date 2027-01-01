@@ -315,3 +315,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - ShareLink PlaybackTicket insert failure rolls back view_count; retry consumes one view and persists one ticket. Worker chunk callback validates the logical Asset reference and requires TRANSCODING for non-duplicate completion; missing Asset returns 404 and non-TRANSCODING returns 409 without changing Segment or emitting START_PACKAGER.
 - Shared CI run `53160347293` passed on head `ddbc768a0d8842036a1c7cba30ffe913a80641cf`; Web API/upload PostgreSQL integration 73/73 across 11 files, control-plane 25/25. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 Review playback Asset-state TOCTOU — pending CI
+
+- Review playback rechecks Asset status under `FOR SHARE` immediately before ticket persistence, closing the gap between the initial status read and external grant creation. PostgreSQL test proves an Asset changed to FAILED during grant creation receives no PlaybackTicket.
+- Pending current-head CI. GAP-019 remains open.

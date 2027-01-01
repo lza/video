@@ -6,6 +6,7 @@ import { POST as archiveUrl } from "../src/app/api/assets/[id]/archive-url/route
 import { POST as publishAsset } from "../src/app/api/assets/[id]/publish/route";
 import { POST as retryAsset } from "../src/app/api/assets/[id]/retry/route";
 import { POST as createShareLink } from "../src/app/api/assets/[id]/share/route";
+import { POST as createReviewPlayback } from "../src/app/api/assets/[id]/play-session/route";
 import { GET as assetCounts } from "../src/app/api/assets/counts/route";
 import { GET as listAssets } from "../src/app/api/assets/route";
 import { GET as assetStream } from "../src/app/api/assets/stream/route";
@@ -40,6 +41,7 @@ class ControlPlaneStoragePort implements StoragePort {
   failArchiveSigning = false;
   failAbort = false;
   readonly failedAbortUploadIds = new Set<string>();
+  onCreateReviewGrant: (() => Promise<void>) | null = null;
   failHeadObject = false;
   readonly failedHeadObjectKeys = new Set<string>();
   headObjectExists = false;
@@ -75,6 +77,7 @@ class ControlPlaneStoragePort implements StoragePort {
     };
   }
   async createReviewDirectoryGrant() {
+    if (this.onCreateReviewGrant !== null) await this.onCreateReviewGrant();
     return {
       accessKeyId: "temporary-access-key",
       secretAccessKey: "temporary-secret-key",
@@ -151,6 +154,31 @@ describe("WP-04 remaining control-plane routes", () => {
     configureStoragePort(new UnavailableStoragePort());
     if (previousCdn === undefined) delete process.env["PUBLIC_CDN_DOMAIN"];
     else process.env["PUBLIC_CDN_DOMAIN"] = previousCdn;
+  });
+
+  it("rechecks review Asset state after issuing a storage grant", async () => {
+    const assetId = await createAsset("REVIEW_READY");
+    await createManifest(assetId, "REVIEW");
+    storage.onCreateReviewGrant = async () => {
+      await writeSql`
+        UPDATE media_assets SET status = 'FAILED'
+        WHERE id = ${assetId}::uuid
+      `;
+    };
+
+    try {
+      const response = await createReviewPlayback(
+        post(`http://localhost/api/assets/${assetId}/play-session`),
+      );
+      expect(response.status).toBe(409);
+      const tickets = await readSql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM playback_tickets
+        WHERE asset_id = ${assetId}::uuid
+      `;
+      expect(tickets[0]?.count).toBe(0);
+    } finally {
+      storage.onCreateReviewGrant = null;
+    }
   });
 
   it("serves the liveness probe without a body or dependencies", async () => {
