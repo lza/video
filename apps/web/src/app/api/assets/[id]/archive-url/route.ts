@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readSql } from "@video/db";
+import { readSql, writeSql } from "@video/db";
 import { z } from "zod";
 import { uuidSchema } from "@video/shared";
 import { ApiError, parseUuidPath, withApiHandler } from "@/server/api";
@@ -53,6 +53,36 @@ export const POST = withApiHandler(
         "Archive storage is unavailable",
       );
     }
+    await writeSql.begin(async (tx) => {
+      const currentAsset = await tx<{ status: string }[]>`
+        SELECT status FROM media_assets
+        WHERE id = ${assetId}::uuid
+        FOR SHARE
+      `;
+      if (currentAsset[0] === undefined)
+        throw new ApiError(404, "NOT_FOUND", "Asset not found");
+      if (currentAsset[0].status === "PUBLISHED") {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Archive resource is no longer available",
+        );
+      }
+      const currentMapping = await tx<{ id: string }[]>`
+        SELECT sm.id
+        FROM track_artifacts ta
+        JOIN storage_mappings sm ON sm.id = ta.archive_mapping_id
+        WHERE ta.asset_id = ${assetId}::uuid
+          AND ta.logical_track_id = ${parsed.data.trackId}::uuid
+          AND sm.object_key = ${row.object_key}
+          AND sm.storage_purpose = 'ARCHIVE'
+          AND sm.validation_status = 'VALID'
+        LIMIT 1
+        FOR SHARE OF ta, sm
+      `;
+      if (currentMapping[0] === undefined)
+        throw new ApiError(404, "NOT_FOUND", "Archive track not found");
+    });
     return NextResponse.json(
       { url, expiresInSeconds: 60 },
       {

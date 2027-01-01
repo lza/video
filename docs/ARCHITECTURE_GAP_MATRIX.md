@@ -327,3 +327,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - After external storage grant creation, the route re-locks the Asset FOR SHARE and revalidates REVIEW_READY before persisting PlaybackTicket. A deterministic test changes Asset to FAILED during grant creation and asserts 409 with no ticket row.
 - Shared CI run `53160811687` passed on head `a05f6ec87905084f0b0e4f4033e9691bb0727fb5`; Web API/upload PostgreSQL integration 74/74 across 11 files, control-plane 26/26. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 Archive URL state/mapping recheck — pending CI
+
+- Archive URL issuance now revalidates Asset lifecycle and the same validated ARCHIVE mapping after external signing, under short row locks. A deterministic test changes the Asset to PUBLISHED during signing and asserts no signed URL is returned.
+- Pending current-head CI. GAP-019 remains open.

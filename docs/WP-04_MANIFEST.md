@@ -275,3 +275,10 @@
 - PlaybackTicket persistence now runs in a short DB transaction that re-locks the Asset `FOR SHARE` and requires it still be REVIEW_READY. The external storage call remains outside the DB transaction. A deterministic PostgreSQL integration hook changes the Asset to FAILED during grant creation and asserts the route returns 409 with no PlaybackTicket.
 - Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 - Shared CI run `53160811687` passed on head `a05f6ec87905084f0b0e4f4033e9691bb0727fb5`, verifying the post-grant Asset-state recheck and no-ticket rollback. Web API/upload PostgreSQL integration: 74/74 across 11 files; control-plane 26/26. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+
+
+## 2027-01-01 — Archive URL Asset-state TOCTOU guard — pending CI
+
+- Source audit found archive-url validated Asset state before external URL signing, then returned the signed URL without rechecking whether the Asset had become PUBLISHED during signing.
+- After signing, the route now re-locks the Asset `FOR SHARE`, rejects PUBLISHED state, and verifies the same validated ARCHIVE mapping is still present under row locks before returning the URL. The external signing call remains outside the DB transaction. A deterministic test changes the Asset to PUBLISHED during signing and asserts 409 without returning the URL.
+- Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

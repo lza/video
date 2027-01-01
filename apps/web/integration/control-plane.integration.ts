@@ -39,6 +39,7 @@ class ControlPlaneStoragePort implements StoragePort {
   healthy = true;
   failHealth = false;
   failArchiveSigning = false;
+  onSignArchiveRead: (() => Promise<void>) | null = null;
   failAbort = false;
   readonly failedAbortUploadIds = new Set<string>();
   onCreateReviewGrant: (() => Promise<void>) | null = null;
@@ -88,6 +89,7 @@ class ControlPlaneStoragePort implements StoragePort {
   }
   async signArchiveRead(input: Parameters<StoragePort["signArchiveRead"]>[0]) {
     if (this.failArchiveSigning) throw new Error("Storage signing failed");
+    if (this.onSignArchiveRead !== null) await this.onSignArchiveRead();
     this.archiveKeys.push(input.objectKey);
     return (
       `https://archive.test/${encodeURIComponent(input.objectKey)}` +
@@ -376,6 +378,23 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(unavailable.status).toBe(503);
     storage.failArchiveSigning = false;
+    storage.onSignArchiveRead = async () => {
+      await writeSql`
+        UPDATE media_assets SET status = 'PUBLISHED'
+        WHERE id = ${assetId}::uuid
+      `;
+    };
+    try {
+      const raced = await archiveUrl(
+        new NextRequest(
+          `http://localhost/api/assets/${assetId}/archive-url?trackId=${logicalTrackId}`,
+          { method: "POST" },
+        ),
+      );
+      expect(raced.status).toBe(409);
+    } finally {
+      storage.onSignArchiveRead = null;
+    }
     await writeSql`UPDATE media_assets SET status = 'PUBLISHED' WHERE id = ${assetId}::uuid`;
     const published = await archiveUrl(
       new NextRequest(
