@@ -1,14 +1,13 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { writeSql } from "@video/db";
+import { POST as createHandoff } from "../src/app/api/handoff/create/route";
 
 vi.mock("@video/db", () => ({
   writeSql: vi.fn().mockRejectedValue(
     new Error("simulated database write failure"),
   ),
 }));
-
-import { writeSql } from "@video/db";
-import { POST as createHandoff } from "../src/app/api/handoff/create/route";
 
 describe("Handoff creation database failures", () => {
   it("maps ticket persistence failures to dependency unavailable", async () => {
