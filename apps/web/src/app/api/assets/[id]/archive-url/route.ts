@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { readSql } from "@video/db";
 import { z } from "zod";
-import { ApiError, withApiHandler } from "@/server/api";
+import { uuidSchema } from "@video/shared";
+import { ApiError, parseUuidPath, withApiHandler } from "@/server/api";
 import { storagePort } from "@/server/storage-runtime";
 
 export const dynamic = "force-dynamic";
 
-const querySchema = z.object({ trackId: z.string().uuid() });
+const querySchema = z.object({ trackId: uuidSchema });
 
 export const POST = withApiHandler(
   async (_request, context) => {

@@ -1,7 +1,7 @@
 import { v7 as uuidv7 } from "uuid";
 import { NextResponse } from "next/server";
 import { readSql, writeSql } from "@video/db";
-import { ApiError, emptyBodySchema, withApiHandler } from "@/server/api";
+import { ApiError, emptyBodySchema, parseUuidPath, withApiHandler } from "@/server/api";
 import { issueOpaqueToken } from "@/server/tokens";
 import { storagePort } from "@/server/storage-runtime";
 
