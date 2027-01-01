@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { writeSql } from "@video/db";
+import { withApiHandler } from "@/server/api";
+import { UnavailableStoragePort } from "@/server/storage-port";
+
+export const dynamic = "force-dynamic";
+
+const storage = new UnavailableStoragePort();
+let cached:
+  | { readonly expiresAt: number; readonly payload: Record<string, unknown> }
+  | undefined;
+
+export const GET = withApiHandler(async () => {
+  const now = Date.now();
+  if (cached !== undefined && cached.expiresAt > now) {
+    return NextResponse.json(cached.payload, {
+      status: cached.payload["status"] === "ok" ? 200 : 503,
+      headers: { "cache-control": "no-store" },
+    });
+  }
+
+  let databaseHealthy = false;
+  try {
+    await writeSql\`SELECT 1\`;
+    databaseHealthy = true;
+  } catch {
+    databaseHealthy = false;
+  }
+  const storageHealth = await storage.health();
+  const healthy = databaseHealthy && storageHealth.healthy;
+  const payload = {
+    status: healthy ? "ok" : "degraded",
+    dependencies: {
+      database: databaseHealthy ? "ok" : "unavailable",
+      storage: storageHealth.healthy ? "ok" : "unavailable",
+    },
+  };
+  cached = { expiresAt: now + 30_000, payload };
+  return NextResponse.json(payload, {
+    status: healthy ? 200 : 503,
+    headers: { "cache-control": "no-store" },
+  });
+});
