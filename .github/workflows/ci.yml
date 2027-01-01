@@ -62,6 +62,16 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+      - name: Temporary WP-04 Prettier normalization (remove before merge)
+        run: |
+          pnpm exec prettier --write .
+          git diff --binary > /tmp/wp04-prettier.patch
+      - name: Temporary WP-04 formatting patch export (remove before merge)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wp04-prettier-patch
+          path: /tmp/wp04-prettier.patch
+          if-no-files-found: error
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
