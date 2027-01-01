@@ -60,7 +60,7 @@ export const GET = withApiHandler(async (_request, context) => {
     created_at: Date;
     updated_at: Date;
     published_at: Date | null;
-  }[]>\`
+  }[]>`
     SELECT id, status, original_filename, mime_type, byte_size,
            duration_ms, progress_percent, failure_stage, created_at,
            updated_at, published_at
@@ -73,7 +73,7 @@ export const GET = withApiHandler(async (_request, context) => {
       )
     ORDER BY created_at DESC, id DESC
     LIMIT ${limit + 1}
-  \`;
+  `;
   const hasMore = rows.length > limit;
   const selected = rows.slice(0, limit);
   const items = selected.map((row) => ({

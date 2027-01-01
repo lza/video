@@ -47,13 +47,13 @@ export const GET = withApiHandler(async (request: NextRequest) => {
             status: string;
             progress_percent: number;
             updated_at: Date;
-          }[]>\`
+          }[]>`
             SELECT id, status, progress_percent, updated_at
             FROM media_assets
             WHERE updated_at > ${cursor}
             ORDER BY updated_at, id
             LIMIT 500
-          \`;
+          `;
           for (const row of rows) {
             cursor = row.updated_at;
             controller.enqueue(encoder.encode(
