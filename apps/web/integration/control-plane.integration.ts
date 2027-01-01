@@ -59,7 +59,11 @@ class ControlPlaneStoragePort implements StoragePort {
   }
   async headObject() {
     if (this.failHeadObject) throw new Error("Head object failed");
-    return { exists: this.headObjectExists, byteSize: this.headObjectExists ? this.headObjectByteSize : null, etag: this.headObjectExists ? "completed-etag" : null };
+    return {
+      exists: this.headObjectExists,
+      byteSize: this.headObjectExists ? this.headObjectByteSize : null,
+      etag: this.headObjectExists ? "completed-etag" : null,
+    };
   }
   async createReviewDirectoryGrant() {
     return {
@@ -847,6 +851,18 @@ describe("WP-04 remaining control-plane routes", () => {
         updated_at = now() - interval '3 minutes'
       WHERE id = ${completingUpload.uploadSessionId}::uuid
     `;
+    const absentObject = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    const absentObjectBody = await absentObject.json();
+    expect(absentObjectBody.completingUploadsReconciled).toBe(0);
+    expect(absentObjectBody.completingUploadFailures).toBe(0);
+    const absentObjectState = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions
+      WHERE id = ${completingUpload.uploadSessionId}::uuid
+    `;
+    expect(absentObjectState[0]?.status).toBe("COMPLETING");
+
     storage.failHeadObject = true;
     const reconcileFailed = await runSweeper(
       post("http://localhost/api/cron/sweeper"),
