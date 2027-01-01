@@ -6,40 +6,56 @@ import { ApiError, withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withApiHandler(async (_request, context) => {
-  const input = context.body;
-  const updated = await writeSql.begin(async (tx) => {
-    const segment = await tx<{ id: string; status: string }[]>`
+export const POST = withApiHandler(
+  async (_request, context) => {
+    const input = context.body;
+    const updated = await writeSql.begin(async (tx) => {
+      const segment = await tx<{ id: string; status: string }[]>`
       SELECT id, status FROM segments
       WHERE asset_id = ${input.assetId}::uuid AND job_id = ${input.jobId}::uuid
         AND segment_index = ${input.chunkIndex}
       FOR UPDATE
     `;
-    if (segment[0] === undefined) throw new ApiError(404, "NOT_FOUND", "Segment not found");
-    if (segment[0].status === "SUCCEEDED") return { duplicate: true, completed: false };
-    if (segment[0].status === "FAILED") throw new ApiError(409, "CONFLICT", "Segment has failed");
-    await tx`
+      if (segment[0] === undefined)
+        throw new ApiError(404, "NOT_FOUND", "Segment not found");
+      if (segment[0].status === "SUCCEEDED")
+        return { duplicate: true, completed: false };
+      if (segment[0].status === "FAILED")
+        throw new ApiError(409, "CONFLICT", "Segment has failed");
+      await tx`
       UPDATE segments SET status = 'SUCCEEDED', updated_at = now()
       WHERE id = ${segment[0].id}::uuid
     `;
-    const counts = await tx<{ total: number; succeeded: number }[]>`
+      const counts = await tx<{ total: number; succeeded: number }[]>`
       SELECT count(*)::int AS total,
         count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded
       FROM segments WHERE job_id = ${input.jobId}::uuid
     `;
-    const complete = counts[0]?.total === input.totalChunks &&
-      counts[0]?.succeeded === input.totalChunks;
-    if (complete) {
-      await tx`
+      const complete =
+        counts[0]?.total === input.totalChunks &&
+        counts[0]?.succeeded === input.totalChunks;
+      if (complete) {
+        await tx`
         INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
         VALUES (${uuidv7()}::uuid, ${input.assetId}::uuid, 'START_PACKAGER',
           ${JSON.stringify({ assetId: input.assetId, jobId: input.jobId, totalChunks: input.totalChunks })}::jsonb)
         ON CONFLICT DO NOTHING
       `;
-    }
-    return { duplicate: false, completed: complete };
-  });
-  return NextResponse.json({ accepted: true, ...updated }, {
-    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-  });
-}, { body: workerChunkCompleteRequestSchema, rateLimit: { limit: 600, windowMs: 60_000 } });
+      }
+      return { duplicate: false, completed: complete };
+    });
+    return NextResponse.json(
+      { accepted: true, ...updated },
+      {
+        headers: {
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
+  },
+  {
+    body: workerChunkCompleteRequestSchema,
+    rateLimit: { limit: 600, windowMs: 60_000 },
+  },
+);
