@@ -830,12 +830,16 @@ describe("WP-04 remaining control-plane routes", () => {
 
     const completingClientRequestId = uuidv7();
     const completingResponse = await initializeUpload(
-      post("http://localhost/api/uploads/init", {
-        clientRequestId: completingClientRequestId,
-        originalFilename: "completing.mp4",
-        mimeType: "video/mp4",
-        byteSize: 1024,
-      }, { "idempotency-key": completingClientRequestId }),
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId: completingClientRequestId,
+          originalFilename: "completing.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": completingClientRequestId },
+      ),
     );
     const completingUpload = await completingResponse.json();
     await writeSql`
@@ -844,7 +848,9 @@ describe("WP-04 remaining control-plane routes", () => {
       WHERE id = ${completingUpload.uploadSessionId}::uuid
     `;
     storage.failHeadObject = true;
-    const reconcileFailed = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    const reconcileFailed = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
     expect((await reconcileFailed.json()).completingUploadFailures).toBe(1);
     const stillCompleting = await readSql<{ status: string }[]>`
       SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
@@ -854,7 +860,9 @@ describe("WP-04 remaining control-plane routes", () => {
     storage.failHeadObject = false;
     storage.headObjectExists = true;
     storage.headObjectByteSize = 2048;
-    const mismatch = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    const mismatch = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
     expect((await mismatch.json()).completingUploadsReconciled).toBe(0);
     const mismatchState = await readSql<{ status: string }[]>`
       SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
@@ -862,7 +870,9 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(mismatchState[0]?.status).toBe("COMPLETING");
 
     storage.headObjectByteSize = 1024;
-    const reconciled = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    const reconciled = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
     expect((await reconciled.json()).completingUploadsReconciled).toBe(1);
     const reconciledState = await readSql<{ status: string }[]>`
       SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
