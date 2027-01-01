@@ -68,7 +68,7 @@ describe("Upload initialization persistence compensation failures", () => {
     });
   });
 
-  it("keeps the persistence error when provider abort also fails", async () => {
+  it("keeps the error when provider abort fails", async () => {
     vi.mocked(storagePort.abortMultipart).mockRejectedValueOnce(
       new Error("simulated provider abort failure"),
     );
