@@ -47,7 +47,7 @@ export const POST = withApiHandler(
     const expiresAt = new Date(Date.now() + 30_000);
     await writeSql`
     INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
-    VALUES (${uuidv7()}::uuid, ${assetId}::uuid, ${issued.digest}, ${expiresAt})
+    VALUES (${uuidv7()}::uuid, ${assetId}::uuid, ${issued.digest}, ${expiresAt.toISOString()})
   `;
     return NextResponse.json(
       {

@@ -178,7 +178,7 @@ export async function initializeUpload(
         VALUES
           (${uploadSessionId}::uuid, ${assetId}::uuid, ${sourceResourceId}::uuid,
            ${objectKey}, ${providerUploadId}, 'ACTIVE', ${partSizeBytes},
-           ${input.byteSize}, ${expectedPartCount}, ${expiresAt})
+           ${input.byteSize}, ${expectedPartCount}, ${expiresAt.toISOString()})
       `;
     });
   } catch (error) {

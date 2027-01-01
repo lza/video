@@ -38,7 +38,7 @@ export const POST = withApiHandler<z.infer<typeof requestSchema>>(
       await tx`
       INSERT INTO asset_share_links (id, asset_id, token_digest, max_views, view_count, expires_at)
       VALUES (${id}::uuid, ${assetId}::uuid, ${token.digest},
-        ${context.body.maxViews}, 0, ${expiresAt})
+        ${context.body.maxViews}, 0, ${expiresAt.toISOString()})
     `;
     });
     return NextResponse.json(

@@ -18,7 +18,7 @@ export const POST = withApiHandler(
     try {
       await writeSql`
       INSERT INTO mobile_handoff_tickets (id, token_digest, status, expires_at)
-      VALUES (${id}::uuid, ${issued.digest}, 'ACTIVE', ${expiresAt})
+      VALUES (${id}::uuid, ${issued.digest}, 'ACTIVE', ${expiresAt.toISOString()})
     `;
     } catch (error) {
       safeLogger.error("handoff.create.persistence_failed", {

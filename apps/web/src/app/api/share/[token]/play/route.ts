@@ -79,7 +79,7 @@ export const POST = withApiHandler(
         );
       await tx`
       INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
-      VALUES (${uuidv7()}::uuid, ${link.asset_id}::uuid, ${issued.digest}, ${expiresAt})
+      VALUES (${uuidv7()}::uuid, ${link.asset_id}::uuid, ${issued.digest}, ${expiresAt.toISOString()})
     `;
       return {
         assetId: link.asset_id,
