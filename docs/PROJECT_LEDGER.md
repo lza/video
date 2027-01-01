@@ -399,3 +399,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 最新 SSE 生命周期验收：Shared CI run `53107364497` success，Web PostgreSQL integration 28 tests 全部通过。consumer cancel 会清除轮询 interval、移除 abort listener 并幂等释放连接；同 IP 随后可重新建立 stream。SSE 300 concurrent connection ceiling 压力测试仍待验收。
+
+
+- 基线 Shared CI run `53107590437`（head `d63bb071`）success，Web PostgreSQL integration 28 tests。新增 SSE 300 concurrent connection ceiling、overflow 429、cancel 后 slot reuse 压力测试；当前扩展提交对应 Shared CI 待运行。

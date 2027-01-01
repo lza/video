@@ -202,6 +202,25 @@ describe("WP-04 remaining control-plane routes", () => {
     await second.body?.cancel();
   });
 
+  it("enforces the 300-connection SSE limit and releases canceled slots", async () => {
+    const headers = { "x-forwarded-for": "203.0.113.25" };
+    const request = () =>
+      new NextRequest("http://localhost/api/assets/stream", { headers });
+    const opened = await Promise.all(
+      Array.from({ length: 300 }, () => assetStream(request())),
+    );
+    expect(opened.every((response) => response.status === 200)).toBe(true);
+
+    const overflow = await assetStream(request());
+    expect(overflow.status).toBe(429);
+    expect((await overflow.json()).error.code).toBe("RATE_LIMITED");
+
+    await Promise.all(opened.map((response) => response.body?.cancel()));
+    const reopened = await assetStream(request());
+    expect(reopened.status).toBe(200);
+    await reopened.body?.cancel();
+  });
+
   it("signs only a validated archive mapping and rejects missing tracks", async () => {
     const assetId = await createAsset("REVIEW_READY");
     const logicalTrackId = uuidv7();

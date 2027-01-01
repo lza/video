@@ -176,3 +176,6 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 
 - 最新验证：Shared CI run `53107364497` success；Web PostgreSQL integration 28 tests 全部通过。SSE consumer cancel 清理与同 IP reconnect 已有测试，仍需完成 300 并发连接上限压力测试。
+
+
+- SSE 并发上限压力测试已加入：300 个同 IP stream 应成功，第 301 个返回 429，全部 cancel 后同 IP 可重新连接；本轮 Shared CI 待运行。
