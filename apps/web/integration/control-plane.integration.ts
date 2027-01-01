@@ -32,6 +32,8 @@ if (process.env["DATABASE_POOL_URL"] === undefined) {
 
 class ControlPlaneStoragePort implements StoragePort {
   readonly archiveKeys: string[] = [];
+  healthy = true;
+  failArchiveSigning = false;
   async createMultipart() {
     return { uploadId: uuidv7() };
   }
@@ -60,6 +62,7 @@ class ControlPlaneStoragePort implements StoragePort {
     };
   }
   async signArchiveRead(input: Parameters<StoragePort["signArchiveRead"]>[0]) {
+    if (this.failArchiveSigning) throw new Error("Storage signing failed");
     this.archiveKeys.push(input.objectKey);
     return (
       `https://archive.test/${encodeURIComponent(input.objectKey)}` +
@@ -67,7 +70,7 @@ class ControlPlaneStoragePort implements StoragePort {
     );
   }
   async health() {
-    return { healthy: true };
+    return { healthy: this.healthy };
   }
 }
 
@@ -141,6 +144,10 @@ describe("WP-04 remaining control-plane routes", () => {
     ).toBe(true);
     expect(body.items[0]).not.toHaveProperty("metadata");
     expect(body.items[0]).not.toHaveProperty("objectKey");
+    const invalidCursor = await listAssets(
+      new NextRequest("http://localhost/api/assets?cursor=not-a-cursor"),
+    );
+    expect(invalidCursor.status).toBe(400);
 
     const counted = await assetCounts(
       new NextRequest("http://localhost/api/assets/counts"),
@@ -194,6 +201,29 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).expiresInSeconds).toBe(60);
     expect(storage.archiveKeys).toContain(objectKey);
+    const invalidQuery = await archiveUrl(
+      new NextRequest(`http://localhost/api/assets/${assetId}/archive-url`, {
+        method: "POST",
+      }),
+    );
+    expect(invalidQuery.status).toBe(400);
+    storage.failArchiveSigning = true;
+    const unavailable = await archiveUrl(
+      new NextRequest(
+        `http://localhost/api/assets/${assetId}/archive-url?trackId=${logicalTrackId}`,
+        { method: "POST" },
+      ),
+    );
+    expect(unavailable.status).toBe(503);
+    storage.failArchiveSigning = false;
+    await writeSql`UPDATE media_assets SET status = 'PUBLISHED' WHERE id = ${assetId}::uuid`;
+    const published = await archiveUrl(
+      new NextRequest(
+        `http://localhost/api/assets/${assetId}/archive-url?trackId=${logicalTrackId}`,
+        { method: "POST" },
+      ),
+    );
+    expect(published.status).toBe(409);
     const missing = await archiveUrl(
       new NextRequest(
         `http://localhost/api/assets/${assetId}/archive-url?trackId=${uuidv7()}`,
@@ -205,6 +235,17 @@ describe("WP-04 remaining control-plane routes", () => {
 
   it("publishes REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
     const assetId = await createAsset("REVIEW_READY");
+    const previousReadOnly = process.env["READ_ONLY_MODE"];
+    process.env["READ_ONLY_MODE"] = "true";
+    try {
+      const readOnly = await publishAsset(
+        post(`http://localhost/api/assets/${assetId}/publish`),
+      );
+      expect(readOnly.status).toBe(503);
+    } finally {
+      if (previousReadOnly === undefined) delete process.env["READ_ONLY_MODE"];
+      else process.env["READ_ONLY_MODE"] = previousReadOnly;
+    }
     const response = await publishAsset(
       post(`http://localhost/api/assets/${assetId}/publish`),
     );
@@ -254,12 +295,43 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(state[0]?.status).toBe("TRANSCODING");
     expect(events[0]?.event_type).toBe("START_MASTER");
     expect(events[0]?.payload["rawExtension"]).toBe(".mp4");
+    expect((await retryAsset(post(`http://localhost/api/assets/${assetId}/retry`))).status).toBe(409);
+  });
+
+  it("rejects retry when a FAILED Asset has no source and preserves its state", async () => {
+    const assetId = await createAsset("FAILED");
+    const response = await retryAsset(
+      post(`http://localhost/api/assets/${assetId}/retry`),
+    );
+    expect(response.status).toBe(409);
+    const state = await readSql<{ status: string }[]>`
+      SELECT status FROM media_assets WHERE id = ${assetId}::uuid
+    `;
+    expect(state[0]?.status).toBe("FAILED");
+  });
+
+  it("rejects invalid and non-published share link creation", async () => {
+    const assetId = await createAsset("UPLOADING");
+    const invalid = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 0,
+        expiresInHours: 1,
+      }),
+    );
+    expect(invalid.status).toBe(400);
+    const conflict = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    expect(conflict.status).toBe(409);
   });
 
   it("creates share links only for PUBLISHED Assets and consumes one view", async () => {
     const assetId = await createAsset("PUBLISHED");
     const { objectKey } = await createManifest(assetId, "PUBLIC");
-    process.env["PUBLIC_CDN_DOMAIN"] = "https://cdn.example.test/";
+    delete process.env["PUBLIC_CDN_DOMAIN"];
     const created = await createShareLink(
       post(`http://localhost/api/assets/${assetId}/share`, {
         maxViews: 1,
@@ -277,6 +349,11 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(stored[0]?.token_digest).toBe(digest);
     expect(stored[0]?.view_count).toBe(0);
+    const cdnUnavailable = await playShare(
+      post(`http://localhost/api/share/${share.token}/play`),
+    );
+    expect(cdnUnavailable.status).toBe(503);
+    process.env["PUBLIC_CDN_DOMAIN"] = "https://cdn.example.test/";
 
     const played = await playShare(
       post(`http://localhost/api/share/${share.token}/play`),
@@ -295,6 +372,22 @@ describe("WP-04 remaining control-plane routes", () => {
       (await playShare(post(`http://localhost/api/share/${share.token}/play`)))
         .status,
     ).toBe(404);
+
+    const secondLink = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 2,
+        expiresInHours: 1,
+      }),
+    );
+    const second = await secondLink.json();
+    await writeSql`UPDATE media_assets SET status = 'PUBLISHING' WHERE id = ${assetId}::uuid`;
+    expect(
+      (
+        await playShare(
+          post(`http://localhost/api/share/${second.token}/play`),
+        )
+      ).status,
+    ).toBe(409);
   });
 
   it("reports Handoff status without exposing its token digest", async () => {
@@ -311,16 +404,24 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(status.status).toBe("ACTIVE");
     expect(status.assetId).toBeNull();
     expect(status).not.toHaveProperty("tokenDigest");
+    const missing = await handoffStatus(
+      new NextRequest(`http://localhost/api/handoff/${uuidv7()}/status`),
+    );
+    expect(missing.status).toBe(404);
   });
 
-  it("reports deep health from PostgreSQL and the injected StoragePort", async () => {
+  it("reports degraded health when the injected StoragePort is unavailable", async () => {
+    storage.healthy = false;
     const response = await systemHealth(
       new NextRequest("http://localhost/api/system/health"),
     );
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(503);
     const body = await response.json();
-    expect(body.status).toBe("ok");
-    expect(body.dependencies).toEqual({ database: "ok", storage: "ok" });
+    expect(body.status).toBe("degraded");
+    expect(body.dependencies).toEqual({
+      database: "ok",
+      storage: "unavailable",
+    });
   });
 
   it("accepts valid QoE telemetry without changing Asset state", async () => {
@@ -338,17 +439,26 @@ describe("WP-04 remaining control-plane routes", () => {
       SELECT status FROM media_assets WHERE id = ${assetId}::uuid
     `;
     expect(state[0]?.status).toBe("REVIEW_READY");
+    const invalid = await submitQoe(post("http://localhost/api/telemetry/qoe", {}));
+    expect(invalid.status).toBe(400);
   });
 
   it("completes Worker chunks idempotently before emitting START_PACKAGER", async () => {
     const assetId = await createAsset("TRANSCODING");
     const jobId = uuidv7();
     const segmentIds = [uuidv7(), uuidv7()];
+    const failedJobId = uuidv7();
     await writeSql`
       INSERT INTO segments (id, job_id, asset_id, segment_index, start_ms, end_ms)
       VALUES
         (${segmentIds[0]}::uuid, ${jobId}::uuid, ${assetId}::uuid, 0, 0, 1000),
         (${segmentIds[1]}::uuid, ${jobId}::uuid, ${assetId}::uuid, 1, 1000, 2000)
+    `;
+    await writeSql`
+      INSERT INTO segments
+        (id, job_id, asset_id, segment_index, start_ms, end_ms, status)
+      VALUES
+        (${uuidv7()}::uuid, ${failedJobId}::uuid, ${assetId}::uuid, 0, 0, 1000, 'FAILED')
     `;
     const payload = (chunkIndex: number) => ({
       assetId,
@@ -377,10 +487,34 @@ describe("WP-04 remaining control-plane routes", () => {
     const segments = await readSql<{ status: string }[]>`
       SELECT status FROM segments WHERE job_id = ${jobId}::uuid ORDER BY segment_index
     `;
-    expect(segments.map((row) => row.status)).toEqual([
+    expect(segments.slice(0, 2).map((row) => row.status)).toEqual([
       "SUCCEEDED",
       "SUCCEEDED",
     ]);
+    expect(
+      (
+        await chunkComplete(
+          post("http://localhost/api/worker/chunk-complete", {
+            assetId,
+            jobId: failedJobId,
+            chunkIndex: 0,
+            totalChunks: 1,
+          }),
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await chunkComplete(
+          post("http://localhost/api/worker/chunk-complete", {
+            assetId,
+            jobId: uuidv7(),
+            chunkIndex: 0,
+            totalChunks: 1,
+          }),
+        )
+      ).status,
+    ).toBe(404);
   });
 
   it("runs the Sweeper and defers dispatch without a Worker adapter", async () => {

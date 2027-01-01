@@ -43,14 +43,23 @@ export const POST = withApiHandler(
     if (manifests[0] === undefined)
       throw new ApiError(404, "NOT_FOUND", "Review manifest not found");
 
-    const grant = await storagePort.createReviewDirectoryGrant({
-      bucketPurpose: "REVIEW",
-      assetId,
-      objectPrefix: `assets/${assetId}/enc/`,
-      manifestObjectKey: manifests[0].object_key,
-      allowedActions: ["GetObject"],
-      expiresInSeconds: 1800,
-    });
+    let grant: Awaited<ReturnType<typeof storagePort.createReviewDirectoryGrant>>;
+    try {
+      grant = await storagePort.createReviewDirectoryGrant({
+        bucketPurpose: "REVIEW",
+        assetId,
+        objectPrefix: `assets/${assetId}/enc/`,
+        manifestObjectKey: manifests[0].object_key,
+        allowedActions: ["GetObject"],
+        expiresInSeconds: 1800,
+      });
+    } catch {
+      throw new ApiError(
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+        "Review storage is unavailable",
+      );
+    }
     const issued = issueOpaqueToken();
     const expiresAt = new Date(Date.now() + 30_000);
     await writeSql`

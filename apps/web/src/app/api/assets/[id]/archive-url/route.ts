@@ -40,10 +40,19 @@ export const POST = withApiHandler(
         "CONFLICT",
         "Archive resource is no longer available",
       );
-    const url = await storagePort.signArchiveRead({
-      objectKey: row.object_key,
-      expiresInSeconds: 60,
-    });
+    let url: string;
+    try {
+      url = await storagePort.signArchiveRead({
+        objectKey: row.object_key,
+        expiresInSeconds: 60,
+      });
+    } catch {
+      throw new ApiError(
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+        "Archive storage is unavailable",
+      );
+    }
     return NextResponse.json(
       { url, expiresInSeconds: 60 },
       {

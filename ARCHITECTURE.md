@@ -1051,3 +1051,7 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 - Web PostgreSQL 集成测试按路由组组织：`uploads.integration.ts` 覆盖 handoff create/claim 与 uploads init/status/sign-parts/complete/abort；`review-playback.integration.ts` 覆盖 play-session/ClearKey；`control-plane.integration.ts` 覆盖 archive-url、publish、retry、share、assets list/counts/SSE、Sweeper、handoff status、health ping/system health、share-play、QoE 和 Worker chunk callback。与前两份文件合计，23 个 endpoint 均有直接 Route Handler 集成测试入口。
 - 集成测试必须同时断言 HTTP 响应和 PostgreSQL 业务结果；当前覆盖不等同于已证明所有错误分支、并发竞态和 DB branch 达到 100%。这些剩余场景仍按本章第 7 节逐项完成，不得仅凭 route import 数量宣布分支覆盖验收通过。
 - 源码审查修正了 share-play 对 `storage_mappings` 的物理列名引用（`storage_purpose` / `validation_status`），并统一处理 PostgreSQL timestamp 值可能以 `Date` 或 ISO 字符串返回的情况（Asset list、SSE、Handoff status）。分享播放必须读取 PUBLIC 且 VALID 的映射，禁止回退至私有资源。
+
+
+- WP-04 集成测试基线 Shared CI：run `53103045181`（head `87bbc75731cb66ff407b5a00834e67fc136e6564`）全部通过。后续新增的错误/状态分支测试与 StoragePort 依赖失败映射仍需由其自身提交对应的 Shared CI 验证。
+- StoragePort 签发 Archive URL 或 REVIEW 目录凭证失败时，Route Handler 映射为 `503 DEPENDENCY_UNAVAILABLE`，不泄露底层异常；相关失败路径纳入 PostgreSQL API integration assertions。
