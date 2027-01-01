@@ -35,6 +35,10 @@ export interface StoragePort {
     readonly objectKey: string;
     readonly uploadId: string;
   }): Promise<void>;
+  headObject(input: {
+    readonly bucketPurpose: "SOURCE";
+    readonly objectKey: string;
+  }): Promise<{ readonly exists: boolean; readonly byteSize: number | null; readonly etag: string | null }>;
   createReviewDirectoryGrant(input: {
     readonly bucketPurpose: "REVIEW";
     readonly assetId: string;
@@ -74,6 +78,9 @@ export class UnavailableStoragePort implements StoragePort {
     return this.unavailable();
   }
   async abortMultipart(): Promise<void> {
+    return this.unavailable();
+  }
+  async headObject(): Promise<{ exists: boolean; byteSize: number | null; etag: string | null }> {
     return this.unavailable();
   }
   async createReviewDirectoryGrant(): Promise<{
