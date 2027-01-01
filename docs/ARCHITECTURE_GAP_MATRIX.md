@@ -214,9 +214,3 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 ### WP-04 健康探针异常分支审计（2027-01-01）
 
 - 健康检查补充正常、缓存命中、缓存过期后 StoragePort 显式不可用，以及 StoragePort.health() 抛错的 Route Handler 断言；Storage health 检查异常统一降级为 503/degraded，而不向调用方泄漏为未处理的 500。
-
-
-### WP-04 健康探针与 COMPLETING 恢复分支增量（2027-01-01）
-
-- StoragePort.health() 异常降级修复与缓存/健康状态测试对应 Shared CI run `53118011274` 全绿；健康探针现覆盖健康、缓存命中、缓存过期后 unhealthy、provider health throw。
-- 新增 Sweeper 对 stale COMPLETING UploadSession 的恢复用例：对象存在且大小匹配时完成 Session/Asset 并仅产生一个 START_MASTER；对象不存在时保持 COMPLETING；对象存储 HEAD 失败时计入 completingUploadFailures 且保持可重试状态。新增用例仍需当前提交 CI 验证。

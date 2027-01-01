@@ -37,6 +37,9 @@ class ControlPlaneStoragePort implements StoragePort {
   failHealth = false;
   failArchiveSigning = false;
   failAbort = false;
+  failHeadObject = false;
+  headObjectExists = false;
+  headObjectByteSize = 1024;
   async createMultipart() {
     return { uploadId: uuidv7() };
   }
@@ -55,7 +58,8 @@ class ControlPlaneStoragePort implements StoragePort {
     if (this.failAbort) throw new Error("Multipart abort failed");
   }
   async headObject() {
-    return { exists: false, byteSize: null, etag: null };
+    if (this.failHeadObject) throw new Error("Head object failed");
+    return { exists: this.headObjectExists, byteSize: this.headObjectExists ? this.headObjectByteSize : null, etag: this.headObjectExists ? "completed-etag" : null };
   }
   async createReviewDirectoryGrant() {
     return {
@@ -823,6 +827,51 @@ describe("WP-04 remaining control-plane routes", () => {
     >`SELECT status FROM media_assets WHERE id = ${successful.assetId}::uuid`;
     expect(successfulState[0]?.status).toBe("ABORTED");
     expect(successfulAsset[0]?.status).toBe("ABORTED");
+
+    const completingClientRequestId = uuidv7();
+    const completingResponse = await initializeUpload(
+      post("http://localhost/api/uploads/init", {
+        clientRequestId: completingClientRequestId,
+        originalFilename: "completing.mp4",
+        mimeType: "video/mp4",
+        byteSize: 1024,
+      }, { "idempotency-key": completingClientRequestId }),
+    );
+    const completingUpload = await completingResponse.json();
+    await writeSql`
+      UPDATE upload_sessions SET status = 'COMPLETING',
+        updated_at = now() - interval '3 minutes'
+      WHERE id = ${completingUpload.uploadSessionId}::uuid
+    `;
+    storage.failHeadObject = true;
+    const reconcileFailed = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    expect((await reconcileFailed.json()).completingUploadFailures).toBe(1);
+    const stillCompleting = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
+    `;
+    expect(stillCompleting[0]?.status).toBe("COMPLETING");
+
+    storage.failHeadObject = false;
+    storage.headObjectExists = true;
+    storage.headObjectByteSize = 2048;
+    const mismatch = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    expect((await mismatch.json()).completingUploadsReconciled).toBe(0);
+    const mismatchState = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
+    `;
+    expect(mismatchState[0]?.status).toBe("COMPLETING");
+
+    storage.headObjectByteSize = 1024;
+    const reconciled = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    expect((await reconciled.json()).completingUploadsReconciled).toBe(1);
+    const reconciledState = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions WHERE id = ${completingUpload.uploadSessionId}::uuid
+    `;
+    expect(reconciledState[0]?.status).toBe("COMPLETED");
+    const reconciledAsset = await readSql<{ status: string }[]>`
+      SELECT status FROM media_assets WHERE id = ${completingUpload.assetId}::uuid
+    `;
+    expect(reconciledAsset[0]?.status).toBe("TRANSCODING");
 
     const retry = await createExpiredUpload();
     storage.failAbort = true;
