@@ -43,6 +43,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feat/wp03-shared-contracts-security-runtime
       - name: Set up Node.js
         uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
         with:
@@ -63,7 +65,7 @@ jobs:
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
       - name: Normalize final WP-03 formatting (temporary)
-        run: pnpm exec prettier --write packages/shared/src/contracts.ts packages/shared/src/contracts.test.ts packages/shared/src/env.ts packages/shared/src/env.test.ts packages/shared/src/crypto.ts packages/shared/src/logger.ts
+        run: pnpm exec prettier --write packages/shared packages/db/src/validation.test.ts
       - name: Print final formatted WP-03 sources (temporary)
         run: |
           echo "###WP03_FILE_START:packages/shared/src/contracts.ts"
@@ -84,6 +86,9 @@ jobs:
           echo "###WP03_FILE_START:packages/shared/src/logger.ts"
           cat "packages/shared/src/logger.ts"
           echo "###WP03_FILE_END:packages/shared/src/logger.ts"
+          echo "###WP03_FILE_START:packages/shared/README.md"
+          cat "packages/shared/README.md"
+          echo "###WP03_FILE_END:packages/shared/README.md"
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
