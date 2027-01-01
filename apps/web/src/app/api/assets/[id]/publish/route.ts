@@ -8,9 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = withApiHandler(
   async (_request, context) => {
-    const assetId = context.url.pathname.split("/").at(-2);
-    if (assetId === undefined)
-      throw new ApiError(400, "VALIDATION_ERROR", "Missing Asset ID");
+    const assetId = parseUuidPath(context.url.pathname.split("/").at(-2), "Asset ID");
     const jobId = uuidv7();
     await writeSql.begin(async (tx) => {
       const rows = await tx<{ id: string }[]>`

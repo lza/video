@@ -16,9 +16,7 @@ const requestSchema = z
 
 export const POST = withApiHandler<z.infer<typeof requestSchema>>(
   async (_request, context) => {
-    const assetId = context.url.pathname.split("/").at(-2);
-    if (assetId === undefined)
-      throw new ApiError(400, "VALIDATION_ERROR", "Missing Asset ID");
+    const assetId = parseUuidPath(context.url.pathname.split("/").at(-2), "Asset ID");
     const token = issueOpaqueToken();
     const expiresAt = new Date(
       Date.now() + context.body.expiresInHours * 60 * 60_000,
