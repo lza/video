@@ -413,7 +413,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 基线 Shared CI run `53108243097`（head `d0d3ff00`）success。继续补齐 Assets cursor pagination success、Handoff EXPIRED、ShareLink expired / manifest missing、SSE Asset event stream 分支；当前测试扩展提交 Shared CI run `53109414586` 已全部通过。
 
 
-- 发现并修复 Asset pagination cursor 经 JS Date 转换丢失 PostgreSQL 微秒精度的问题：游标使用 `created_at::text` 原值编码并用于下一页 tuple comparison；SSE poll 的 cursor 参数显式转 ISO string。新增 microsecond same-millisecond pagination 与 SSE event-stream DB assertions；本轮 Shared CI 待运行。基线 run `53108243097` success。
+- 发现并修复 Asset pagination cursor 经 JS Date 转换丢失 PostgreSQL 微秒精度的问题：游标使用 `created_at::text` 原值编码并用于下一页 tuple comparison；SSE poll 的 cursor 参数显式转 ISO string。新增 microsecond same-millisecond pagination 与 SSE event-stream DB assertions；本轮 Shared CI run `53109414586` success；基线 run `53108243097` success。
 
 
 - 最新 WP-04 Shared CI：run `53109414586`，head `1e39edcf40828ab505da05aa754c94c4b6b534d1`，结论 success。Web PostgreSQL integration 30 tests 全部通过；Asset pagination cursor 保留微秒精度，SSE poll 的 Date 参数显式序列化，分页连续性与 SSE event delivery 已验证。
@@ -426,3 +426,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 最新治理文档提交 Shared CI run `53110483205` success；Web PostgreSQL integration 30 tests 全部通过。23 个 API Route Handler 均有直接集成测试入口，但完整 DB branch 100% 仍未验收，不将 endpoint import coverage 等同于 branch coverage。
+
+
+- 最终核对：Shared CI run `53110712003` success；分支 head `972f493749a724ad7da15b1d9b54b9b00a2bf28d`。PR #17 Open / Draft；23/23 API Route Handler 有直接 integration import，Web PostgreSQL integration 30 tests 全部通过。尚未宣称全部 DB branch 100% 完成。

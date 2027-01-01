@@ -166,7 +166,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - 最新验证：Shared CI run `53105850979` success；Web PostgreSQL integration 26 tests 全部通过。上传 StoragePort provider failure 均按 503 映射，UploadSession 保留可恢复状态；ClearKey 的 ticket/keyring/ciphertext/key-size 失败分支有数据库断言。
 
 
-- 新增 DB concurrency assertions：ShareLink maxViews 原子消费、Worker chunk callback 幂等并发、Handoff token 单次 claim。SSE connection ceiling / abort release 的完整并发场景仍待验收；本轮 Shared CI run `53106954704` 已全部通过。
+- 新增 DB concurrency assertions：ShareLink maxViews 原子消费、Worker chunk callback 幂等并发、Handoff token 单次 claim。SSE 300 connection ceiling、overflow 429、consumer abort/cancel release 与 reconnect 已验收；本轮 Shared CI run `53106954704` 已全部通过。
 
 
 - 并发验证结果：ShareLink maxViews=1 两个并发播放仅一个成功；同一 Worker chunk 的并发 callback 仅一个首次接受、另一个 duplicate；同一 Handoff token 的并发 Upload 初始化仅一个成功 claim。Shared CI run `53106954704` success。SSE connection ceiling 与并发 abort release 仍未关闭。
@@ -184,7 +184,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - 最新 SSE ceiling 验收：300 个同 IP stream 返回 200，第 301 个返回 429；取消 300 个 stream 后同 IP reconnect 成功。Shared CI run `53108243097` success，Web PostgreSQL integration 29 tests 全部通过。
 
 
-- 新增 DB-backed 边界测试：Assets cursor 分页第二页、Handoff ticket EXPIRED、ShareLink expired 与 missing PUBLIC manifest、SSE 从 invalid Last-Event-ID fallback 后实际推送 Asset event；本轮 Shared CI 待运行。
+- 新增 DB-backed 边界测试：Assets cursor 分页第二页、Handoff ticket EXPIRED、ShareLink expired 与 missing PUBLIC manifest、SSE 从 invalid Last-Event-ID fallback 后实际推送 Asset event；本轮 Shared CI run `53109414586` 已全部通过。
 
 
 - 新增精度与流事件分支：Assets pagination cursor 使用 PostgreSQL 原始微秒 timestamp，测试同一毫秒内分页无遗漏；SSE Date cursor 显式 ISO 序列化，测试 invalid Last-Event-ID fallback 后收到 Asset event。对应 Shared CI run `53109414586` 已全部通过。
@@ -193,10 +193,13 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - 最新验证：Shared CI run `53109414586` success；Web PostgreSQL integration 30 tests 全部通过。Asset cursor microsecond precision 和 SSE actual event delivery 分支均通过 PostgreSQL 集成测试。
 
 
-- 新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid query / unknown session 的错误分支测试；本轮 Shared CI 待运行。
+- 新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid query / unknown session 的错误分支测试；本轮 Shared CI run `53110256031` 已全部通过。
 
 
 - 最新验证：Shared CI run `53110256031` success；Web PostgreSQL integration 30 tests 全部通过。Malformed token、revoked share、upload status invalid query / missing session 的错误分支已验证。
 
 
 - 最新完整 Shared CI run `53110483205` success；Web PostgreSQL integration 30 tests 全部通过。23/23 API Route Handler 均有直接 integration import。完整 DB branch 100% 仍未声称完成，剩余未覆盖分支与证据要求继续按 GAP-019 跟踪。
+
+
+- 当前分支最终核对：Shared CI run `53110712003` success；PR #17 仍 Open / Draft。23 个 API Route Handler 与 23 个直接集成测试入口一一对应；Web PostgreSQL integration 30 tests 全部通过。完整 DB branch 100% 尚未声称完成。
