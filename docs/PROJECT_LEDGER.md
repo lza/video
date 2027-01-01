@@ -779,3 +779,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Manual Abort now treats a persisted ABORTED UploadSession + ABORTED Asset, with either no Handoff or exactly one associated REVOKED Handoff, as idempotent success. It also rechecks persisted terminal state when its conditional UploadSession update loses a race. Other mismatched states remain conflicts.
 - The new barrier-controlled integration test asserts both concurrent requests return 200 and database state is ABORTED/ABORTED. Shared CI run `53153556093` for head `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8` passed all gates; Web API/upload PostgreSQL integration 68/68 across 11 files (uploads 21/21, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
 - This closes the reproduced Manual Abort race only. GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## WP-04 Concurrent Manual Abort race and deterministic crypto test — verified 2027-01-01
+
+- A deterministic PostgreSQL race test reproduced Manual Abort requests interleaving after the first had transitioned ACTIVE → ABORTING. The second request committed ABORTED; the first previously returned 409 despite the desired terminal state. Manual Abort now treats a committed ABORTED/ABORTED pair, with no Handoff or a REVOKED Handoff, as idempotent success; it also rechecks state after losing the conditional update race. Both concurrent requests now return 200.
+- The first CI attempt on the documentation tree exposed a pre-existing nondeterministic assertion in `packages/shared/src/crypto.test.ts`: replacing the last ciphertext byte with `00` could leave it unchanged when the random ciphertext already ended in `00`. The test now deterministically alters the first ciphertext byte to a different value.
+- Shared CI run `53154081074` for head `ebad5b1ac6313b1d61614732710aeb8acd5065aa` passed all quality gates. Web API/upload PostgreSQL integration 68/68 across 11 files (uploads 21/21, control-plane 22/22); Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
+- GAP-019 remains open globally; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

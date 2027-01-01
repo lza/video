@@ -204,3 +204,11 @@
 - Added a deterministic PostgreSQL integration race test using a one-shot StoragePort barrier: first abort pauses after ABORTING, second abort completes, first resumes; both HTTP requests return 200 and persisted UploadSession/Asset remain ABORTED.
 - Shared CI run `53153556093` for head `9bf48cee387fe5a851814d04a8d14cf7ff8a08c8` passed all quality gates. Web API/upload PostgreSQL integration is 68/68 across 11 files; uploads 21/21; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Concurrent Manual Abort race and deterministic crypto test — verified
+
+- Manual Abort now recognizes an already committed ABORTED/ABORTED state (and, when associated, a REVOKED Handoff ticket) as idempotent success when concurrent requests interleave. A barrier-controlled PostgreSQL integration test proves the first request can pause after ACTIVE → ABORTING, the second can finalize, and both requests then return 200 with persisted UploadSession/Asset ABORTED.
+- CI also exposed a pre-existing probabilistic crypto test: replacing the final ciphertext byte with `00` did not always tamper with the ciphertext when that byte was already `00`. The test now deterministically changes the first ciphertext byte to a different value, preserving the authentication-failure assertion without random false negatives.
+- Shared CI run `53154081074` for head `ebad5b1ac6313b1d61614732710aeb8acd5065aa` passed all quality gates. Web API/upload PostgreSQL integration is 68/68 across 11 files; uploads 21/21; control-plane 22/22; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
