@@ -187,8 +187,8 @@ export const insertAssetShareLinkSchema = createInsertSchema(assetShareLinks, {
 }).refine(
   (value) =>
     value.maxViews > 0 &&
-    value.viewCount >= 0 &&
-    value.viewCount <= value.maxViews,
+    (value.viewCount === undefined ||
+      (value.viewCount >= 0 && value.viewCount <= value.maxViews)),
   { message: "Share view count must be within the configured maximum" },
 );
 export const selectAssetShareLinkSchema = createSelectSchema(assetShareLinks, {
