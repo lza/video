@@ -24,7 +24,6 @@ Cross-workspace contracts and security/runtime primitives shared by the Next.js 
 
 `pnpm --filter @video/shared test` runs the shared package unit tests with 100% statement, branch, function, and line coverage thresholds. The root CI invokes this gate independently from database and application tests.
 
-
 ## Import boundaries
 
 The package root `@video/shared` exports only browser-safe contracts and object-key helpers. Node-only runtime modules must be imported through their explicit subpaths: `@video/shared/env`, `@video/shared/crypto`, `@video/shared/logger`, and `@video/shared/telemetry`. Do not import these subpaths from client components.

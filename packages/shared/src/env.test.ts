@@ -141,8 +141,7 @@ describe("environment configuration", () => {
     expect(
       environmentSchema.safeParse(
         validEnvironment({
-          DATABASE_READ_POOL_URL:
-            "postgresql://localhost:5432/video_read",
+          DATABASE_READ_POOL_URL: "postgresql://localhost:5432/video_read",
         }),
       ).success,
     ).toBe(true);
