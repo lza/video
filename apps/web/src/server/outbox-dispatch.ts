@@ -17,7 +17,9 @@ class UnavailableOutboxDispatchPort implements OutboxDispatchPort {
   }
 
   async dispatch(): Promise<void> {
-    throw new Error("Worker dispatch adapter is not configured; implemented in WP-07");
+    throw new Error(
+      "Worker dispatch adapter is not configured; implemented in WP-07",
+    );
   }
 }
 

@@ -1,13 +1,21 @@
 import { v7 as uuidv7 } from "uuid";
 import { NextResponse } from "next/server";
 import { writeSql } from "@video/db";
-import { ApiError, emptyBodySchema, parseUuidPath, withApiHandler } from "@/server/api";
+import {
+  ApiError,
+  emptyBodySchema,
+  parseUuidPath,
+  withApiHandler,
+} from "@/server/api";
 
 export const dynamic = "force-dynamic";
 
 export const POST = withApiHandler(
   async (_request, context) => {
-    const assetId = parseUuidPath(context.url.pathname.split("/").at(-2), "Asset ID");
+    const assetId = parseUuidPath(
+      context.url.pathname.split("/").at(-2),
+      "Asset ID",
+    );
     const jobId = uuidv7();
     await writeSql.begin(async (tx) => {
       const rows = await tx<{ id: string }[]>`
@@ -22,7 +30,9 @@ export const POST = withApiHandler(
           "CONFLICT",
           "Only FAILED Assets can be retried",
         );
-      const source = await tx<{ object_key: string | null; byte_size: string }[]>`
+      const source = await tx<
+        { object_key: string | null; byte_size: string }[]
+      >`
       SELECT object_key, byte_size FROM source_resources
       WHERE asset_id = ${assetId}::uuid AND source_kind = 'VIDEO'
       ORDER BY created_at LIMIT 1
@@ -49,6 +59,10 @@ export const POST = withApiHandler(
   {
     body: emptyBodySchema,
     readOnlyWrite: true,
-    rateLimit: { limit: 60, windowMs: 60_000, burst: { limit: 15, windowMs: 10_000 } },
+    rateLimit: {
+      limit: 60,
+      windowMs: 60_000,
+      burst: { limit: 15, windowMs: 10_000 },
+    },
   },
 );

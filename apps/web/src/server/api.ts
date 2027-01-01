@@ -82,9 +82,7 @@ function rateLimit(
       active.length >= window.limit
         ? Math.max(
             1,
-            Math.ceil(
-              ((active[0] ?? now) + window.windowMs - now) / 1000,
-            ),
+            Math.ceil(((active[0] ?? now) + window.windowMs - now) / 1000),
           )
         : null;
     return { key, window, active, retryAfterSeconds };
@@ -256,11 +254,7 @@ export function withApiHandler<TBody = undefined>(
       const apiError =
         error instanceof ApiError
           ? error
-          : new ApiError(
-              500,
-              "INTERNAL_ERROR",
-              "An unexpected error occurred",
-            );
+          : new ApiError(500, "INTERNAL_ERROR", "An unexpected error occurred");
       if (!(error instanceof ApiError)) {
         safeLogger.error("api.unhandled", {
           requestId,

@@ -19,6 +19,10 @@ export const POST = withApiHandler<Parameters<typeof completeUpload>[0]>(
     body: uploadCompleteRequestSchema,
     maxBodyBytes: 2 * 1024 * 1024,
     readOnlyWrite: true,
-    rateLimit: { limit: 60, windowMs: 60_000, burst: { limit: 15, windowMs: 10_000 } },
+    rateLimit: {
+      limit: 60,
+      windowMs: 60_000,
+      burst: { limit: 15, windowMs: 10_000 },
+    },
   },
 );

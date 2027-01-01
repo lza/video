@@ -16,7 +16,10 @@ const requestSchema = z
 
 export const POST = withApiHandler<z.infer<typeof requestSchema>>(
   async (_request, context) => {
-    const assetId = parseUuidPath(context.url.pathname.split("/").at(-2), "Asset ID");
+    const assetId = parseUuidPath(
+      context.url.pathname.split("/").at(-2),
+      "Asset ID",
+    );
     const token = issueOpaqueToken();
     const expiresAt = new Date(
       Date.now() + context.body.expiresInHours * 60 * 60_000,
@@ -60,6 +63,10 @@ export const POST = withApiHandler<z.infer<typeof requestSchema>>(
   {
     body: requestSchema,
     readOnlyWrite: true,
-    rateLimit: { limit: 60, windowMs: 60_000, burst: { limit: 15, windowMs: 10_000 } },
+    rateLimit: {
+      limit: 60,
+      windowMs: 60_000,
+      burst: { limit: 15, windowMs: 10_000 },
+    },
   },
 );

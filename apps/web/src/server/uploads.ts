@@ -22,7 +22,9 @@ function timestampToIso(value: Date | string): string {
 }
 
 function timestampHasPassed(value: Date | string): boolean {
-  return (value instanceof Date ? value.getTime() : Date.parse(value)) <= Date.now();
+  return (
+    (value instanceof Date ? value.getTime() : Date.parse(value)) <= Date.now()
+  );
 }
 
 const allowedExtensions = new Set([
@@ -84,7 +86,11 @@ export async function initializeUpload(
     mimeType !== "application/octet-stream" &&
     !extensionMimeTypes[extension]?.includes(mimeType)
   ) {
-    throw new ApiError(400, "VALIDATION_ERROR", "File extension and MIME type do not match");
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "File extension and MIME type do not match",
+    );
   }
 
   const existing = await readSql<{ id: string; status: string }[]>`
@@ -310,7 +316,8 @@ export async function signUploadParts(input: UploadSignInput) {
           partNumber < session.expected_part_count
             ? Number(session.part_size_bytes)
             : Number(session.expected_byte_size) -
-              Number(session.part_size_bytes) * (session.expected_part_count - 1),
+              Number(session.part_size_bytes) *
+                (session.expected_part_count - 1),
         contentType: session.source_mime_type,
         expiresInSeconds: 300,
       }),
@@ -376,7 +383,9 @@ async function finalizeCompletedUpload(session: {
           assetId: session.asset_id,
           jobId,
           rawKey: session.object_key,
-          rawExtension: session.object_key.slice(session.object_key.lastIndexOf(".")),
+          rawExtension: session.object_key.slice(
+            session.object_key.lastIndexOf("."),
+          ),
           rawFileSize: Number(session.expected_byte_size),
         })}::jsonb)
     `;
@@ -458,9 +467,13 @@ export async function completeUpload(input: UploadCompleteInput) {
   const partSizesValid = actual.every(
     (part, index) =>
       part.byteSize > 0 &&
-      (index === actual.length - 1 ? part.byteSize <= partSize : part.byteSize === partSize),
+      (index === actual.length - 1
+        ? part.byteSize <= partSize
+        : part.byteSize === partSize),
   );
-  const partNumbersValid = actual.every((part, index) => part.partNumber === index + 1);
+  const partNumbersValid = actual.every(
+    (part, index) => part.partNumber === index + 1,
+  );
   const valid =
     actual.length === session.expected_part_count &&
     partSizesValid &&

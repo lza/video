@@ -8,7 +8,10 @@ import {
 } from "@video/shared/crypto";
 import { POST as createReviewSession } from "../src/app/api/assets/[id]/play-session/route";
 import { POST as consumeClearKey } from "../src/app/api/drm/clearkey/route";
-import { UnavailableStoragePort, type StoragePort } from "../src/server/storage-port";
+import {
+  UnavailableStoragePort,
+  type StoragePort,
+} from "../src/server/storage-port";
 import { configureStoragePort } from "../src/server/storage-runtime";
 
 class ReviewStoragePort implements StoragePort {
@@ -105,13 +108,19 @@ describe("WP-04 review content security", () => {
   });
 
   afterAll(() => {
-    if (previousEnvironment.currentVersion === undefined) delete process.env["MASTER_KEY_CURRENT_VERSION"];
-    else process.env["MASTER_KEY_CURRENT_VERSION"] = previousEnvironment.currentVersion;
-    if (previousEnvironment.keyV1 === undefined) delete process.env["MASTER_KEY_V1"];
+    if (previousEnvironment.currentVersion === undefined)
+      delete process.env["MASTER_KEY_CURRENT_VERSION"];
+    else
+      process.env["MASTER_KEY_CURRENT_VERSION"] =
+        previousEnvironment.currentVersion;
+    if (previousEnvironment.keyV1 === undefined)
+      delete process.env["MASTER_KEY_V1"];
     else process.env["MASTER_KEY_V1"] = previousEnvironment.keyV1;
-    if (previousEnvironment.keyV2 === undefined) delete process.env["MASTER_KEY_V2"];
+    if (previousEnvironment.keyV2 === undefined)
+      delete process.env["MASTER_KEY_V2"];
     else process.env["MASTER_KEY_V2"] = previousEnvironment.keyV2;
-    if (previousEnvironment.keyV3 === undefined) delete process.env["MASTER_KEY_V3"];
+    if (previousEnvironment.keyV3 === undefined)
+      delete process.env["MASTER_KEY_V3"];
     else process.env["MASTER_KEY_V3"] = previousEnvironment.keyV3;
     configureStoragePort(new UnavailableStoragePort());
   });

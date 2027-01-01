@@ -1,7 +1,12 @@
 import { v7 as uuidv7 } from "uuid";
 import { NextResponse } from "next/server";
 import { readSql, writeSql } from "@video/db";
-import { ApiError, emptyBodySchema, parseUuidPath, withApiHandler } from "@/server/api";
+import {
+  ApiError,
+  emptyBodySchema,
+  parseUuidPath,
+  withApiHandler,
+} from "@/server/api";
 import { issueOpaqueToken } from "@/server/tokens";
 import { storagePort } from "@/server/storage-runtime";
 
@@ -9,7 +14,10 @@ export const dynamic = "force-dynamic";
 
 export const POST = withApiHandler(
   async (_request, context) => {
-    const assetId = parseUuidPath(context.url.pathname.split("/").at(-2), "Asset ID");
+    const assetId = parseUuidPath(
+      context.url.pathname.split("/").at(-2),
+      "Asset ID",
+    );
     const assets = await readSql<{ status: string }[]>`
     SELECT status FROM media_assets WHERE id = ${assetId}::uuid LIMIT 1
   `;

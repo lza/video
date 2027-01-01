@@ -49,21 +49,27 @@ describe("WP-04 Outbox lease integration", () => {
     const event = events.find((candidate) => candidate.id === id);
     expect(event).toBeDefined();
     expect(await failOutboxEvent(id, uuidv7(), "TEST_FAILURE")).toBe(false);
-    expect(await failOutboxEvent(id, event!.leaseToken, "TEST_FAILURE")).toBe(true);
+    expect(await failOutboxEvent(id, event!.leaseToken, "TEST_FAILURE")).toBe(
+      true,
+    );
 
-    const rows = await readSql<{
-      status: string;
-      attempts: number;
-      last_error_code: string | null;
-      next_attempt_at: Date | string;
-    }[]>`
+    const rows = await readSql<
+      {
+        status: string;
+        attempts: number;
+        last_error_code: string | null;
+        next_attempt_at: Date | string;
+      }[]
+    >`
       SELECT status, attempts, last_error_code, next_attempt_at
       FROM outbox_events WHERE id = ${id}::uuid
     `;
     expect(rows[0]?.status).toBe("PENDING");
     expect(rows[0]?.attempts).toBe(1);
     expect(rows[0]?.last_error_code).toBe("TEST_FAILURE");
-    expect(new Date(rows[0]!.next_attempt_at).getTime()).toBeGreaterThan(Date.now());
+    expect(new Date(rows[0]!.next_attempt_at).getTime()).toBeGreaterThan(
+      Date.now(),
+    );
   });
 
   it("moves an exhausted event to terminal FAILED state", async () => {
@@ -79,7 +85,9 @@ describe("WP-04 Outbox lease integration", () => {
     `;
     createdIds.push(id);
     expect(await failOutboxEvent(id, leaseToken, "MAX_ATTEMPTS")).toBe(true);
-    const rows = await readSql<{ status: string; lease_token: string | null }[]>`
+    const rows = await readSql<
+      { status: string; lease_token: string | null }[]
+    >`
       SELECT status, lease_token FROM outbox_events WHERE id = ${id}::uuid
     `;
     expect(rows[0]?.status).toBe("FAILED");

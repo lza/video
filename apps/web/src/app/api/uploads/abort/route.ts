@@ -17,6 +17,10 @@ export const POST = withApiHandler<Parameters<typeof abortUpload>[0]>(
   },
   {
     body: uploadAbortRequestSchema,
-    rateLimit: { limit: 60, windowMs: 60_000, burst: { limit: 15, windowMs: 10_000 } },
+    rateLimit: {
+      limit: 60,
+      windowMs: 60_000,
+      burst: { limit: 15, windowMs: 10_000 },
+    },
   },
 );

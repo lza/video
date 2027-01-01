@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 
 export const POST = withApiHandler(
   async (_request, context) => {
-    const assetId = parseUuidPath(context.url.pathname.split("/").at(-2), "Asset ID");
+    const assetId = parseUuidPath(
+      context.url.pathname.split("/").at(-2),
+      "Asset ID",
+    );
     const jobId = uuidv7();
     await writeSql.begin(async (tx) => {
       const rows = await tx<{ id: string }[]>`
@@ -38,6 +41,10 @@ export const POST = withApiHandler(
   {
     body: emptyBodySchema,
     readOnlyWrite: true,
-    rateLimit: { limit: 60, windowMs: 60_000, burst: { limit: 15, windowMs: 10_000 } },
+    rateLimit: {
+      limit: 60,
+      windowMs: 60_000,
+      burst: { limit: 15, windowMs: 10_000 },
+    },
   },
 );

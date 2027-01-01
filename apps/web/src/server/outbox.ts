@@ -98,7 +98,6 @@ export async function failOutboxEvent(
   return rows.length === 1;
 }
 
-
 export async function renewOutboxLease(
   eventId: string,
   leaseToken: string,
