@@ -871,7 +871,9 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(archive.every((row) => row.refreshed)).toBe(true);
   });
 
-  it("keeps ABORTING after Sweeper finalization rolls back and retries", async () => {
+  it(
+    "keeps ABORTING after Sweeper finalization rolls back and retries",
+    async () => {
     const clientRequestId = uuidv7();
     const initialized = await initializeUpload(
       post(
