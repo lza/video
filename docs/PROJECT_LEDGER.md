@@ -589,3 +589,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53128245104` for this head passed. Web API/upload integration: 44/44 tests across 10 files; Shared contracts: 48/48; DB unit: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Format, lint, typecheck, migration history/baseline, PostgreSQL, security audit, license inventory and Next.js build all passed.
 - This new test isolates the transaction failure using a DB mock; actual PostgreSQL rollback is guaranteed by transaction semantics and the existing Sweeper integration tests cover ABORTING retry after provider abort failure. Keep GAP-019 open until all remaining DB state branches are reconciled against tests.
 - PR #17 remains Open / Draft; no merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
+
+
+## WP-04 Concurrent upload finalization idempotency — verified 2027-01-01
+
+- Commit `6b84705cfbfd054a3823ea5e6e961332d386e817` fixes the lost-race branch in `finalizeCompletedUpload`. When the UploadSession update misses because another finalizer has already committed COMPLETED, the transaction now reads the persisted `START_MASTER` Outbox event and returns its existing `jobId`. If the event is missing, it fails with a 409 conflict rather than returning a newly generated, non-persisted job identifier.
+- Added a PostgreSQL integration race simulation in `apps/web/integration/uploads.integration.ts`: a competing finalizer commits the session, Asset and Outbox event during the storage HEAD boundary; the losing finalizer must return the same persisted job ID and leave exactly one START_MASTER event.
+- Shared CI run `53128906046` for this head passed. Web API/upload integration: 45/45 tests across 10 files; Shared contracts: 48/48; DB unit: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Format, lint, typecheck, Drizzle migration/baseline, empty PostgreSQL, security audit, license inventory and Next.js build all passed.
+- GAP-019 remains open: this closes the identified concurrent-finalization fake-job-id branch, but does not by itself prove every remaining database state branch. Continue source-to-test reconciliation before WP-04 acceptance.
+- PR #17 remains Open / Draft; no merge. API identity/authentication/authorization/audit remain deferred until future 3A integration.
