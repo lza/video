@@ -18,9 +18,7 @@ vi.mock("@video/db", () => ({
     },
   ]),
   writeSql: Object.assign(vi.fn().mockResolvedValue([{ id: sessionId }]), {
-    begin: vi.fn().mockRejectedValue(
-      new Error("db failure"),
-    ),
+    begin: vi.fn().mockRejectedValue(new Error("db failure")),
   }),
 }));
 
