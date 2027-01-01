@@ -104,3 +104,11 @@
 - Strengthened the Handoff claim rollback integration test: failure injection now rejects the UploadSession INSERT, after the transaction has already claimed the Handoff ticket and inserted the Asset and SourceResource. The real PostgreSQL assertions verify that the transaction removes the Asset, SourceResource and UploadSession rows and restores the Handoff ticket to ACTIVE with no claimed Asset.
 - The test also verifies provider multipart compensation succeeds after the database transaction rolls back. This now proves rollback across the full initialization write sequence rather than failing before the Asset insert.
 - CI run 53138267420 for head e2a8dbf6e5540c28baef3176da6b1613f61d240d passed all quality gates. Web API/upload integration remains 56/56 across 10 files; the existing test was strengthened without increasing the test count. GAP-019 remains open for complete source-to-test branch reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
+
+
+## 2027-01-01 — Failed initialization compensation / Lifecycle fallback — verified
+
+- Added a PostgreSQL failure-injection case where UploadSession persistence fails after Handoff claim, Asset insert and SourceResource insert, and the external provider multipart abort also fails. The API returns the expected conflict; the DB transaction still rolls back completely (Handoff ACTIVE, no Asset/SourceResource/UploadSession rows), while the provider multipart upload remains incomplete and un-aborted.
+- This verifies the code's compensation-failure branch and proves no database orphan remains. It does not verify a real bucket Lifecycle rule; the required 24-hour incomplete-multipart cleanup remains WP-05 infrastructure acceptance.
+- CI run 53138853702 for head 82643bee9f1913d9e7b5461f67ea11cf3175a157 passed all quality gates. Web API/upload PostgreSQL integration is now 57/57 across 10 files; uploads.integration.ts is 16/16. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with all four coverage dimensions at 100%. Format, lint, typecheck, Drizzle checks, empty PostgreSQL migration, security audit, license inventory and Next.js build passed.
+- GAP-019 remains open pending full source-to-test reconciliation; PR #17 remains Open / Draft; WP-05 remains blocked.
