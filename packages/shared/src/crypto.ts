@@ -94,10 +94,7 @@ export function encryptSecret(
   ring: MasterKeyRing,
 ): string {
   validateKeyRing(ring);
-  const key = ring.keys[ring.currentVersion];
-  if (key === undefined) {
-    throw new TypeError("Current key version is not present in the key ring");
-  }
+  const key = ring.keys[ring.currentVersion]!;
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", Buffer.from(key), iv);
   const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);

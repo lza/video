@@ -52,6 +52,9 @@ describe("shared API and worker contracts", () => {
       assetDtoSchema.safeParse({ ...asset, id: "not-a-uuid" }).success,
     ).toBe(false);
     expect(
+      assetDtoSchema.safeParse({ ...asset, id: "550e8400-e29b-41d4-a716-446655440000" }).success,
+    ).toBe(false);
+    expect(
       assetDtoSchema.safeParse({ ...asset, objectKey: "private/internal" })
         .success,
     ).toBe(false);
