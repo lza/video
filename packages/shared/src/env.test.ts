@@ -142,7 +142,7 @@ describe("environment configuration", () => {
       environmentSchema.safeParse(
         validEnvironment({
           DATABASE_READ_POOL_URL:
-            "***localhost:5432/video",
+            "postgresql://localhost:5432/video_read",
         }),
       ).success,
     ).toBe(true);
