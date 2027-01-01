@@ -144,6 +144,20 @@ describe("WP-04 Outbox lease integration", () => {
     expect(rows[0]).toEqual({ status: "PENDING", attempts: 0 });
   });
 
+  it("skips claiming when the advisory lock is held", async () => {
+    const id = await insertPendingEvent();
+    await readSql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(900001)`;
+      expect(await claimOutboxBatch(1)).toEqual([]);
+    });
+
+    const claimed = await claimOutboxBatch(1);
+    const event = claimed.find((candidate) => candidate.id === id);
+    expect(event).toBeDefined();
+    expect(event?.attempts).toBe(1);
+    expect(await completeOutboxEvent(id, event!.leaseToken)).toBe(true);
+  });
+
   it("dispatches ready events and marks them completed", async () => {
     const id = await insertPendingEvent();
     const dispatched: string[] = [];
