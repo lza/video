@@ -17,6 +17,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
+    "@video/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "drizzle-zod": "0.8.3",
     "postgres": "3.4.12",
