@@ -689,6 +689,125 @@ describe("WP-04 upload and handoff API integration", () => {
     ).toBe(409);
   });
 
+  it("keeps manual abort retryable when provider cleanup succeeds but DB finalization rolls back", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "manual-abort-db-rollback.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const sessionRows = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const providerUpload = storage.uploads.get(sessionRows[0]!.provider_upload_id);
+    if (providerUpload === undefined) {
+      throw new Error("Expected provider multipart upload to exist");
+    }
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_manual_abort_finalize()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
+          RAISE EXCEPTION 'injected manual abort finalization failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_manual_abort_finalize
+      BEFORE UPDATE OF status ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_manual_abort_finalize()
+    `;
+    try {
+      const failed = await abortUpload(
+        post("http://localhost/api/uploads/abort", {
+          uploadSessionId: initialized.uploadSessionId,
+        }),
+      );
+      expect(failed.status).toBe(503);
+      expect((await failed.json()).error.code).toBe("DEPENDENCY_UNAVAILABLE");
+      expect(providerUpload.aborted).toBe(true);
+
+      const rolledBack = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+          claimed_asset_id: string | null;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status, h.claimed_asset_id
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(rolledBack[0]).toEqual({
+        session_status: "ABORTING",
+        asset_status: "UPLOADING",
+        handoff_status: "CLAIMED",
+        claimed_asset_id: initialized.assetId,
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_manual_abort_finalize ON upload_sessions
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_manual_abort_finalize()
+      `;
+    }
+
+    const recovered = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(recovered.status).toBe(200);
+    expect((await recovered.json()).status).toBe("ABORTED");
+    expect(providerUpload.aborted).toBe(true);
+
+    const completed = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        handoff_status: string;
+        claimed_asset_id: string | null;
+      }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        h.status AS handoff_status, h.claimed_asset_id
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(completed[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+      handoff_status: "REVOKED",
+      claimed_asset_id: initialized.assetId,
+    });
+  });
+
   it("retains ABORTING state when provider cleanup fails and retries safely", async () => {
     const clientRequestId = uuidv7();
     const initializedResponse = await initializeUpload(
