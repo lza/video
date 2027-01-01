@@ -191,7 +191,9 @@ describe("WP-04 Outbox lease integration", () => {
     } finally {
       configureOutboxDispatchPort({
         isReady: () => false,
-        async dispatch() { throw new Error("Dispatch is unavailable"); },
+        async dispatch() {
+          throw new Error("Dispatch is unavailable");
+        },
       });
     }
   });
@@ -227,7 +229,9 @@ describe("WP-04 Outbox lease integration", () => {
     } finally {
       configureOutboxDispatchPort({
         isReady: () => false,
-        async dispatch() { throw new Error("Dispatch is unavailable"); },
+        async dispatch() {
+          throw new Error("Dispatch is unavailable");
+        },
       });
     }
   });
