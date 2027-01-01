@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `cc1ccb65664a5e0e56eb003a5aab2d70ec918545`
+**当前代码提交：** `7f09bd30ad64c06481f2adb1fb646c0e8b0c039f`
 **最近一次已同步文档提交：** `7c6a93b025d0fd91631141d4fa25c6fb4ca0f790`
-**最新 Shared CI：** Run `53146804122`（head `cc1ccb65664a5e0e56eb003a5aab2d70ec918545`）全部通过。
+**最新 Shared CI：** Run `53147433257`（head `7f09bd30ad64c06481f2adb1fb646c0e8b0c039f`）全部通过。
 
 ## 目标与范围
 
@@ -25,7 +25,7 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 61/61 tests，11 files |
+| Web API / Upload PostgreSQL integration | 62/62 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
@@ -158,4 +158,13 @@
 - The first event's external dispatch has occurred, but completion persistence throws; the drain exits before dispatching the second event. Both rows remain `PROCESSING` with attempts=1 and valid leases, proving the unprocessed tail of the claimed batch is not silently returned to `PENDING` or lost.
 - After removing the trigger and expiring both leases, the next drain reclaims both events, dispatches them, and persists both as `COMPLETED` with attempts=2. This is a strengthened existing Outbox integration case; test count is unchanged (Outbox 12/12, Web API/upload integration 61/61 across 11 files).
 - Shared CI run `53146804122` for head `cc1ccb65664a5e0e56eb003a5aab2d70ec918545` passed all quality gates. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-01 — Finalizer stale-session and missing-Outbox defensive branches — verified
+
+- Added a PostgreSQL-backed route integration test for two defensive branches inside `finalizeCompletedUpload()`.
+- First case: after the request observes a `COMPLETING` session and storage HEAD succeeds, a concurrent state change moves the row to `ABORTING`. The finalizer's conditional session update affects zero rows; the route returns 409, Asset remains `UPLOADING`, and no START_MASTER event is written.
+- Second case: after the request observes `COMPLETING`, a concurrent writer moves the session to `COMPLETED` without its required Outbox event. The finalizer detects the missing persisted job event and returns 409 rather than fabricating a job ID or reporting success; the test confirms no START_MASTER event exists.
+- Shared CI run `53147433257` for head `7f09bd30ad64c06481f2adb1fb646c0e8b0c039f` passed all quality gates. Web API/upload PostgreSQL integration is now 62/62 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
