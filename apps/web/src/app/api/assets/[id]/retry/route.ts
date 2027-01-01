@@ -24,7 +24,7 @@ export const POST = withApiHandler(
           "CONFLICT",
           "Only FAILED Assets can be retried",
         );
-      const source = await tx<{ object_key: string; byte_size: string }[]>`
+      const source = await tx<{ object_key: string | null; byte_size: string }[]>`
       SELECT object_key, byte_size FROM source_resources
       WHERE asset_id = ${assetId}::uuid AND source_kind = 'VIDEO'
       ORDER BY created_at LIMIT 1

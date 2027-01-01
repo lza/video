@@ -110,10 +110,7 @@ function rateLimit(
         (candidate) => key.endsWith(`:${candidate.limit}:${candidate.windowMs}`),
       );
       if (
-        window !== undefined &&
-        bucket.timestamps.every(
-          (timestamp) => now - timestamp >= window.windowMs,
-        )
+        bucket.timestamps.every((timestamp) => now - timestamp >= 60_000)
       ) {
         rateBuckets.delete(key);
       }
@@ -203,6 +200,7 @@ function responseHeaders(
   const headers = new Headers(source);
   headers.set("cache-control", "no-store");
   headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "no-referrer");
   headers.set("x-request-id", requestId);
   headers.set(
     "x-app-version",
