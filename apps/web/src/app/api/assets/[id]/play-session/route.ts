@@ -9,9 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = withApiHandler(
   async (_request, context) => {
-    const assetId = context.url.pathname.split("/").at(-2);
-    if (assetId === undefined)
-      throw new ApiError(400, "VALIDATION_ERROR", "Missing Asset ID");
+    const assetId = parseUuidPath(context.url.pathname.split("/").at(-2), "Asset ID");
     const assets = await readSql<{ status: string }[]>`
     SELECT status FROM media_assets WHERE id = ${assetId}::uuid LIMIT 1
   `;
