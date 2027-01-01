@@ -487,7 +487,9 @@ describe("WP-04 remaining control-plane routes", () => {
         post(`http://localhost/api/assets/${retryAssetId}/retry`),
       );
       expect(retryFailed.status).toBe(500);
-      const retryState = await readSql<{ status: string; event_count: number }[]>`
+      const retryState = await readSql<
+        { status: string; event_count: number }[]
+      >`
         SELECT status,
           (SELECT count(*)::int FROM outbox_events
            WHERE aggregate_id = ${retryAssetId}::uuid AND event_type = 'START_MASTER') AS event_count
@@ -499,13 +501,18 @@ describe("WP-04 remaining control-plane routes", () => {
         post(`http://localhost/api/assets/${publishAssetId}/publish`),
       );
       expect(publishFailed.status).toBe(500);
-      const publishState = await readSql<{ status: string; event_count: number }[]>`
+      const publishState = await readSql<
+        { status: string; event_count: number }[]
+      >`
         SELECT status,
           (SELECT count(*)::int FROM outbox_events
            WHERE aggregate_id = ${publishAssetId}::uuid AND event_type = 'START_PUBLISHER') AS event_count
         FROM media_assets WHERE id = ${publishAssetId}::uuid
       `;
-      expect(publishState[0]).toEqual({ status: "REVIEW_READY", event_count: 0 });
+      expect(publishState[0]).toEqual({
+        status: "REVIEW_READY",
+        event_count: 0,
+      });
 
       const workerFailed = await chunkComplete(
         post("http://localhost/api/worker/chunk-complete", {
@@ -516,7 +523,9 @@ describe("WP-04 remaining control-plane routes", () => {
         }),
       );
       expect(workerFailed.status).toBe(500);
-      const workerState = await readSql<{ status: string; event_count: number }[]>`
+      const workerState = await readSql<
+        { status: string; event_count: number }[]
+      >`
         SELECT s.status,
           (SELECT count(*)::int FROM outbox_events
            WHERE aggregate_id = ${workerAssetId}::uuid AND event_type = 'START_PACKAGER') AS event_count
