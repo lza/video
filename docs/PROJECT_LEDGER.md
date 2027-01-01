@@ -560,3 +560,13 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - Shared CI run `53124021588` success：Web integration 41 tests / 7 files；Sweeper retention 的 playback/handoff ticket 删除、CLAIMED 保留、Outbox archive insert/conflict update 通过。Handoff 状态覆盖 ACTIVE、EXPIRED、CLAIMED、REVOKED，expired/repeated claim 返回 404，status projection 保留 claimed assetId。
 - 当前补充 Handoff 创建持久化失败映射 503/DEPENDENCY_UNAVAILABLE 的隔离测试；本提交 CI 待验证。GAP-019 仍开放。
+
+
+## WP-04 Handoff persistence failure 与上传恢复分支核验（2027-01-01）
+
+- 提交 `4752f8718b46af1040fe59d81f34102f5aac484b` 修正 Handoff 创建数据库失败测试：错误 envelope 包含动态 `requestId`，测试现在验证 UUID 格式而非错误地要求完整 JSON 对象只含静态字段。
+- Shared CI run `53125488820` 对应 PR #17 最新 head 全部通过：Quality gates job 成功；Web API/upload integration 8 个文件、42/42 tests 通过；单元测试 6 个文件、18/18 tests 通过；unit coverage statements/branches/functions/lines 均为 100%；Drizzle baseline/migration、PostgreSQL、format、lint、typecheck、audit、license 与 Next build 全部通过。
+- 源码复核 `apps/web/src/app/api/cron/sweeper/route.ts` 与 `apps/web/src/server/uploads.ts`：过期 ACTIVE 与超时 ABORTING 会话均由 Sweeper 进入/保持 ABORTING，StoragePort abort 成功后才在事务内推进 UploadSession、Asset 与关联 Handoff Ticket；存储清理失败保留 ABORTING，后续 Sweeper 可重试。现有 PostgreSQL integration 已验证清理失败保留状态及重试成功。
+- 新增的 Handoff 创建持久化失败测试现已由上述 Shared CI 验证：HTTP 503、`DEPENDENCY_UNAVAILABLE`、动态 UUID requestId，且数据库写入调用一次。
+- 本轮未关闭 GAP-019：上传生命周期剩余重点仍是逐项核对 `finalizeCompletedUpload` 的并发更新未命中/已完成幂等路径，以及 Storage abort 成功后最终数据库事务失败的恢复边界。当前证据不等于全部 DB branch 100% 覆盖。
+- PR #17 仍 Open / Draft；不合并、不启动 WP-05；用户认证/授权/审计继续延期至未来 3A 系统接入。
