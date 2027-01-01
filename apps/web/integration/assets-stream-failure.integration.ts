@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { GET as assetStream } from "../src/app/api/assets/stream/route";
 
 vi.mock("@video/db", () => ({
-  readSql: vi.fn().mockRejectedValue(
-    new Error("simulated PostgreSQL polling failure"),
-  ),
+  readSql: vi
+    .fn()
+    .mockRejectedValue(new Error("simulated PostgreSQL polling failure")),
 }));
 
 describe("Asset SSE dependency failures", () => {
