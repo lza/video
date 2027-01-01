@@ -471,3 +471,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53118913912` for head `6e3d12183d24920290d86f3a11b187f31943d298` passed all quality gates, including format, lint, typecheck, Drizzle baseline/migration checks, PostgreSQL integration, Web integration (31 tests: control-plane 17, uploads 6, review-playback 5, outbox 3), unit coverage, security audit, license inventory, and Next build.
 - Next source-audit item: exercise the SSE polling query failure path. Because intentionally breaking the shared PostgreSQL service or mutating shared table permissions would create cross-test interference, this failure is isolated with a per-file mocked database read boundary while asserting the emitted SSE dependency error event and stream cleanup.
 - GAP-019 remains open; the route and branch inventory is incremental evidence only and does not claim complete DB-branch 100% coverage. PR #17 remains Open / Draft.
+
+
+## WP-04 SSE database-failure evidence — 2027-01-01
+
+- Added a dedicated SSE route integration test with an isolated mocked PostgreSQL read boundary. When the Asset polling query rejects, the established stream emits the documented `DEPENDENCY_UNAVAILABLE` event and the test cancels the stream to exercise lifecycle cleanup. No shared PostgreSQL service, table permissions, or other integration tests are disrupted.
+- Shared CI run `53120341623` for head `4307728f38f222f4669b4ad5954d23571d87141d` passed all quality gates. Web API/upload integration: 33 tests across 5 files (control-plane 17, uploads 6, review-playback 5, outbox 4, SSE failure 1). Format, lint, typecheck, Drizzle checks, PostgreSQL integration, unit coverage, vulnerability audit, license inventory, and Next build all passed.
+- The current Web API inventory remains 23/23 direct route-handler integration entry points; 33 integration assertions are not a claim of exhaustive DB branch coverage. GAP-019 remains open. PR #17 remains Open / Draft and is not ready to merge.
