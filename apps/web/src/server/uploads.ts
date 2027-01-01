@@ -27,6 +27,17 @@ function timestampHasPassed(value: Date | string): boolean {
   );
 }
 
+async function storageCall<T>(
+  operation: () => Promise<T>,
+  message: string,
+): Promise<T> {
+  try {
+    return await operation();
+  } catch {
+    throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", message);
+  }
+}
+
 const allowedExtensions = new Set([
   ".mp4",
   ".mov",
@@ -307,20 +318,24 @@ export async function signUploadParts(input: UploadSignInput) {
   const parts = await Promise.all(
     input.partNumbers.map(async (partNumber) => ({
       partNumber,
-      url: await storagePort.signUploadPart({
-        bucketPurpose: "SOURCE",
-        objectKey: session.object_key,
-        uploadId: session.provider_upload_id,
-        partNumber,
-        expectedPartBytes:
-          partNumber < session.expected_part_count
-            ? Number(session.part_size_bytes)
-            : Number(session.expected_byte_size) -
-              Number(session.part_size_bytes) *
-                (session.expected_part_count - 1),
-        contentType: session.source_mime_type,
-        expiresInSeconds: 300,
-      }),
+      url: await storageCall(
+        () =>
+          storagePort.signUploadPart({
+            bucketPurpose: "SOURCE",
+            objectKey: session.object_key,
+            uploadId: session.provider_upload_id,
+            partNumber,
+            expectedPartBytes:
+              partNumber < session.expected_part_count
+                ? Number(session.part_size_bytes)
+                : Number(session.expected_byte_size) -
+                  Number(session.part_size_bytes) *
+                    (session.expected_part_count - 1),
+            contentType: session.source_mime_type,
+            expiresInSeconds: 300,
+          }),
+        "Upload part signing is unavailable",
+      ),
       expectedByteSize:
         partNumber < session.expected_part_count
           ? Number(session.part_size_bytes)
@@ -437,10 +452,14 @@ export async function completeUpload(input: UploadCompleteInput) {
   }
 
   if (session.status === "COMPLETING") {
-    const existingObject = await storagePort.headObject({
-      bucketPurpose: "SOURCE",
-      objectKey: session.object_key,
-    });
+    const existingObject = await storageCall(
+      () =>
+        storagePort.headObject({
+          bucketPurpose: "SOURCE",
+          objectKey: session.object_key,
+        }),
+      "Object storage is unavailable",
+    );
     if (existingObject.exists) {
       if (existingObject.byteSize !== Number(session.expected_byte_size)) {
         throw new ApiError(
@@ -456,11 +475,15 @@ export async function completeUpload(input: UploadCompleteInput) {
   const submitted = [...input.parts].sort(
     (a, b) => a.partNumber - b.partNumber,
   );
-  const actualParts = await storagePort.listParts({
-    bucketPurpose: "SOURCE",
-    objectKey: session.object_key,
-    uploadId: session.provider_upload_id,
-  });
+  const actualParts = await storageCall(
+    () =>
+      storagePort.listParts({
+        bucketPurpose: "SOURCE",
+        objectKey: session.object_key,
+        uploadId: session.provider_upload_id,
+      }),
+    "Object storage is unavailable",
+  );
   const actual = [...actualParts].sort((a, b) => a.partNumber - b.partNumber);
   const actualBytes = actual.reduce((sum, part) => sum + part.byteSize, 0);
   const partSize = Number(session.part_size_bytes);
@@ -508,20 +531,28 @@ export async function completeUpload(input: UploadCompleteInput) {
     }
   }
 
-  let head = await storagePort.headObject({
-    bucketPurpose: "SOURCE",
-    objectKey: session.object_key,
-  });
+  let head = await storageCall(
+    () =>
+      storagePort.headObject({
+        bucketPurpose: "SOURCE",
+        objectKey: session.object_key,
+      }),
+    "Object storage is unavailable",
+  );
   if (!head.exists) {
-    const completed = await storagePort.completeMultipart({
-      bucketPurpose: "SOURCE",
-      objectKey: session.object_key,
-      uploadId: session.provider_upload_id,
-      parts: actual.map((part) => ({
-        partNumber: part.partNumber,
-        etag: normalizeEtag(part.etag),
-      })),
-    });
+    const completed = await storageCall(
+      () =>
+        storagePort.completeMultipart({
+          bucketPurpose: "SOURCE",
+          objectKey: session.object_key,
+          uploadId: session.provider_upload_id,
+          parts: actual.map((part) => ({
+            partNumber: part.partNumber,
+            etag: normalizeEtag(part.etag),
+          })),
+        }),
+      "Object storage is unavailable",
+    );
     if (completed.etag.trim().length === 0) {
       throw new ApiError(
         503,
@@ -529,10 +560,14 @@ export async function completeUpload(input: UploadCompleteInput) {
         "Object storage returned an invalid completion result",
       );
     }
-    head = await storagePort.headObject({
-      bucketPurpose: "SOURCE",
-      objectKey: session.object_key,
-    });
+    head = await storageCall(
+      () =>
+        storagePort.headObject({
+          bucketPurpose: "SOURCE",
+          objectKey: session.object_key,
+        }),
+      "Object storage is unavailable",
+    );
   }
   if (!head.exists || head.byteSize !== Number(session.expected_byte_size)) {
     throw new ApiError(

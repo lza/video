@@ -247,6 +247,107 @@ describe("WP-04 review content security", () => {
     expect(replay.status).toBe(404);
   });
 
+  it("rejects malformed tickets and maps missing or invalid ClearKey material", async () => {
+    const malformed = await consumeClearKey(
+      post("http://localhost/api/drm/clearkey", { ticket: "short" }),
+    );
+    expect(malformed.status).toBe(400);
+    const unknown = await consumeClearKey(
+      post("http://localhost/api/drm/clearkey", {
+        ticket: Buffer.alloc(32, 0x31).toString("base64url"),
+      }),
+    );
+    expect(unknown.status).toBe(404);
+
+    const noPlanAsset = await createReviewAsset();
+    await writeSql`
+      DELETE FROM packaging_plans WHERE asset_id = ${noPlanAsset}::uuid
+    `;
+    const noPlanSession = await createReviewSession(
+      post(`http://localhost/api/assets/${noPlanAsset}/play-session`, {}),
+    );
+    const noPlanTicket = await noPlanSession.json();
+    expect(
+      (
+        await consumeClearKey(
+          post("http://localhost/api/drm/clearkey", {
+            ticket: noPlanTicket.playbackTicket,
+          }),
+        )
+      ).status,
+    ).toBe(503);
+
+    const noKeyAsset = await createReviewAsset();
+    const noKeySession = await createReviewSession(
+      post(`http://localhost/api/assets/${noKeyAsset}/play-session`, {}),
+    );
+    const noKeyTicket = await noKeySession.json();
+    const originalKey = process.env["MASTER_KEY_V1"];
+    delete process.env["MASTER_KEY_V1"];
+    try {
+      const response = await consumeClearKey(
+        post("http://localhost/api/drm/clearkey", {
+          ticket: noKeyTicket.playbackTicket,
+        }),
+      );
+      expect(response.status).toBe(503);
+    } finally {
+      if (originalKey === undefined) delete process.env["MASTER_KEY_V1"];
+      else process.env["MASTER_KEY_V1"] = originalKey;
+    }
+
+    const invalidCipherAsset = await createReviewAsset();
+    await writeSql`
+      UPDATE packaging_plans
+      SET output_config = jsonb_set(
+        output_config,
+        '{encryptedClearKey}',
+        '"not-a-valid-ciphertext"'::jsonb
+      )
+      WHERE asset_id = ${invalidCipherAsset}::uuid AND stage = 'P0'
+    `;
+    const invalidCipherSession = await createReviewSession(
+      post(`http://localhost/api/assets/${invalidCipherAsset}/play-session`, {}),
+    );
+    const invalidCipherTicket = await invalidCipherSession.json();
+    expect(
+      (
+        await consumeClearKey(
+          post("http://localhost/api/drm/clearkey", {
+            ticket: invalidCipherTicket.playbackTicket,
+          }),
+        )
+      ).status,
+    ).toBe(503);
+
+    const shortKeyAsset = await createReviewAsset();
+    const shortEncryptedKey = encryptSecret(
+      Buffer.from("0123456789abcde"),
+      keyRing,
+    );
+    await writeSql`
+      UPDATE packaging_plans
+      SET output_config = jsonb_build_object(
+        'encryptedClearKey', ${shortEncryptedKey},
+        'keyId', 'short-key'
+      )
+      WHERE asset_id = ${shortKeyAsset}::uuid AND stage = 'P0'
+    `;
+    const shortKeySession = await createReviewSession(
+      post(`http://localhost/api/assets/${shortKeyAsset}/play-session`, {}),
+    );
+    const shortKeyTicket = await shortKeySession.json();
+    expect(
+      (
+        await consumeClearKey(
+          post("http://localhost/api/drm/clearkey", {
+            ticket: shortKeyTicket.playbackTicket,
+          }),
+        )
+      ).status,
+    ).toBe(503);
+  });
+
   it("rejects a ticket if the asset leaves REVIEW_READY before key delivery", async () => {
     const assetId = await createReviewAsset();
     const session = await createReviewSession(

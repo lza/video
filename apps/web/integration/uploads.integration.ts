@@ -28,6 +28,12 @@ class TestStoragePort implements StoragePort {
   >();
   readonly signedParts: { expectedPartBytes: number; contentType: string }[] =
     [];
+  failCreateMultipart = false;
+  failSignUploadPart = false;
+  failListParts = false;
+  failCompleteMultipart = false;
+  failHeadObject = false;
+  failAbortMultipart = false;
 
   async createMultipart(input: {
     readonly bucketPurpose:
@@ -35,6 +41,7 @@ class TestStoragePort implements StoragePort {
     readonly objectKey: string;
     readonly contentType: string;
   }): Promise<{ uploadId: string }> {
+    if (this.failCreateMultipart) throw new Error("Create multipart failed");
     const uploadId = uuidv7();
     this.uploads.set(uploadId, {
       objectKey: input.objectKey,
@@ -53,6 +60,7 @@ class TestStoragePort implements StoragePort {
     readonly contentType: string;
     readonly expiresInSeconds: 300;
   }): Promise<string> {
+    if (this.failSignUploadPart) throw new Error("Sign part failed");
     this.signedParts.push({
       expectedPartBytes: input.expectedPartBytes,
       contentType: input.contentType,
@@ -65,6 +73,7 @@ class TestStoragePort implements StoragePort {
     readonly objectKey: string;
     readonly uploadId: string;
   }) {
+    if (this.failListParts) throw new Error("List parts failed");
     const upload = this.uploads.get(input.uploadId);
     if (upload === undefined || upload.aborted) throw new Error("NoSuchUpload");
     return [{ partNumber: 1, etag: "etag-1", byteSize: 1024 }];
@@ -79,6 +88,7 @@ class TestStoragePort implements StoragePort {
       readonly etag: string;
     }[];
   }): Promise<{ etag: string }> {
+    if (this.failCompleteMultipart) throw new Error("Complete multipart failed");
     const upload = this.uploads.get(input.uploadId);
     if (upload === undefined || upload.aborted) throw new Error("NoSuchUpload");
     upload.completed = true;
@@ -90,6 +100,7 @@ class TestStoragePort implements StoragePort {
     readonly objectKey: string;
     readonly uploadId: string;
   }): Promise<void> {
+    if (this.failAbortMultipart) throw new Error("Abort multipart failed");
     const upload = this.uploads.get(input.uploadId);
     if (upload !== undefined) upload.aborted = true;
   }
@@ -98,6 +109,7 @@ class TestStoragePort implements StoragePort {
     readonly bucketPurpose: "SOURCE";
     readonly objectKey: string;
   }) {
+    if (this.failHeadObject) throw new Error("Head object failed");
     const upload = [...this.uploads.values()].find(
       (candidate) => candidate.objectKey === input.objectKey,
     );
@@ -222,6 +234,146 @@ describe("WP-04 upload and handoff API integration", () => {
     >`SELECT payload FROM outbox_events WHERE aggregate_id = ${initialized.assetId}::uuid AND event_type = 'START_MASTER'`;
     expect(events).toHaveLength(1);
     expect(events[0]?.payload["rawExtension"]).toBe(".mp4");
+  });
+
+  it("maps upload provider failures and resumes COMPLETING sessions safely", async () => {
+    const clientRequestId = uuidv7();
+    const requestBody = {
+      clientRequestId,
+      originalFilename: "retryable.mp4",
+      mimeType: "video/mp4",
+      byteSize: 1024,
+    };
+    storage.failCreateMultipart = true;
+    const unavailableInit = await initializeUpload(
+      post("http://localhost/api/uploads/init", requestBody, {
+        "idempotency-key": clientRequestId,
+      }),
+    );
+    expect(unavailableInit.status).toBe(503);
+    storage.failCreateMultipart = false;
+
+    const initializedResponse = await initializeUpload(
+      post("http://localhost/api/uploads/init", requestBody, {
+        "idempotency-key": clientRequestId,
+      }),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const signInput = {
+      uploadSessionId: initialized.uploadSessionId,
+      partNumbers: [1],
+    };
+    storage.failSignUploadPart = true;
+    expect(
+      (
+        await signUploadParts(
+          post("http://localhost/api/uploads/sign-parts", signInput),
+        )
+      ).status,
+    ).toBe(503);
+    storage.failSignUploadPart = false;
+    expect(
+      (
+        await signUploadParts(
+          post("http://localhost/api/uploads/sign-parts", {
+            uploadSessionId: initialized.uploadSessionId,
+            partNumbers: [2],
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    const completionBody = {
+      uploadSessionId: initialized.uploadSessionId,
+      parts: [{ partNumber: 1, etag: "etag-1" }],
+    };
+    storage.failListParts = true;
+    expect(
+      (
+        await completeUpload(
+          post("http://localhost/api/uploads/complete", completionBody),
+        )
+      ).status,
+    ).toBe(503);
+    storage.failListParts = false;
+
+    storage.failHeadObject = true;
+    expect(
+      (
+        await completeUpload(
+          post("http://localhost/api/uploads/complete", completionBody),
+        )
+      ).status,
+    ).toBe(503);
+    storage.failHeadObject = false;
+    const completing = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(completing[0]?.status).toBe("COMPLETING");
+
+    storage.failCompleteMultipart = true;
+    expect(
+      (
+        await completeUpload(
+          post("http://localhost/api/uploads/complete", completionBody),
+        )
+      ).status,
+    ).toBe(503);
+    storage.failCompleteMultipart = false;
+    const recovered = await completeUpload(
+      post("http://localhost/api/uploads/complete", completionBody),
+    );
+    expect(recovered.status).toBe(200);
+    expect((await recovered.json()).status).toBe("TRANSCODING");
+    expect(
+      (
+        await abortUpload(
+          post("http://localhost/api/uploads/abort", {
+            uploadSessionId: initialized.uploadSessionId,
+          }),
+        )
+      ).status,
+    ).toBe(409);
+  });
+
+  it("retains ABORTING state when provider cleanup fails and retries safely", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "abort-retry.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    const initialized = await initializedResponse.json();
+    storage.failAbortMultipart = true;
+    const failed = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(failed.status).toBe(503);
+    const pending = await readSql<{ status: string }[]>`
+      SELECT status FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(pending[0]?.status).toBe("ABORTING");
+
+    storage.failAbortMultipart = false;
+    const retried = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(retried.status).toBe(200);
+    expect((await retried.json()).status).toBe("ABORTED");
   });
 
   it("validates handoff, claims on upload initialization and revokes on abort", async () => {
