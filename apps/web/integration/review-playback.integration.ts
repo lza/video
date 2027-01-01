@@ -1,0 +1,211 @@
+import { NextRequest } from "next/server";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { v7 as uuidv7 } from "uuid";
+import { writeSql } from "@video/db";
+import {
+  encryptSecret,
+  masterKeyRingFromEnvironment,
+} from "@video/shared/crypto";
+import { POST as createReviewSession } from "../src/app/api/assets/[id]/play-session/route";
+import { POST as consumeClearKey } from "../src/app/api/drm/clearkey/route";
+import { UnavailableStoragePort, type StoragePort } from "../src/server/storage-port";
+import { configureStoragePort } from "../src/server/storage-runtime";
+
+class ReviewStoragePort implements StoragePort {
+  readonly grants: {
+    bucketPurpose: "REVIEW";
+    assetId: string;
+    objectPrefix: string;
+    manifestObjectKey: string;
+    allowedActions: readonly ["GetObject"];
+    expiresInSeconds: 1800;
+  }[] = [];
+
+  async createMultipart(): Promise<{ uploadId: string }> {
+    throw new Error("Not used by review playback test");
+  }
+
+  async signUploadPart(): Promise<string> {
+    throw new Error("Not used by review playback test");
+  }
+
+  async listParts() {
+    throw new Error("Not used by review playback test");
+  }
+
+  async completeMultipart(): Promise<{ etag: string }> {
+    throw new Error("Not used by review playback test");
+  }
+
+  async abortMultipart(): Promise<void> {
+    throw new Error("Not used by review playback test");
+  }
+
+  async headObject() {
+    return { exists: false, byteSize: null, etag: null };
+  }
+
+  async createReviewDirectoryGrant(input: {
+    readonly bucketPurpose: "REVIEW";
+    readonly assetId: string;
+    readonly objectPrefix: string;
+    readonly manifestObjectKey: string;
+    readonly allowedActions: readonly ["GetObject"];
+    readonly expiresInSeconds: 1800;
+  }) {
+    this.grants.push(input);
+    return {
+      accessKeyId: "temporary-access-key",
+      secretAccessKey: "temporary-secret-key",
+      sessionToken: "temporary-session-token",
+      manifestUrl: "https://review.test/manifest.m3u8",
+      expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+    };
+  }
+
+  async signArchiveRead(): Promise<string> {
+    throw new Error("Not used by review playback test");
+  }
+
+  async health() {
+    return { healthy: true };
+  }
+}
+
+function post(url: string, body: unknown) {
+  return new NextRequest(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("WP-04 review content security", () => {
+  const storage = new ReviewStoragePort();
+  const previousEnvironment = {
+    currentVersion: process.env["MASTER_KEY_CURRENT_VERSION"],
+    keyV1: process.env["MASTER_KEY_V1"],
+    keyV2: process.env["MASTER_KEY_V2"],
+    keyV3: process.env["MASTER_KEY_V3"],
+  };
+  const masterKey = Buffer.alloc(32, 0x7a).toString("hex");
+  const keyRing = masterKeyRingFromEnvironment({
+    MASTER_KEY_CURRENT_VERSION: "v1",
+    MASTER_KEY_V1: masterKey,
+  });
+  const clearKey = Buffer.from("0123456789abcdef");
+  const encryptedClearKey = encryptSecret(clearKey, keyRing);
+
+  beforeAll(() => {
+    process.env["MASTER_KEY_CURRENT_VERSION"] = "v1";
+    process.env["MASTER_KEY_V1"] = masterKey;
+    delete process.env["MASTER_KEY_V2"];
+    delete process.env["MASTER_KEY_V3"];
+    configureStoragePort(storage);
+  });
+
+  afterAll(() => {
+    if (previousEnvironment.currentVersion === undefined) delete process.env["MASTER_KEY_CURRENT_VERSION"];
+    else process.env["MASTER_KEY_CURRENT_VERSION"] = previousEnvironment.currentVersion;
+    if (previousEnvironment.keyV1 === undefined) delete process.env["MASTER_KEY_V1"];
+    else process.env["MASTER_KEY_V1"] = previousEnvironment.keyV1;
+    if (previousEnvironment.keyV2 === undefined) delete process.env["MASTER_KEY_V2"];
+    else process.env["MASTER_KEY_V2"] = previousEnvironment.keyV2;
+    if (previousEnvironment.keyV3 === undefined) delete process.env["MASTER_KEY_V3"];
+    else process.env["MASTER_KEY_V3"] = previousEnvironment.keyV3;
+    configureStoragePort(new UnavailableStoragePort());
+  });
+
+  async function createReviewAsset() {
+    const assetId = uuidv7();
+    const requestId = uuidv7();
+    const resourceId = uuidv7();
+    const mappingId = uuidv7();
+    const planId = uuidv7();
+    const objectKey = `assets/${assetId}/enc/manifest.m3u8`;
+    await writeSql`
+      INSERT INTO media_assets
+        (id, client_request_id, original_filename, mime_type, byte_size, status)
+      VALUES
+        (${assetId}::uuid, ${requestId}::uuid, 'review.mp4', 'video/mp4', 1024, 'REVIEW_READY')
+    `;
+    await writeSql`
+      INSERT INTO logical_resources (id, asset_id, resource_type)
+      VALUES (${resourceId}::uuid, ${assetId}::uuid, 'VIDEO_MANIFEST')
+    `;
+    await writeSql`
+      INSERT INTO storage_mappings
+        (id, logical_resource_id, object_key, purpose, byte_size, sha256, validation, validated_at)
+      VALUES
+        (${mappingId}::uuid, ${resourceId}::uuid, ${objectKey}, 'REVIEW', 1024,
+         ${"a".repeat(64)}, 'VALID', now())
+    `;
+    await writeSql`
+      INSERT INTO packaging_plans
+        (id, asset_id, stage, input_track_ids, output_config)
+      VALUES
+        (${planId}::uuid, ${assetId}::uuid, 'P0', '[]'::jsonb,
+         ${JSON.stringify({ encryptedClearKey, keyId: "review-key-01" })}::jsonb)
+    `;
+    return assetId;
+  }
+
+  it("issues a read-only asset-prefix grant and consumes a one-time ClearKey ticket", async () => {
+    const assetId = await createReviewAsset();
+    const session = await createReviewSession(
+      post(`http://localhost/api/assets/${assetId}/play-session`, {}),
+    );
+    expect(session.status).toBe(200);
+    expect(session.headers.get("cache-control")).toContain("no-store");
+    const issued = await session.json();
+    expect(issued.manifestUrl).toBe("https://review.test/manifest.m3u8");
+    expect(issued.directoryGrant.expiresAt).toBeDefined();
+    expect(issued.playbackTicket).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(storage.grants[0]).toEqual({
+      bucketPurpose: "REVIEW",
+      assetId,
+      objectPrefix: `assets/${assetId}/enc/`,
+      manifestObjectKey: `assets/${assetId}/enc/manifest.m3u8`,
+      allowedActions: ["GetObject"],
+      expiresInSeconds: 1800,
+    });
+
+    const keyResponse = await consumeClearKey(
+      post("http://localhost/api/drm/clearkey", {
+        ticket: issued.playbackTicket,
+      }),
+    );
+    expect(keyResponse.status).toBe(200);
+    expect(keyResponse.headers.get("cache-control")).toContain("no-store");
+    const keyBody = await keyResponse.json();
+    expect(keyBody.keys[0]).toEqual({
+      kty: "oct",
+      kid: "review-key-01",
+      k: clearKey.toString("base64url"),
+    });
+
+    const replay = await consumeClearKey(
+      post("http://localhost/api/drm/clearkey", {
+        ticket: issued.playbackTicket,
+      }),
+    );
+    expect(replay.status).toBe(404);
+  });
+
+  it("rejects a ticket if the asset leaves REVIEW_READY before key delivery", async () => {
+    const assetId = await createReviewAsset();
+    const session = await createReviewSession(
+      post(`http://localhost/api/assets/${assetId}/play-session`, {}),
+    );
+    const issued = await session.json();
+    await writeSql`
+      UPDATE media_assets SET status = 'PUBLISHING' WHERE id = ${assetId}::uuid
+    `;
+    const response = await consumeClearKey(
+      post("http://localhost/api/drm/clearkey", {
+        ticket: issued.playbackTicket,
+      }),
+    );
+    expect(response.status).toBe(403);
+  });
+});
