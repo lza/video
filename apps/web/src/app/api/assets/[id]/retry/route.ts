@@ -1,7 +1,7 @@
 import { v7 as uuidv7 } from "uuid";
 import { NextResponse } from "next/server";
 import { writeSql } from "@video/db";
-import { ApiError, emptyBodySchema, withApiHandler } from "@/server/api";
+import { ApiError, emptyBodySchema, parseUuidPath, withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
 
