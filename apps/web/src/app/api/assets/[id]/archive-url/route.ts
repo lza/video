@@ -14,13 +14,14 @@ export const POST = withApiHandler(async (_request, context) => {
   const parsed = querySchema.safeParse(Object.fromEntries(context.url.searchParams.entries()));
   if (!parsed.success) throw new ApiError(400, "VALIDATION_ERROR", "trackId is required");
   const rows = await readSql<{ object_key: string; status: string }[]>\`
-    SELECT ta.object_key, a.status
+    SELECT sm.object_key, a.status
     FROM track_artifacts ta
+    JOIN storage_mappings sm ON sm.id = ta.archive_mapping_id
     JOIN media_assets a ON a.id = ta.asset_id
     WHERE ta.asset_id = ${assetId}::uuid
       AND ta.logical_track_id = ${parsed.data.trackId}::uuid
-      AND ta.archive_mapping_id IS NOT NULL
-      AND ta.validation = 'VALID'
+      AND sm.purpose = 'ARCHIVE'
+      AND sm.validation = 'VALID'
     LIMIT 1
   \`;
   const row = rows[0];

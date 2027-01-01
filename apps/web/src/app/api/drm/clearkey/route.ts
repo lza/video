@@ -51,8 +51,12 @@ export const POST = withApiHandler(async (_request, context) => {
     const ring = masterKeyRingFromEnvironment({
       MASTER_KEY_CURRENT_VERSION: currentVersion,
       MASTER_KEY_V1: keyV1,
-      MASTER_KEY_V2: process.env["MASTER_KEY_V2"],
-      MASTER_KEY_V3: process.env["MASTER_KEY_V3"],
+      ...(process.env["MASTER_KEY_V2"] === undefined
+        ? {}
+        : { MASTER_KEY_V2: process.env["MASTER_KEY_V2"] }),
+      ...(process.env["MASTER_KEY_V3"] === undefined
+        ? {}
+        : { MASTER_KEY_V3: process.env["MASTER_KEY_V3"] }),
     });
     clearKey = decryptSecret(plan.encrypted_clear_key, ring);
   } catch {

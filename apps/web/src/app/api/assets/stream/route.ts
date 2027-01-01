@@ -16,6 +16,12 @@ export const GET = withApiHandler(async (request: NextRequest) => {
   let cursor = lastEventId === null ? new Date(0) : new Date(lastEventId);
   if (Number.isNaN(cursor.getTime())) cursor = new Date(0);
 
+  let released = false;
+  const releaseConnection = () => {
+    if (released) return;
+    released = true;
+    activeConnections.set(client, Math.max(0, (activeConnections.get(client) ?? 1) - 1));
+  };
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const encoder = new TextEncoder();
@@ -25,7 +31,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
         if (closed) return;
         closed = true;
         clearInterval(timer);
-        activeConnections.set(client, Math.max(0, (activeConnections.get(client) ?? 1) - 1));
+        releaseConnection();
         try {
           controller.close();
         } catch {
@@ -74,7 +80,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
       void poll();
     },
     cancel() {
-      activeConnections.set(client, Math.max(0, (activeConnections.get(client) ?? 1) - 1));
+      releaseConnection();
     },
   });
   return new Response(stream, {

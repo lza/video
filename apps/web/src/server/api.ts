@@ -78,7 +78,7 @@ async function parseBody<TBody>(
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = raw.trim().length === 0 ? {} : JSON.parse(raw);
   } catch {
     throw new ApiError(400, "VALIDATION_ERROR", "Request body must be valid JSON");
   }

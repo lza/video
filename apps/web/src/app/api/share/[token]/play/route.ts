@@ -15,6 +15,8 @@ export const POST = withApiHandler(async (_request, context) => {
   } catch {
     throw new ApiError(404, "NOT_FOUND", "Share link not found");
   }
+  const cdnDomain = process.env["PUBLIC_CDN_DOMAIN"];
+  if (cdnDomain === undefined) throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Public CDN is not configured");
   const issued = issueOpaqueToken();
   const expiresAt = new Date(Date.now() + 30_000);
   const result = await writeSql.begin(async (tx) => {
@@ -56,8 +58,6 @@ export const POST = withApiHandler(async (_request, context) => {
     \`;
     return { assetId: link.asset_id, objectKey: manifest[0].object_key, viewCount: incremented[0]!.view_count };
   });
-  const cdnDomain = process.env["PUBLIC_CDN_DOMAIN"];
-  if (cdnDomain === undefined) throw new ApiError(503, "DEPENDENCY_UNAVAILABLE", "Public CDN is not configured");
   const manifestUrl = new URL(result.objectKey, cdnDomain.endsWith("/") ? cdnDomain : `${cdnDomain}/`).toString();
   return NextResponse.json({
     assetId: result.assetId,

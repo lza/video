@@ -15,11 +15,6 @@ export const POST = withApiHandler(async () => {
       WHERE expires_at <= now() AND status IN ('ACTIVE', 'REVOKED')
       RETURNING id
     \`;
-    await tx\`
-      UPDATE upload_sessions
-      SET status = 'EXPIRED', updated_at = now()
-      WHERE status = 'ACTIVE' AND expires_at <= now()
-    \`;
     const expired = await tx<{
       id: string;
       asset_id: string;
@@ -28,11 +23,19 @@ export const POST = withApiHandler(async () => {
     }[]>\`
       SELECT id, asset_id, object_key, provider_upload_id
       FROM upload_sessions
-      WHERE status IN ('EXPIRED', 'ABORTING')
+      WHERE (status = 'ACTIVE' AND expires_at <= now())
+         OR (status = 'ABORTING' AND updated_at <= now() - interval '2 minutes')
       ORDER BY expires_at
       LIMIT 100
       FOR UPDATE SKIP LOCKED
     \`;
+    if (expired.length > 0) {
+      const ids = expired.map((row) => row.id);
+      await tx\`
+        UPDATE upload_sessions SET status = 'ABORTING', updated_at = now()
+        WHERE id = ANY(${ids}::uuid[])
+      \`;
+    }
     return { playback: playback.length, handoff: handoff.length, expired };
   });
 
@@ -48,7 +51,7 @@ export const POST = withApiHandler(async () => {
       await writeSql.begin(async (tx) => {
         await tx\`
           UPDATE upload_sessions SET status = 'ABORTED', aborted_at = now(), updated_at = now()
-          WHERE id = ${session.id}::uuid AND status IN ('EXPIRED', 'ABORTING')
+          WHERE id = ${session.id}::uuid AND status = 'ABORTING'
         \`;
         await tx\`
           UPDATE media_assets SET status = 'ABORTED', updated_at = now()
