@@ -52,6 +52,12 @@ describe("shared API and worker contracts", () => {
       assetDtoSchema.safeParse({ ...asset, id: "not-a-uuid" }).success,
     ).toBe(false);
     expect(
+      assetDtoSchema.safeParse({
+        ...asset,
+        id: "550e8400-e29b-41d4-a716-446655440000",
+      }).success,
+    ).toBe(false);
+    expect(
       assetDtoSchema.safeParse({ ...asset, objectKey: "private/internal" })
         .success,
     ).toBe(false);
@@ -63,7 +69,9 @@ describe("shared API and worker contracts", () => {
   it("validates list pagination, asset list and count responses", () => {
     expect(assetListQuerySchema.parse({ limit: "20" }).limit).toBe(20);
     expect(assetListQuerySchema.parse({}).limit).toBeUndefined();
-    expect(assetListQuerySchema.safeParse({ cursor: "not/base64" }).success).toBe(false);
+    expect(
+      assetListQuerySchema.safeParse({ cursor: "not/base64" }).success,
+    ).toBe(false);
     expect(assetListQuerySchema.safeParse({ limit: "1000" }).success).toBe(
       false,
     );

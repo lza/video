@@ -5,12 +5,12 @@ export type LogSink = (line: string) => void;
 const sensitiveKeyPattern =
   /^(authorization|proxy-authorization|cookie|set-cookie|secret|.*secret.*|password|passwd|api.?key|.*api.?key.*|token|.*token.*|ticket|.*ticket.*|clear.?key|encrypted.?clear.?key|access.?key.?id|session.?key|private.?key)$/i;
 const signedQueryPattern =
-  /([?&](?:X-Amz-Signature|X-Amz-Security-Token|q-signature|token|signature)=)[^&#\s]*/gi;
+  /(^|[?&\\s])((?:X-Amz-Credential|X-Amz-Signature|X-Amz-Security-Token|q-signature|token|signature)=)[^&#\\s]*/gi;
 const bearerPattern = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
 
 export function redactString(value: string): string {
   return value
-    .replace(signedQueryPattern, "$1[REDACTED]")
+    .replace(signedQueryPattern, "$1$2[REDACTED]")
     .replace(bearerPattern, "***");
 }
 

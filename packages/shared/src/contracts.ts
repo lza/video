@@ -90,7 +90,10 @@ export const assetDtoSchema = z
   .strict();
 
 export const assetListQuerySchema = z.object({
-  cursor: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
+  cursor: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   status: assetStatusSchema.optional(),
   query: z.string().trim().max(256).optional(),

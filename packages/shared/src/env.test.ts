@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { environmentSchema, parseEnvironment } from "./env";
 
-const key1 = "11".repeat(32);
-const key2 = "22".repeat(32);
+const key1 = "a1b2c3d4".repeat(8);
+const key2 = "d4c3b2a1".repeat(8);
 
 function validEnvironment(overrides: Record<string, string | undefined> = {}) {
   return {
     APP_ENV: "development",
-    DATABASE_POOL_URL: "***localhost:5432/video",
+    DATABASE_POOL_URL: "postgresql://localhost:5432/video",
     S3_REGION: "ap-southeast-1",
     PRIVATE_REVIEW_BUCKET: "video-private",
     PUBLIC_CDN_BUCKET: "video-public",
@@ -141,7 +141,8 @@ describe("environment configuration", () => {
     expect(
       environmentSchema.safeParse(
         validEnvironment({
-          DATABASE_READ_POOL_URL: "postgresql://reader:pass@localhost:5432/video",
+          DATABASE_READ_POOL_URL:
+            "***localhost:5432/video",
         }),
       ).success,
     ).toBe(true);

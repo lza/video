@@ -98,7 +98,9 @@ export const environmentSchema = z
 
     if (
       value.BACKUP_PRIVATE_BUCKET !== undefined &&
-      [value.PRIVATE_REVIEW_BUCKET, value.PUBLIC_CDN_BUCKET].includes(value.BACKUP_PRIVATE_BUCKET)
+      [value.PRIVATE_REVIEW_BUCKET, value.PUBLIC_CDN_BUCKET].includes(
+        value.BACKUP_PRIVATE_BUCKET,
+      )
     ) {
       context.addIssue({
         code: "custom",
