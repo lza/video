@@ -389,13 +389,13 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 文档状态更新：最新 Shared CI run `53106082616`（head `594f1f0b90d01ee058faab8d14700e29bd43d6b5`）全部通过。上传 StoragePort 依赖失败及 ClearKey 密钥/票据异常分支测试均已进入该 run；Web PostgreSQL integration 26 tests 全部通过。
 
 
-- 基线 Shared CI run `53106289006`（head `6cc50184`）success。新增 share view counter、Worker chunk duplicate callback、Handoff token 单次 claim 的并发 PostgreSQL 断言；本轮并发扩展提交对应 Shared CI 待运行。SSE 连接上限与释放并发仍为剩余验收项。
+- 基线 Shared CI run `53106289006`（head `6cc50184`）success。新增 share view counter、Worker chunk duplicate callback、Handoff token 单次 claim 的并发 PostgreSQL 断言；本轮并发扩展提交对应 Shared CI run `53106954704` success。SSE 连接上限与释放并发仍为剩余验收项。
 
 
 - 最新并发验收：Shared CI run `53106954704` success，Web PostgreSQL integration 27 tests 全部通过。ShareLink view cap、Worker chunk duplicate callback、Handoff single-use claim 的并发事务结果均已验证。剩余并发事项集中为 SSE connection ceiling / disconnect cleanup；WP-04 仍开放，PR #17 仍 Draft。
 
 
-- SSE 生命周期修复：consumer cancel 不再仅递减 connection counter，而是执行完整 close，清除 poll interval、移除 request abort listener、阻止关闭后的 poll enqueue。新增同 IP cancel/reconnect 集成断言；300 并发连接上限压力测试仍待验收。基线 Shared CI run `53107124193` success，本轮提交 CI 待运行。
+- SSE 生命周期修复：consumer cancel 不再仅递减 connection counter，而是执行完整 close，清除 poll interval、移除 request abort listener、阻止关闭后的 poll enqueue。新增同 IP cancel/reconnect 集成断言；300 并发连接上限压力测试已由 Shared CI run `53107798643` 验收通过。
 
 
 - 历史 SSE 生命周期验收：Shared CI run `53107364497` success，Web PostgreSQL integration 28 tests 全部通过。consumer cancel 会清除轮询 interval、移除 abort listener 并幂等释放连接；同 IP 随后可重新建立 stream。
@@ -410,7 +410,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 最新 WP-04 Shared CI：run `53108243097`，head `d0d3ff00a4c58edb9facb7cca8d06880a296f43f`，结论 success。Web PostgreSQL integration 29 tests 全部通过；SSE 300 connection ceiling、overflow rejection、cancel/reconnect 已验证。
 
 
-- 基线 Shared CI run `53108243097`（head `d0d3ff00`）success。继续补齐 Assets cursor pagination success、Handoff EXPIRED、ShareLink expired / manifest missing、SSE Asset event stream 分支；当前测试扩展提交 Shared CI 待运行。
+- 基线 Shared CI run `53108243097`（head `d0d3ff00`）success。继续补齐 Assets cursor pagination success、Handoff EXPIRED、ShareLink expired / manifest missing、SSE Asset event stream 分支；当前测试扩展提交 Shared CI run `53109414586` 已全部通过。
 
 
 - 发现并修复 Asset pagination cursor 经 JS Date 转换丢失 PostgreSQL 微秒精度的问题：游标使用 `created_at::text` 原值编码并用于下一页 tuple comparison；SSE poll 的 cursor 参数显式转 ISO string。新增 microsecond same-millisecond pagination 与 SSE event-stream DB assertions；本轮 Shared CI 待运行。基线 run `53108243097` success。
@@ -419,7 +419,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 最新 WP-04 Shared CI：run `53109414586`，head `1e39edcf40828ab505da05aa754c94c4b6b534d1`，结论 success。Web PostgreSQL integration 30 tests 全部通过；Asset pagination cursor 保留微秒精度，SSE poll 的 Date 参数显式序列化，分页连续性与 SSE event delivery 已验证。
 
 
-- 基线 Shared CI run `53109609341` success。补充 malformed token、revoked share、upload status 400/404 分支的 PostgreSQL integration assertions；当前扩展提交 CI 待运行。
+- 基线 Shared CI run `53109609341` success。补充 malformed token、revoked share、upload status 400/404 分支的 PostgreSQL integration assertions；当前扩展提交 CI run `53110256031` 已全部通过。
 
 
-- 最新 WP-04 Shared CI：run `53110256031`，head `0adfe6fa24b5bc7a31751ee1e392edbc0ca4e0d7`，结论 success。Web PostgreSQL integration 30 tests 全部通过；malformed Handoff/Share token、revoked ShareLink、Upload status invalid/missing session 均有 HTTP + DB assertions。format、lint、typecheck、Drizzle baseline/migrations、所有测试、coverage、security audit、license 与 Next build 全部通过。
+- 最新 WP-04 Shared CI：run `53110483205`，head `50c9f8f1a833a77adcfcfb08d286be144d153d5d`，结论 success。Web PostgreSQL integration 30 tests 全部通过；malformed Handoff/Share token、revoked ShareLink、Upload status invalid/missing session 均有 HTTP + DB assertions。format、lint、typecheck、Drizzle baseline/migrations、所有测试、coverage、security audit、license 与 Next build 全部通过。
+
+
+- 最新治理文档提交 Shared CI run `53110483205` success；Web PostgreSQL integration 30 tests 全部通过。23 个 API Route Handler 均有直接集成测试入口，但完整 DB branch 100% 仍未验收，不将 endpoint import coverage 等同于 branch coverage。

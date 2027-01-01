@@ -1088,7 +1088,7 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 - 历史 Shared CI run `53107364497`（head `6febb2367fe366692543ad00bdf25d7f8730f41c`）全部通过。Web PostgreSQL integration 28 tests 全部通过（control-plane 15、uploads 5、review-playback 5、outbox 3）。SSE consumer cancel 已执行 interval/abort-listener/connection counter 完整清理。
 
 
-- 基线 Shared CI run `53107590437`（head `d63bb07103ce0109b826049f6945c5a82e39d499`）全部通过，Web integration 28 tests。新增 300 个同 IP SSE 连接的 ceiling / 301st 429 / cancel 后 slot reuse 压力测试；该扩展对应 CI 待运行。
+- 基线 Shared CI run `53107590437`（head `d63bb07103ce0109b826049f6945c5a82e39d499`）全部通过，Web integration 28 tests。新增 300 个同 IP SSE 连接的 ceiling / 301st 429 / cancel 后 slot reuse 压力测试；对应 run `53107798643` 已通过。
 
 
 - 最新 Shared CI run `53107798643`（head `4f2d10a963698bfc971eade64a02578cf8436fdf`）全部通过。Web PostgreSQL integration 29 tests 全部通过；SSE 300 个同 IP stream 均成功，第 301 个返回 429，全部 cancel 后可重新连接，验证 connection ceiling 和 slot release。
@@ -1110,3 +1110,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 最新 Shared CI run `53110256031`（head `0adfe6fa24b5bc7a31751ee1e392edbc0ca4e0d7`）全部通过。Web PostgreSQL integration 30 tests 全部通过；新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid/missing session 分支已通过。所有质量门禁、审计、许可检查及 Next build 全绿。
+
+
+- 最新文档提交 Shared CI run `53110483205`（head `50c9f8f1a833a77adcfcfb08d286be144d153d5d`）全部通过。当前 23 个 API Route Handler 均有直接集成测试入口；Web PostgreSQL integration 30 tests 全部通过。该结果不等于全部 DB branch 100% 已验收，剩余差距仍按 GAP-019 明确追踪。
