@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z, type ZodType } from "zod";
 import { safeLogger } from "@video/shared/logger";
+import { uuidSchema } from "@video/shared";
 import {
   childTraceParent,
   createTraceParent,
@@ -106,12 +107,7 @@ function rateLimit(
   }
   if (rateBuckets.size > 10_000) {
     for (const [key, bucket] of rateBuckets) {
-      const window = windows.find(
-        (candidate) => key.endsWith(`:${candidate.limit}:${candidate.windowMs}`),
-      );
-      if (
-        bucket.timestamps.every((timestamp) => now - timestamp >= 60_000)
-      ) {
+      if (bucket.timestamps.every((timestamp) => now - timestamp >= 60_000)) {
         rateBuckets.delete(key);
       }
     }
@@ -299,6 +295,14 @@ export function withApiHandler<TBody = undefined>(
       });
     }
   };
+}
+
+export function parseUuidPath(value: string | undefined, field = "id"): string {
+  const parsed = uuidSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new ApiError(400, "VALIDATION_ERROR", `Invalid ${field}`);
+  }
+  return parsed.data;
 }
 
 export const emptyBodySchema = z.object({}).strict();
