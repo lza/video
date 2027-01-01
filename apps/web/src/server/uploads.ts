@@ -181,6 +181,9 @@ export async function initializeUpload(
       `;
     });
   } catch (error) {
+    safeLogger.error("upload.initialize.persistence_failed", {
+      error: error instanceof Error ? error : new Error("Unknown error"),
+    });
     try {
       await storagePort.abortMultipart({
         bucketPurpose: "SOURCE",

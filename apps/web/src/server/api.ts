@@ -264,7 +264,7 @@ export function withApiHandler<TBody = undefined>(
       if (!(error instanceof ApiError)) {
         safeLogger.error("api.unhandled", {
           requestId,
-          errorName: error instanceof Error ? error.name : "UnknownError",
+          error: error instanceof Error ? error : new Error("Unknown error"),
         });
       }
       const response = NextResponse.json(

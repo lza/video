@@ -2,6 +2,7 @@ import { v7 as uuidv7 } from "uuid";
 import { NextResponse } from "next/server";
 import { writeSql } from "@video/db";
 import { z } from "zod";
+import { safeLogger } from "@video/shared/logger";
 import { ApiError, withApiHandler } from "@/server/api";
 import { issueOpaqueToken } from "@/server/tokens";
 
@@ -19,7 +20,10 @@ export const POST = withApiHandler(
       INSERT INTO mobile_handoff_tickets (id, token_digest, status, expires_at)
       VALUES (${id}::uuid, ${issued.digest}, 'ACTIVE', ${expiresAt})
     `;
-    } catch {
+    } catch (error) {
+      safeLogger.error("handoff.create.persistence_failed", {
+        error: error instanceof Error ? error : new Error("Unknown error"),
+      });
       throw new ApiError(
         503,
         "DEPENDENCY_UNAVAILABLE",
