@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 const migrationDirectory = new URL("../packages/db/drizzle/", import.meta.url);
-const journal = JSON.parse(await readFile(new URL("_journal.json", migrationDirectory), "utf8"));
+const journal = JSON.parse(await readFile(new URL("meta/_journal.json", migrationDirectory), "utf8"));
 const entries = journal.entries.filter((entry) => entry.tag.startsWith("0000_"));
 if (entries.length !== 1) throw new Error(`Expected exactly one baseline migration, found ${entries.length}`);
 const migrationPath = join(migrationDirectory.pathname, `${entries[0].tag}.sql`);
