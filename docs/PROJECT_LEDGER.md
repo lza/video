@@ -514,3 +514,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added a PostgreSQL assertion for pending Outbox work whose `next_attempt_at` is still in the future: claim returns an empty list and the event remains `PENDING` with `attempts = 0`.
 - Shared CI run `53121726608` for head `6f9f7afb2c8429204f9b29dc64c882272423bfc9` passed all quality gates. Web PostgreSQL/API integration reached 38 passing tests across 6 files: control-plane 17, uploads 6, review-playback 5, outbox 8, system-health DB failure 1, SSE polling DB failure 1.
 - Outbox branch evidence now includes empty/not-yet-due claim, expired lease reclaim, stale token fencing, dispatch success/failure/backoff, lease loss, and terminal exhaustion. GAP-019 remains open; no claim of exhaustive DB branch coverage. PR #17 remains Open / Draft.
+
+
+## WP-04 Outbox advisory-lock contention — 2027-01-01
+
+- Added a PostgreSQL integration branch for Outbox claim advisory-lock contention: when another transaction holds the claim lock, the competing claim path returns without blocking or claiming the same work.
+- Shared CI run `53121994795` for head `2c559c03cf85c19fd408239893ed01865d4a73db` passed all quality gates. Web PostgreSQL/API integration now has 39 passing tests across 6 files: control-plane 17, uploads 6, review-playback 5, outbox 9, system-health DB failure 1, SSE polling DB failure 1.
+- Outbox claim evidence now includes not-yet-due work, advisory-lock contention, expired lease reclaim, stale token fencing, dispatch success/failure/backoff, lease loss, and terminal exhaustion. GAP-019 remains open; PR #17 remains Open / Draft.
