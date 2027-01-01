@@ -1071,3 +1071,6 @@ WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务�
 
 
 - 最新完整 Shared CI run `53105850979`（head `3f024c11a072975bc8cd01def03c2197ccfcaee0`）全部通过。Web PostgreSQL integration 共 26 tests：control-plane 14、uploads 4、review-playback 5、outbox 3。覆盖上传 provider 创建/签名/列举/检查/完成/中止失败与恢复，以及 ClearKey malformed/unknown ticket、missing plan/keyring、invalid ciphertext、wrong key length。
+
+
+- 最新 Shared CI run `53106082616`（head `594f1f0b90d01ee058faab8d14700e29bd43d6b5`）全部通过。该 run 包含前述 26 项 Web PostgreSQL integration tests，并验证 upload provider failure 503 映射及失败后状态可恢复；format、lint、typecheck、Drizzle baseline、DB tests、coverage、audit、license 与 Next build 全绿。

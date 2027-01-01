@@ -378,9 +378,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - 上传依赖错误语义加固：StoragePort signUploadPart、listParts、headObject、completeMultipart 异常映射为 503 `DEPENDENCY_UNAVAILABLE`；PostgreSQL 状态仍保留可恢复的 COMPLETING/ABORTING，以便后续幂等重试。
-- 新增 upload provider failure + retry、ClearKey invalid ticket / missing plan / missing keyring / invalid ciphertext / invalid key-size 的 DB-backed integration assertions。最新 Shared CI run `53105850979`（head `3f024c11`）已 success；Web PostgreSQL integration 26 tests 全部通过。
+- 新增 upload provider failure + retry、ClearKey invalid ticket / missing plan / missing keyring / invalid ciphertext / invalid key-size 的 DB-backed integration assertions。最新 Shared CI run `53106082616`（head `594f1f0b`）已 success；Web PostgreSQL integration 26 tests 全部通过。
 
 
 - 最新分支验收记录：Shared CI run `53105850979`，head `3f024c11a072975bc8cd01def03c2197ccfcaee0`，结论 success。Web PostgreSQL integration 26 tests 全部通过。
 - 上传 StoragePort 的 sign/list/head/complete provider 异常均映射为 503 `DEPENDENCY_UNAVAILABLE`；测试验证失败时状态保留为可恢复 COMPLETING/ABORTING，重试后完成或清理。
 - ClearKey 集成测试覆盖 malformed/unknown ticket、missing P0 plan、missing Master Key Ring version、invalid ciphertext、非 16-byte clear key。尚未完成的工作仍包括 SSE 并发限制、上传更多 provider/并发竞态和所有 DB branch 100% 验收；PR #17 保持 Draft。
+
+
+- 文档状态更新：最新 Shared CI run `53106082616`（head `594f1f0b90d01ee058faab8d14700e29bd43d6b5`）全部通过。上传 StoragePort 依赖失败及 ClearKey 密钥/票据异常分支测试均已进入该 run；Web PostgreSQL integration 26 tests 全部通过。
