@@ -169,9 +169,7 @@ describe("WP-04 review content security", () => {
         post(`http://localhost/api/assets/${assetId}/play-session`, {}),
       );
       expect(response.status).toBe(503);
-      expect((await response.json()).error.code).toBe(
-        "DEPENDENCY_UNAVAILABLE",
-      );
+      expect((await response.json()).error.code).toBe("DEPENDENCY_UNAVAILABLE");
     } finally {
       storage.failGrant = false;
     }
