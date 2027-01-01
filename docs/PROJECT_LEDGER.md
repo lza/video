@@ -463,3 +463,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - stale `COMPLETING` UploadSession 的对象缺失、HEAD 依赖失败、对象大小不匹配、对象存在且完整四种路径已在 Shared CI run `53118736558` 通过；完成路径断言 Session=`COMPLETED`、Asset=`TRANSCODING` 且 START_MASTER Outbox event 数量为 1。该 run Web PostgreSQL integration 31 tests 全绿，control-plane 17 / uploads 6 / review-playback 5 / outbox 3。
 - 健康探针正常/缓存/降级/StoragePort health throw 由 Shared CI run `53118011274` 全绿验证。
 - 本轮继续补充 Outbox 过期 PROCESSING lease 回收、attempts 递增、新 lease token 与旧 token fencing 的数据库集成断言；本提交的 CI 尚待核验。GAP-019 仍开放，不能据此宣称全部 DB branch 100%。
+
+
+## WP-04 CI and SSE query-failure branch — 2027-01-01
+
+- Sweeper stale `COMPLETING` reconciliation now covers object absent (no completion and no failure), HEAD dependency exception (failure counter increments while state remains `COMPLETING`), size mismatch (no false completion), and matching object (session completes and Asset advances to `TRANSCODING`). The absent-object case was added in commit `1f85e86`.
+- Shared CI run `53118913912` for head `6e3d12183d24920290d86f3a11b187f31943d298` passed all quality gates, including format, lint, typecheck, Drizzle baseline/migration checks, PostgreSQL integration, Web integration (31 tests: control-plane 17, uploads 6, review-playback 5, outbox 3), unit coverage, security audit, license inventory, and Next build.
+- Next source-audit item: exercise the SSE polling query failure path. Because intentionally breaking the shared PostgreSQL service or mutating shared table permissions would create cross-test interference, this failure is isolated with a per-file mocked database read boundary while asserting the emitted SSE dependency error event and stream cleanup.
+- GAP-019 remains open; the route and branch inventory is incremental evidence only and does not claim complete DB-branch 100% coverage. PR #17 remains Open / Draft.
