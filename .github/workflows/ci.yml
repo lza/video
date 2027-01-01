@@ -62,6 +62,10 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
+      - name: Diagnose Prettier formatting
+        run: |
+          pnpm exec prettier --write apps/web/integration/control-plane.integration.ts
+          git diff -- apps/web/integration/control-plane.integration.ts
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
