@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 export const GET = withApiHandler(async (_request, context) => {
   const token = context.url.pathname.split("/").at(-2);
-  if (token === undefined) throw new ApiError(400, "VALIDATION_ERROR", "Missing handoff token");
+  if (token === undefined)
+    throw new ApiError(400, "VALIDATION_ERROR", "Missing handoff token");
   let digest: string;
   try {
     digest = digestOpaqueToken(token);
@@ -21,13 +22,23 @@ export const GET = withApiHandler(async (_request, context) => {
     LIMIT 1
   `;
   const ticket = rows[0];
-  if (ticket === undefined || ticket.status !== "ACTIVE" || ticket.expires_at <= new Date()) {
+  if (
+    ticket === undefined ||
+    ticket.status !== "ACTIVE" ||
+    ticket.expires_at <= new Date()
+  ) {
     throw new ApiError(404, "NOT_FOUND", "Handoff ticket is unavailable");
   }
-  return NextResponse.json({
-    valid: true,
-    expiresAt: ticket.expires_at.toISOString(),
-  }, {
-    headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-  });
+  return NextResponse.json(
+    {
+      valid: true,
+      expiresAt: ticket.expires_at.toISOString(),
+    },
+    {
+      headers: {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      },
+    },
+  );
 });
