@@ -2,20 +2,24 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { v7 as uuidv7 } from "uuid";
 import { readSql, writeSql } from "@video/db";
-import { POST as archiveUrl } from "../src/app/api/assets/[id]/archive-url/route";
+import { POST as archiveUrl } from
+  "../src/app/api/assets/[id]/archive-url/route";
 import { POST as publishAsset } from "../src/app/api/assets/[id]/publish/route";
 import { POST as retryAsset } from "../src/app/api/assets/[id]/retry/route";
-import { POST as createShareLink } from "../src/app/api/assets/[id]/share/route";
+import { POST as createShareLink } from
+  "../src/app/api/assets/[id]/share/route";
 import { GET as assetCounts } from "../src/app/api/assets/counts/route";
 import { GET as listAssets } from "../src/app/api/assets/route";
 import { GET as assetStream } from "../src/app/api/assets/stream/route";
 import { POST as runSweeper } from "../src/app/api/cron/sweeper/route";
-import { GET as handoffStatus } from "../src/app/api/handoff/[token]/status/route";
+import { GET as handoffStatus } from
+  "../src/app/api/handoff/[token]/status/route";
 import { GET as healthPing } from "../src/app/api/health/ping/route";
 import { POST as playShare } from "../src/app/api/share/[token]/play/route";
 import { GET as systemHealth } from "../src/app/api/system/health/route";
 import { POST as submitQoe } from "../src/app/api/telemetry/qoe/route";
-import { POST as chunkComplete } from "../src/app/api/worker/chunk-complete/route";
+import { POST as chunkComplete } from
+  "../src/app/api/worker/chunk-complete/route";
 import { POST as createHandoff } from "../src/app/api/handoff/create/route";
 import {
   UnavailableStoragePort,
@@ -25,7 +29,9 @@ import { configureStoragePort } from "../src/server/storage-runtime";
 import { digestOpaqueToken } from "../src/server/tokens";
 
 if (process.env["DATABASE_POOL_URL"] === undefined) {
-  throw new Error("DATABASE_POOL_URL is required for web API integration tests");
+  throw new Error(
+    "DATABASE_POOL_URL is required for web API integration tests",
+  );
 }
 
 class ControlPlaneStoragePort implements StoragePort {
@@ -57,7 +63,10 @@ class ControlPlaneStoragePort implements StoragePort {
   }
   async signArchiveRead(input: Parameters<StoragePort["signArchiveRead"]>[0]) {
     this.archiveKeys.push(input.objectKey);
-    return `https://archive.test/${encodeURIComponent(input.objectKey)}?expires=${input.expiresInSeconds}`;
+    return (
+      `https://archive.test/${encodeURIComponent(input.objectKey)}` +
+      `?expires=${input.expiresInSeconds}`
+    );
   }
   async health() {
     return { healthy: true };
@@ -112,7 +121,7 @@ describe("WP-04 remaining control-plane routes", () => {
     else process.env["PUBLIC_CDN_DOMAIN"] = previousCdn;
   });
 
-  it("serves the liveness probe without a body or dependency access", async () => {
+  it("serves the liveness probe without a body or dependencies", async () => {
     const response = await healthPing(
       new NextRequest("http://localhost/api/health/ping"),
     );
@@ -121,7 +130,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("lists safe Asset projections and returns grouped counts from PostgreSQL", async () => {
+  it("lists safe Asset projections and returns grouped counts", async () => {
     const uploading = await createAsset("UPLOADING");
     await createAsset("FAILED");
     const listed = await listAssets(
@@ -146,7 +155,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(counts.FAILED).toBeGreaterThanOrEqual(1);
   });
 
-  it("streams asset events and releases the client connection on abort", async () => {
+  it("streams asset events and releases the connection on abort", async () => {
     await createAsset("TRANSCODING");
     const controller = new AbortController();
     const response = await assetStream(
@@ -164,7 +173,7 @@ describe("WP-04 remaining control-plane routes", () => {
     await reader!.cancel();
   });
 
-  it("signs only a validated archive mapping and rejects a missing track", async () => {
+  it("signs only a validated archive mapping and rejects missing tracks", async () => {
     const assetId = await createAsset("REVIEW_READY");
     const logicalTrackId = uuidv7();
     await writeSql`
@@ -198,7 +207,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(missing.status).toBe(404);
   });
 
-  it("publishes only REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
+  it("publishes REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
     const assetId = await createAsset("REVIEW_READY");
     const response = await publishAsset(
       post(`http://localhost/api/assets/${assetId}/publish`),
@@ -212,15 +221,19 @@ describe("WP-04 remaining control-plane routes", () => {
       SELECT event_type FROM outbox_events WHERE aggregate_id = ${assetId}::uuid
     `;
     expect(state[0]?.status).toBe("PUBLISHING");
-    expect(events.map((event) => event.event_type)).toEqual(["START_PUBLISHER"]);
+    expect(events.map((event) => event.event_type)).toEqual([
+      "START_PUBLISHER",
+    ]);
     expect(
       (
-        await publishAsset(post(`http://localhost/api/assets/${assetId}/publish`))
+        await publishAsset(
+          post(`http://localhost/api/assets/${assetId}/publish`),
+        )
       ).status,
     ).toBe(409);
   });
 
-  it("retries only FAILED Assets with an existing source and writes START_MASTER", async () => {
+  it("retries FAILED Assets with a source and writes START_MASTER", async () => {
     const assetId = await createAsset("FAILED");
     await writeSql`
       INSERT INTO source_resources
@@ -247,7 +260,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(events[0]?.payload["rawExtension"]).toBe(".mp4");
   });
 
-  it("creates share links only for PUBLISHED Assets and atomically consumes a view against PUBLIC", async () => {
+  it("creates share links only for PUBLISHED Assets and consumes one view", async () => {
     const assetId = await createAsset("PUBLISHED");
     const { objectKey } = await createManifest(assetId, "PUBLIC");
     process.env["PUBLIC_CDN_DOMAIN"] = "https://cdn.example.test/";
@@ -306,7 +319,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(status).not.toHaveProperty("tokenDigest");
   });
 
-  it("reports deep health based on PostgreSQL and the injected StoragePort", async () => {
+  it("reports deep health from PostgreSQL and the injected StoragePort", async () => {
     const response = await systemHealth(
       new NextRequest("http://localhost/api/system/health"),
     );
@@ -333,7 +346,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(state[0]?.status).toBe("REVIEW_READY");
   });
 
-  it("completes Worker chunks idempotently and emits START_PACKAGER only after all chunks", async () => {
+  it("completes Worker chunks idempotently before emitting START_PACKAGER", async () => {
     const assetId = await createAsset("TRANSCODING");
     const jobId = uuidv7();
     const segmentIds = [uuidv7(), uuidv7()];
@@ -370,10 +383,13 @@ describe("WP-04 remaining control-plane routes", () => {
     const segments = await readSql<{ status: string }[]>`
       SELECT status FROM segments WHERE job_id = ${jobId}::uuid ORDER BY segment_index
     `;
-    expect(segments.map((row) => row.status)).toEqual(["SUCCEEDED", "SUCCEEDED"]);
+    expect(segments.map((row) => row.status)).toEqual([
+      "SUCCEEDED",
+      "SUCCEEDED",
+    ]);
   });
 
-  it("runs the Sweeper and reports deferred dispatch when the Worker adapter is absent", async () => {
+  it("runs the Sweeper and defers dispatch without a Worker adapter", async () => {
     const response = await runSweeper(
       post("http://localhost/api/cron/sweeper"),
     );

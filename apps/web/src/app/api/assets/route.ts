@@ -74,11 +74,20 @@ export const GET = withApiHandler(
            duration_ms, progress_percent, failure_stage, created_at,
            updated_at, published_at
     FROM media_assets
-    WHERE (${parsed.data.status ?? null}::asset_status IS NULL OR status = ${parsed.data.status ?? null}::asset_status)
-      AND (${parsed.data.query ?? null}::text IS NULL OR original_filename ILIKE '%' || ${parsed.data.query ?? null} || '%')
+    WHERE (
+      ${parsed.data.status ?? null}::asset_status IS NULL OR
+      status = ${parsed.data.status ?? null}::asset_status
+    )
+      AND (
+        ${parsed.data.query ?? null}::text IS NULL OR
+        original_filename ILIKE '%' || ${parsed.data.query ?? null} || '%'
+      )
       AND (
         ${cursor?.createdAt ?? null}::timestamptz IS NULL OR
-        (created_at, id) < (${cursor?.createdAt ?? null}::timestamptz, ${cursor?.id ?? null}::uuid)
+        (created_at, id) < (
+          ${cursor?.createdAt ?? null}::timestamptz,
+          ${cursor?.id ?? null}::uuid
+        )
       )
     ORDER BY created_at DESC, id DESC
     LIMIT ${limit + 1}
@@ -96,7 +105,8 @@ export const GET = withApiHandler(
       failureStage: row.failure_stage,
       createdAt: timestampToIso(row.created_at),
       updatedAt: timestampToIso(row.updated_at),
-      publishedAt: row.published_at === null ? null : timestampToIso(row.published_at),
+      publishedAt:
+        row.published_at === null ? null : timestampToIso(row.published_at),
       videoTracks: [],
       audioTracks: [],
       subtitleTracks: [],

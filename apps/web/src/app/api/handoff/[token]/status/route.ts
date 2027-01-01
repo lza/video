@@ -8,7 +8,8 @@ function timestampToIso(value: Date | string): string {
 }
 
 function timestampHasPassed(value: Date | string): boolean {
-  return (value instanceof Date ? value.getTime() : Date.parse(value)) <= Date.now();
+  const timestamp = value instanceof Date ? value.getTime() : Date.parse(value);
+  return timestamp <= Date.now();
 }
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,11 @@ export const GET = withApiHandler(
       throw new ApiError(404, "NOT_FOUND", "Handoff ticket not found");
     }
     const rows = await readSql<
-      { status: string; claimed_asset_id: string | null; expires_at: Date | string }[]
+      {
+        status: string;
+        claimed_asset_id: string | null;
+        expires_at: Date | string;
+      }[]
     >`
     SELECT status, claimed_asset_id, expires_at
     FROM mobile_handoff_tickets

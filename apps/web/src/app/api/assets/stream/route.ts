@@ -68,7 +68,10 @@ export const GET = withApiHandler(
             LIMIT 500
           `;
             for (const row of rows) {
-              cursor = row.updated_at instanceof Date ? row.updated_at : new Date(row.updated_at);
+              cursor =
+                row.updated_at instanceof Date
+                  ? row.updated_at
+                  : new Date(row.updated_at);
               controller.enqueue(
                 encoder.encode(
                   `id: ${timestampToIso(row.updated_at)}\nevent: asset\ndata: ${JSON.stringify(
