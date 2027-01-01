@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readSql } from "@video/db";
-import { assetListQuerySchema } from "@video/shared";
+import { assetListQuerySchema, uuidSchema } from "@video/shared";
 import { ApiError, withApiHandler } from "@/server/api";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,8 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } {
       !("createdAt" in value) ||
       !("id" in value) ||
       typeof value.createdAt !== "string" ||
-      typeof value.id !== "string"
+      typeof value.id !== "string" ||
+      !uuidSchema.safeParse(value.id).success
     ) {
       throw new Error("invalid cursor");
     }
