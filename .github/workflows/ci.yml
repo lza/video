@@ -43,13 +43,13 @@ jobs:
       DATABASE_READ_POOL_URL: postgresql://postgres:postgres@postgres:5432/video_test
       DATABASE_MIGRATION_URL: postgresql://postgres:postgres@postgres:5432/video_test
     steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Install Git for migration drift verification
         run: |
           apt-get update
           apt-get install --yes --no-install-recommends git
           rm -rf /var/lib/apt/lists/*
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Install pinned pnpm
         run: npm install --global --allow-scripts=pnpm pnpm@12.31.0
       - name: Verify runtime versions
@@ -60,6 +60,8 @@ jobs:
         run: pnpm install --no-frozen-lockfile --strict-peer-dependencies
       - name: Generate Drizzle baseline and custom kernel DDL
         run: pnpm db:generate
+      - name: Format generated baseline and workspace sources for temporary validation
+        run: pnpm exec prettier --write .
       - name: Upload lockfile and generated migration snapshot when bootstrap is needed
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
