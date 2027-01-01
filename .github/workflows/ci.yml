@@ -45,6 +45,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install Git for migration drift verification
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends git
+          rm -rf /var/lib/apt/lists/*
       - name: Install pinned pnpm
         run: npm install --global --allow-scripts=pnpm pnpm@12.31.0
       - name: Verify runtime versions

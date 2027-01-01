@@ -8,7 +8,6 @@ import {
   jsonb,
   pgEnum,
   pgTable,
-  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -457,33 +456,4 @@ export const outboxHistoryArchive = pgTable(
     archivedAt: createdAt("archived_at"),
   },
   (table) => [index("outbox_history_archive_aggregate_idx").on(table.aggregateId)],
-);
-
-// The identity registry is deliberately unpartitioned. The partitioned audit
-// table's composite key includes created_at; this table enforces global id uniqueness.
-export const assetAuditLogIdentity = pgTable("asset_audit_log_identity", {
-  id: uuid("id").primaryKey(),
-  registeredAt: createdAt("registered_at"),
-});
-
-export const assetAuditLogs = pgTable(
-  "asset_audit_logs",
-  {
-    id: uuid("id").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
-    assetId: uuid("asset_id").notNull(),
-    action: varchar("action", { length: 128 }).notNull(),
-    actorType: varchar("actor_type", { length: 32 }).notNull(),
-    actorId: uuid("actor_id"),
-    clientIpHash: varchar("client_ip_hash", { length: 64 }),
-    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
-    previousHash: varchar("previous_hash", { length: 64 }),
-    entryHash: varchar("entry_hash", { length: 64 }).notNull(),
-  },
-  (table) => [
-    primaryKey({ name: "asset_audit_logs_pk", columns: [table.id, table.createdAt] }),
-    index("asset_audit_logs_asset_created_idx").on(table.assetId, table.createdAt),
-  ],
 );
