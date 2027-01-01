@@ -129,9 +129,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - WP-00 的交付与合并已完成并关闭。WP-01 是下一工作包，但尚未启动；必须先完成 WP-01 文档先行设计，且建立正式 CI 门禁。不得把 WP-00 的纯文档例外扩展到代码/配置实现 PR。
 
 
-## WP-01 — Monorepo 工程基线与 CI 质量门禁（当前唯一开放工作包）
+## WP-01 — Monorepo 工程基线与 CI 质量门禁（历史执行记录）
 
-**状态：实现已合并，治理验收待完成。** WP-00 已关闭；WP-01 仍是当前唯一开放工作包。当前目标是建立可冻结安装、可严格检查、可自动测试和可构建的工程基线，不提前实现 WP-02 及后续业务能力。
+**历史状态快照：实现已合并，治理验收当时待完成。** 当时 WP-01 是唯一开放工作包；后续“WP-01 最终治理验收与关闭”记录已将其关闭。
 
 ### 已确认的运行时版本
 
@@ -170,7 +170,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 最新交付：PR #4（`feat/wp01-monorepo-ci`），当前 head `965f4b2792b216739c91d0c5e378c1c42f83ced9`；pnpm 12.31.0 生成的 `pnpm-lock.yaml` 已提交，Git blob SHA `282d8bcc65180533d4fe3b6ff7272ec4272080fe`，文件 94,824 bytes。
 
 
-## WP-01 PR #4 最新验收记录（2027-01-01）
+## WP-01 PR #4 早期验收记录（2027-01-01）
 
 - PR：[#4 feat(wp01): establish Node 26 monorepo and CI baseline](https://github.com/lza/video/pull/4)，状态 Open，未合并。
 - 当前 head：`965f4b2792b216739c91d0c5e378c1c42f83ced9`。
@@ -204,9 +204,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 临时分支 `bootstrap/wp01-lockfile` 是未合并的早期验证分支；不影响 WP-01 验收，后续可由仓库管理员清理。
 
 
-## WP-02 最新执行状态（2027-01-01）
+## WP-02 历史执行记录（2027-01-01）
 
-**当前唯一开放工作包：WP-02 — PostgreSQL 16 数据模型、Drizzle ORM / drizzle-zod 基线与迁移体系。** WP-01 已完成并关闭；WP-03 及后续工作包不得提前启动。
+**历史状态快照：当时 WP-02 是唯一开放工作包。** WP-02 后续已由 PR #7 合并并关闭；当前工作包状态以本文件末尾的“WP-02 / WP-03 / WP-04 状态纠偏”和最终验收记录为准。
 
 ### 已确认的数据库决策
 
