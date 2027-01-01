@@ -806,3 +806,6 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 
 - Shared CI run `53157274855` for the first completion-versus-abort race commit stopped at `Check formatting`; all later gates were skipped. The test assertion was reformatted to the repository's Prettier rules. The test remains pending a fresh current-head CI run.
+
+
+- Test hardening: the race assertion now checks the exact provider multipart upload associated with the tested UploadSession, avoiding contamination from completed uploads created by earlier cases in the shared in-memory StoragePort fixture.

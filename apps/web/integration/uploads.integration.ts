@@ -491,6 +491,14 @@ describe("WP-04 upload and handoff API integration", () => {
     );
     expect(initializedResponse.status).toBe(201);
     const initialized = await initializedResponse.json();
+    const providerRows = await readSql<{ provider_upload_id: string }>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const providerUploadId = providerRows[0]?.provider_upload_id;
+    if (providerUploadId === undefined) {
+      throw new Error("Expected provider upload ID to exist");
+    }
 
     let signalPartsListed!: () => void;
     let releaseCompletion!: () => void;

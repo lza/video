@@ -263,7 +263,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Shared CI run `53133877703` for head `b86aee8827d050c9209b742006f6cdf7b22d4161` passed all quality gates. Web PostgreSQL/API integration: 51/51 tests across 10 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 and statement/branch/function/line coverage all 100%. The three added PostgreSQL scenarios pass, including rollback and subsequent Sweeper recovery. GAP-019 remains open pending full source-to-test reconciliation.
 
 
-### WP-04 Upload completion / Manual Abort 并发竞态（2027-01-01，待 CI；首次 run `53157274855` 因 Prettier 格式检查失败，已修正格式并等待重跑）
+### WP-04 Upload completion / Manual Abort 并发竞态（2027-01-01，待 CI）
 
 - 在 completion 已取得 provider parts、尚未执行 ACTIVE → COMPLETING 条件更新的窗口暂停请求；Manual Abort 抢先提交 ABORTED 后，completion 必须返回 409，且不得执行 multipart completion 或产生 START_MASTER。
 - PostgreSQL 集成测试同时断言 UploadSession=ABORTED、Asset=ABORTED、Outbox START_MASTER=0。该用例当前仅为源码/测试增量，必须由当前提交 CI 通过后才可记为验收证据；GAP-019 仍开放。
