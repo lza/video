@@ -570,3 +570,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - 新增的 Handoff 创建持久化失败测试现已由上述 Shared CI 验证：HTTP 503、`DEPENDENCY_UNAVAILABLE`、动态 UUID requestId，且数据库写入调用一次。
 - 本轮未关闭 GAP-019：上传生命周期剩余重点仍是逐项核对 `finalizeCompletedUpload` 的并发更新未命中/已完成幂等路径，以及 Storage abort 成功后最终数据库事务失败的恢复边界。当前证据不等于全部 DB branch 100% 覆盖。
 - PR #17 仍 Open / Draft；不合并、不启动 WP-05；用户认证/授权/审计继续延期至未来 3A 系统接入。
+
+
+## WP-04 Upload initialization compensation boundary — verified 2027-01-01
+
+- Commit `879bb038f66fb1a73a26966bbf81fe45a714aa4a` adds an isolated Route Handler integration test for upload initialization persistence failure. It verifies that a provider multipart upload is aborted after the database transaction rejects, and that a second provider-abort failure does not replace the original persistence-failure response (HTTP 409 / CONFLICT).
+- The source comment in `apps/web/src/server/uploads.ts` now accurately states that no UploadSession exists for Sweeper discovery when the initial persistence transaction fails. The fallback is the bucket-level 24-hour incomplete-multipart lifecycle rule specified in `ARCHITECTURE.md`, not Sweeper session metadata.
+- Shared CI run `53127134049` for this head passed all quality gates. Web API/PostgreSQL integration: 43/43 tests across 9 files; Shared contracts: 48/48 tests; DB unit tests: 17/17; DB integration: 4/4; unit coverage statements/branches/functions/lines: 100%. Formatting, lint, typecheck, Drizzle baseline/history, empty PostgreSQL migration, vulnerability audit, license inventory and Next.js build all passed.
+- Scope boundary: the test isolates the database and StoragePort failure boundary; it does not prove the object-storage lifecycle rule is deployed. WP-05 must implement and verify the configured 24-hour `AbortIncompleteMultipartUpload` rule on the private storage bucket(s), including its prefix/scope and provider-specific behavior, before the fallback can be claimed operational.
+- GAP-019 remains open pending complete source-to-test database branch reconciliation. PR #17 remains Open / Draft; do not merge or start WP-05 until WP-04 acceptance is complete. API identity/authentication/authorization/audit remain deferred until future 3A integration.
