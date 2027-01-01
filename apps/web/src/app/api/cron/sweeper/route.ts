@@ -83,6 +83,17 @@ export const POST = withApiHandler(
           uploadId: session.provider_upload_id,
         });
         await writeSql.begin(async (tx) => {
+          const handoffTickets = await tx<{ id: string; status: string }[]>`
+            SELECT id, status FROM mobile_handoff_tickets
+            WHERE claimed_asset_id = ${session.asset_id}::uuid
+            FOR UPDATE
+          `;
+          if (
+            handoffTickets.length > 1 ||
+            handoffTickets.some((ticket) => ticket.status !== "CLAIMED")
+          ) {
+            throw new Error("Handoff ticket state changed during Sweeper cleanup");
+          }
           const finalizedSession = await tx<{ id: string }[]>`
             UPDATE upload_sessions
             SET status = 'ABORTED', aborted_at = now(), updated_at = now()
@@ -102,10 +113,16 @@ export const POST = withApiHandler(
           if (finalizedAsset.length !== 1) {
             throw new Error("Asset state changed during Sweeper cleanup");
           }
-          await tx`
-            UPDATE mobile_handoff_tickets SET status = 'REVOKED'
-            WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
-          `;
+          if (handoffTickets.length === 1) {
+            const revoked = await tx<{ id: string }[]>`
+              UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+              WHERE id = ${handoffTickets[0]!.id}::uuid AND status = 'CLAIMED'
+              RETURNING id
+            `;
+            if (revoked.length !== 1) {
+              throw new Error("Handoff ticket state changed during Sweeper cleanup");
+            }
+          }
         });
         aborted += 1;
       } catch {

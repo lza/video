@@ -717,6 +717,21 @@ export async function abortUpload(input: UploadAbortInput) {
   }
   try {
     await writeSql.begin(async (tx) => {
+      const handoffTickets = await tx<{ id: string; status: string }[]>`
+        SELECT id, status FROM mobile_handoff_tickets
+        WHERE claimed_asset_id = ${session.asset_id}::uuid
+        FOR UPDATE
+      `;
+      if (
+        handoffTickets.length > 1 ||
+        handoffTickets.some((ticket) => ticket.status !== "CLAIMED")
+      ) {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Handoff ticket state changed during upload abort",
+        );
+      }
       const finalizedSession = await tx<{ id: string }[]>`
         UPDATE upload_sessions
         SET status = 'ABORTED', aborted_at = now(), updated_at = now()
@@ -742,10 +757,20 @@ export async function abortUpload(input: UploadAbortInput) {
           "Asset state changed during upload abort",
         );
       }
-      await tx`
-        UPDATE mobile_handoff_tickets SET status = 'REVOKED'
-        WHERE claimed_asset_id = ${session.asset_id}::uuid AND status = 'CLAIMED'
-      `;
+      if (handoffTickets.length === 1) {
+        const revoked = await tx<{ id: string }[]>`
+          UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+          WHERE id = ${handoffTickets[0]!.id}::uuid AND status = 'CLAIMED'
+          RETURNING id
+        `;
+        if (revoked.length !== 1) {
+          throw new ApiError(
+            409,
+            "CONFLICT",
+            "Handoff ticket state changed during upload abort",
+          );
+        }
+      }
     });
   } catch (error) {
     if (error instanceof ApiError) throw error;

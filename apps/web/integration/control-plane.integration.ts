@@ -1210,6 +1210,83 @@ describe("WP-04 remaining control-plane routes", () => {
     });
   });
 
+  it("keeps expired upload ABORTING when its Handoff ticket is not CLAIMED", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "sweeper-handoff-conflict.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    await writeSql`
+      UPDATE upload_sessions SET expires_at = now() - interval '1 minute'
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    await writeSql`
+      UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+      WHERE id = ${handoff.ticketId}::uuid AND status = 'CLAIMED'
+    `;
+    const failed = await runSweeper(post('http://localhost/api/cron/sweeper'));
+    const failedBody = await failed.json();
+    expect(failedBody.cleanupFailed).toBe(1);
+    const retained = await readSql<{
+      session_status: string;
+      asset_status: string;
+      ticket_status: string;
+    }[]>`
+      SELECT s.status AS session_status, a.status AS asset_status, h.status AS ticket_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(retained[0]).toEqual({
+      session_status: "ABORTING",
+      asset_status: "UPLOADING",
+      ticket_status: "REVOKED",
+    });
+    await writeSql`
+      UPDATE mobile_handoff_tickets SET status = 'CLAIMED'
+      WHERE id = ${handoff.ticketId}::uuid AND status = 'REVOKED'
+    `;
+    await writeSql`
+      UPDATE upload_sessions SET updated_at = now() - interval '3 minutes'
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const recovered = await runSweeper(post('http://localhost/api/cron/sweeper'));
+    const recoveredBody = await recovered.json();
+    expect(recoveredBody.uploadsAborted).toBe(1);
+    expect(recoveredBody.cleanupFailed).toBe(0);
+    const completed = await readSql<{
+      session_status: string;
+      asset_status: string;
+      ticket_status: string;
+    }[]>`
+      SELECT s.status AS session_status, a.status AS asset_status, h.status AS ticket_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(completed[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+      ticket_status: "REVOKED",
+    });
+  });
   it("reconciles expired uploads and retries failed storage cleanup", async () => {
     const empty = await runSweeper(post("http://localhost/api/cron/sweeper"));
     expect(empty.status).toBe(200);
