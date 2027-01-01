@@ -220,6 +220,7 @@ async function loadActiveSession(uploadSessionId: string) {
       expected_byte_size: string;
       expected_part_count: number;
       expires_at: Date;
+      source_mime_type: string;
     }[]
   >`
     SELECT s.id, s.asset_id, s.source_resource_id, s.object_key, s.provider_upload_id,
@@ -384,6 +385,7 @@ export async function completeUpload(input: UploadCompleteInput) {
       provider_upload_id: string;
       status: string;
       expected_byte_size: string;
+      part_size_bytes: string;
       expected_part_count: number;
       expires_at: Date;
     }[]
