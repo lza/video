@@ -2837,4 +2837,187 @@ describe("WP-04 upload and handoff API integration", () => {
       `;
     }
   });
+
+  it("rejects missing or duplicate completion-bound Outbox events", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "completion-outbox-invariant.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const completed = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(completed.status).toBe(200);
+    const firstBody = await completed.json();
+    const originalEvents = await readSql<
+      { id: string; payload: Record<string, unknown>; created_at: Date }[]
+    >`
+      SELECT id, payload, created_at FROM outbox_events
+      WHERE aggregate_id = ${initialized.assetId}::uuid
+        AND event_type = 'START_MASTER'
+        AND created_at = (
+          SELECT completed_at FROM upload_sessions
+          WHERE id = ${initialized.uploadSessionId}::uuid
+        )
+    `;
+    expect(originalEvents).toHaveLength(1);
+    const originalEvent = originalEvents[0]!;
+    await writeSql`
+      DELETE FROM outbox_events WHERE id = ${originalEvent.id}::uuid
+    `;
+    const missingEvent = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(missingEvent.status).toBe(409);
+
+    await writeSql`
+      INSERT INTO outbox_events (id, aggregate_id, event_type, payload, created_at)
+      VALUES (
+        ${originalEvent.id}::uuid,
+        ${initialized.assetId}::uuid,
+        'START_MASTER',
+        ${JSON.stringify(originalEvent.payload)}::jsonb,
+        ${originalEvent.created_at}
+      )
+    `;
+    const restoredEvent = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(restoredEvent.status).toBe(200);
+    expect((await restoredEvent.json()).jobId).toBe(firstBody.jobId);
+
+    await writeSql`
+      INSERT INTO outbox_events (id, aggregate_id, event_type, payload, created_at)
+      VALUES (
+        ${uuidv7()}::uuid,
+        ${initialized.assetId}::uuid,
+        'START_MASTER',
+        ${JSON.stringify({
+          ...originalEvent.payload,
+          jobId: uuidv7(),
+        })}::jsonb,
+        ${originalEvent.created_at}
+      )
+    `;
+    const duplicateEvent = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(duplicateEvent.status).toBe(409);
+    const terminal = await readSql<
+      { session_status: string; asset_status: string; event_count: number }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER'
+           AND created_at = s.completed_at) AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(terminal[0]).toEqual({
+      session_status: "COMPLETED",
+      asset_status: "TRANSCODING",
+      event_count: 2,
+    });
+  });
+
+  it("rejects completion when multiple Handoff tickets reference the Asset", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "multiple-handoff-tickets.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const providerRows = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const providerUpload = storage.uploads.get(providerRows[0]!.provider_upload_id);
+    expect(providerUpload).toBeDefined();
+    providerUpload!.completed = true;
+
+    const duplicateTicketId = uuidv7();
+    await writeSql`
+      INSERT INTO mobile_handoff_tickets
+        (id, token_digest, status, claimed_asset_id, expires_at)
+      VALUES (
+        ${duplicateTicketId}::uuid,
+        ${uuidv7().replaceAll("-", "").repeat(2)},
+        'CLAIMED',
+        ${initialized.assetId}::uuid,
+        now() + interval '1 hour'
+      )
+    `;
+    const rejected = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(rejected.status).toBe(409);
+    const state = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        handoff_count: number;
+        claimed_count: number;
+        event_count: number;
+      }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        (SELECT count(*)::int FROM mobile_handoff_tickets
+         WHERE claimed_asset_id = a.id) AS handoff_count,
+        (SELECT count(*)::int FROM mobile_handoff_tickets
+         WHERE claimed_asset_id = a.id AND status = 'CLAIMED') AS claimed_count,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(state[0]).toEqual({
+      session_status: "COMPLETING",
+      asset_status: "UPLOADING",
+      handoff_count: 2,
+      claimed_count: 2,
+      event_count: 0,
+    });
+  });
 });
