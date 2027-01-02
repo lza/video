@@ -23,6 +23,8 @@ export const POST = withApiHandler(
     const rows = await readSql<{ object_key: string; status: string }[]>`
     SELECT sm.object_key, a.status
     FROM track_artifacts ta
+    JOIN logical_tracks lt
+      ON lt.id = ta.logical_track_id AND lt.asset_id = ta.asset_id
     JOIN storage_mappings sm ON sm.id = ta.archive_mapping_id
     JOIN media_assets a ON a.id = ta.asset_id
     WHERE ta.asset_id = ${assetId}::uuid
@@ -71,6 +73,8 @@ export const POST = withApiHandler(
       const currentMapping = await tx<{ id: string }[]>`
         SELECT sm.id
         FROM track_artifacts ta
+        JOIN logical_tracks lt
+          ON lt.id = ta.logical_track_id AND lt.asset_id = ta.asset_id
         JOIN storage_mappings sm ON sm.id = ta.archive_mapping_id
         WHERE ta.asset_id = ${assetId}::uuid
           AND ta.logical_track_id = ${parsed.data.trackId}::uuid
