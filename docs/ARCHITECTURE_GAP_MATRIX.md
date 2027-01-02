@@ -519,3 +519,12 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Asset list tests now cover malformed cursor payload, invalid UUID, invalid timestamp, invalid limit and unsupported status (400). Pagination fixtures share the same created_at to verify `(created_at, id)` tie-breaker without duplicate/missing rows. Counts assert all seven supported states.
 - Shared CI run `53295578022` passed on `d2a69a9c3ea3dcb3f4a2025e10b73a7fa1cca759`: Web API/upload integration 97/97; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the listed Asset list/count branches. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Health DB failure and Archive URL post-sign logical-reference disappearance — CI verified
+
+- Health DB-failure integration now mocks the read-only `readSql` probe and verifies the cached degraded 503 response.
+- Archive URL integration verifies that disappearance of `storage_mappings`, `logical_tracks`, or `track_artifacts` during external signing is rejected by the final transaction recheck (404; no URL returned).
+- The defensive `currentAsset`-missing branch is separately tested at the route transaction boundary with a mock result. The test preserves the `prevent_media_asset_delete()` invariant and does not disable the trigger.
+- Shared CI run `53306314810` passed on `1fed7a8ab86d909d051ff72a32f27f65828abc1f`: Web API/upload integration 101/101; unit 19/19; all configured coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only the enumerated cases. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real object-storage, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.

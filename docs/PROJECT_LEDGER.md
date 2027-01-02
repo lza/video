@@ -1091,3 +1091,13 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Asset counts response asserts all seven supported Asset status keys.
 - Shared CI run `53295578022` passed on source/test head `d2a69a9c3ea3dcb3f4a2025e10b73a7fa1cca759`: Web API/upload integration 97/97 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Health database failure and Archive URL post-sign reference disappearance — CI verified
+
+- Corrected the System Health DB-failure integration fixture to mock the read-only `readSql` probe rather than the obsolete `writeSql` path. The route continues to probe PostgreSQL read-only and returns a cached 503 degraded response when unavailable.
+- Added PostgreSQL API integration cases where the Archive mapping, logical Track, or TrackArtifact disappears during external signing. The final transaction recheck returns 404 and does not return the signed URL.
+- Added a focused route test for the defensive `currentAsset`-missing branch by mocking the final transaction result. This tests the fail-closed 404 branch without disabling or bypassing the database `prevent_media_asset_delete()` trigger. The production no-physical-delete invariant remains intact.
+- Root Vitest now resolves the web `@/` source alias so the route-level defensive test runs in the standard unit suite.
+- Shared CI run `53306314810` passed on source/test head `1fed7a8ab86d909d051ff72a32f27f65828abc1f`: Web API/upload PostgreSQL integration 101/101 across 11 files; unit tests 19/19; all four configured coverage metrics 100%; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security audit, production license inventory and Next.js build all passed.
+- This closes the listed Health and Archive reference-disappearance assertions only. GAP-019 remains open for the remaining route/branch/affected-row reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real object-storage provider acceptance, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
