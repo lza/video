@@ -489,3 +489,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Manual Abort now has an explicit PostgreSQL integration assertion for two CLAIMED Handoff logical references on one Asset. It returns 409 and retains UploadSession ABORTING / Asset UPLOADING / both Handoffs CLAIMED; after removal of the duplicate reference, retry commits ABORTED / ABORTED / REVOKED.
 - Shared CI run `53293525539` passed on `e2e1e76aa8b42419bc7c72ffa46afca409fa96c4`: Web API/upload integration 96/96; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the multiple-Handoff Manual Abort branch. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Sweeper multiple-Handoff guard — CI verified
+
+- Sweeper now has explicit PostgreSQL evidence for multiple CLAIMED Handoff logical references on one Asset: first run records cleanup failure and retains UploadSession ABORTING / Asset UPLOADING / both Handoffs CLAIMED; after removal of the duplicate and retry eligibility, it commits ABORTED / ABORTED / REVOKED.
+- Shared CI run `53293937316` passed on `ffd207e34cb40c3b4cbba03ce829128aed4b3dbf`: Web API/upload integration 97/97; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only the multiple-Handoff Sweeper branch. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
