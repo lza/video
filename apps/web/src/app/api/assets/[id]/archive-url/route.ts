@@ -82,7 +82,7 @@ export const POST = withApiHandler(
           AND sm.storage_purpose = 'ARCHIVE'
           AND sm.validation_status = 'VALID'
         LIMIT 1
-        FOR SHARE OF ta, sm
+        FOR SHARE OF ta, sm, lt
       `;
       if (currentMapping[0] === undefined)
         throw new ApiError(404, "NOT_FOUND", "Archive track not found");
