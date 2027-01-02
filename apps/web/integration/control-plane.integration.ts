@@ -20,6 +20,7 @@ import { POST as chunkComplete } from "../src/app/api/worker/chunk-complete/rout
 import { POST as createHandoff } from "../src/app/api/handoff/create/route";
 import { GET as claimHandoff } from "../src/app/api/handoff/[token]/claim/route";
 import { POST as initializeUpload } from "../src/app/api/uploads/init/route";
+import { POST as abortUpload } from "../src/app/api/uploads/abort/route";
 import {
   UnavailableStoragePort,
   type StoragePort,
@@ -1429,6 +1430,119 @@ describe("WP-04 remaining control-plane routes", () => {
       expect(state[0]).toEqual({
         session_status: "ABORTED",
         asset_status: "ABORTED",
+      });
+    } finally {
+      releaseAbort();
+      storage.onAbortMultipart = null;
+    }
+  });
+
+  it("treats Sweeper finalization as idempotent when Manual Abort wins", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initialized = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "manual-abort-sweeper-race.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initialized.status).toBe(201);
+    const upload = await initialized.json();
+    await writeSql\`
+      UPDATE upload_sessions
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${upload.uploadSessionId}::uuid
+    \`;
+
+    let signalStarted!: () => void;
+    const abortStarted = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    let releaseAbort!: () => void;
+    const abortGate = new Promise<void>((resolve) => {
+      releaseAbort = resolve;
+    });
+    const abortedBefore = storage.abortedUploadIds.length;
+    storage.onAbortMultipart = async () => {
+      storage.onAbortMultipart = null;
+      signalStarted();
+      await abortGate;
+    };
+
+    try {
+      const sweeperPromise = runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      await abortStarted;
+
+      const manualAbort = await abortUpload(
+        post("http://localhost/api/uploads/abort", {
+          uploadSessionId: upload.uploadSessionId,
+        }),
+      );
+      expect(manualAbort.status).toBe(200);
+      expect((await manualAbort.json()).status).toBe("ABORTED");
+
+      const manualState = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+        }[]
+      >\`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${upload.uploadSessionId}::uuid
+      \`;
+      expect(manualState[0]).toEqual({
+        session_status: "ABORTED",
+        asset_status: "ABORTED",
+        handoff_status: "REVOKED",
+      });
+
+      releaseAbort();
+      const sweeperResponse = await sweeperPromise;
+      expect(sweeperResponse.status).toBe(200);
+      const sweeperBody = await sweeperResponse.json();
+      expect(sweeperBody.expiredUploadsFound).toBe(1);
+      expect(sweeperBody.uploadsAborted).toBe(1);
+      expect(sweeperBody.cleanupFailed).toBe(0);
+      expect(storage.abortedUploadIds).toHaveLength(abortedBefore + 2);
+
+      const finalState = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+          claimed_asset_id: string | null;
+        }[]
+      >\`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status, h.claimed_asset_id
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${upload.uploadSessionId}::uuid
+      \`;
+      expect(finalState[0]).toEqual({
+        session_status: "ABORTED",
+        asset_status: "ABORTED",
+        handoff_status: "REVOKED",
+        claimed_asset_id: upload.assetId,
       });
     } finally {
       releaseAbort();

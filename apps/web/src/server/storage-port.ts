@@ -35,6 +35,10 @@ export interface StoragePort {
       readonly etag: string;
     }[];
   }): Promise<{ readonly etag: string }>;
+  /**
+   * Idempotent at-least-once cleanup: retries or concurrent callers for the
+   * same multipart upload must succeed when the provider upload is already gone.
+   */
   abortMultipart(input: {
     readonly bucketPurpose: "SOURCE";
     readonly objectKey: string;
