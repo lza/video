@@ -548,3 +548,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Added a same-ticket concurrent request test for the atomic `DELETE ... RETURNING` consume path. Expected outcomes: exactly one 200 with the key, one 404 replay, and zero remaining ticket rows.
 - CI run `53310961956` passed on `04e80be6ebfb08ea4e862be765603e349a818d78`: Web API/upload integration 103/103; review-playback integration 7/7; unit 19/19; all configured coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed. GAP-019 remains open.
+
+
+## 2027-01-02 — WP-04 review play-session PlaybackTicket persistence failure — CI verified
+
+- Added a PostgreSQL integration failure injection after successful Storage Grant creation, rejecting PlaybackTicket INSERT. Assertions verify HTTP 500, no persisted ticket, and no grant credentials or ticket in the response.
+- Grant expiry is configured at 1,800 seconds; ticket expiry is 30 seconds. No StoragePort revocation operation currently exists, so the already-created but unreturned grant is left to expire. This does not establish real provider revocation or S3/COS behavior.
+- Shared CI run `53312130268` passed on source/test head `25bfb2c9b8863fd9e84272538b75dd810e4bad70`: Web API/upload integration 104/104 across 11 files; review-playback 8/8; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
+- This closes only this review-session failure outcome; GAP-019 remains open for exhaustive source-to-test reconciliation. Real Storage provider acceptance remains deferred.
