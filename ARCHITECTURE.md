@@ -297,7 +297,7 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 | `/api/assets/[id]/retry`        | `POST`    | `64KB`     | `write`    | 仅限 `FAILED` 状态资产触发受控重跑，重置转码作业并写入 `START_MASTER` Outbox。                                            |
 | `/api/worker/chunk-complete`    | `POST`    | `64KB`     | 内部鉴权   | 校验 `WORKER_WEBHOOK_SECRET`，幂等记录分片完成进度，末片乐观锁触发 `START_PACKAGER` Outbox。                              |
 | `/api/telemetry/qoe`            | `POST`    | `64KB`     | `read_sse` | 接收前端 `navigator.sendBeacon` 零阻塞上报的起播耗时、卡顿次数与编码器质量遥测指标。                                      |
-| `/api/cron/sweeper`             | `POST`    | `64KB`     | 内部鉴权   | 每 2 分钟运行（受 PostgreSQL 事务咨询锁 `900001` 保护），补偿 Outbox、重启僵尸作业、归档 7 天历史、清理 24h 碎片。        |
+| `/api/cron/sweeper`             | `POST`    | `64KB`     | 内部鉴权   | 每 2 分钟运行；Outbox 领取与 lease 回收受事务咨询锁 `900001` 保护；UploadSession 清理使用逐行 `FOR UPDATE SKIP LOCKED` 与 `ABORTING/updated_at` 重试 fencing 协调并发，不由 Outbox 锁全局串行化。        |
 
 ## 五、数据库逻辑模型与内核防护清单（PostgreSQL 16 + PgBouncer）
 
@@ -365,7 +365,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | **前端上传与沙盒预检**   | **Uppy (`@uppy/core` + `@uppy/aws-s3` + `@uppy/golden-retriever`) + Web Worker (`mp4box.js`)**                      | 独立线程预检与指纹、跨标签页 `Web Locks` 互斥、单次降块熔断、弱网降并发、蜂窝防烧流量与 `Wake Lock` 防休眠。                                            |
 | **前端流媒体播放器**     | **Google Shaka Player (仅核心引擎 + 全局单例锁)**                                                                   | Apache 2.0 开源免授权费；双清单全兼容、AV1/H.264 无感降级、ClearKey 解密、分页雪碧图、MediaSession 线控与 `@container` 半屏适配。                       |
 | **后端 API 与运维治理**  | **Next.js Route Handlers + Transactional Outbox + 分层限流桶**                                                      | 一次性 Ticket、多版本密钥环、受控重跑、2 分钟自愈扫表（`/api/cron/sweeper`）及健康看板（`/api/system/health`）。 |
-| **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发；事务咨询锁 `900001` 防止 Sweeper 重叠；内核触发器仅保护核心资产禁止物理删除。             |
+| **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发；事务咨询锁 `900001` 仅保护 Outbox 领取/lease 回收；Sweeper UploadSession 清理通过逐行 `SKIP LOCKED` 与 ABORTING retry fence 协调重叠运行；内核触发器仅保护核心资产禁止物理删除。             |
 | **存储、CDN 与跨云兼容** | **兼容 S3 协议的对象存储 + CDN + VPC 内网 Endpoint**（首期 **AWS S3 + CloudFront**，二期兼容 **腾讯云 COS + CDN**） | 虚拟主机风格 + 严格超时预算熔断（连接 3s / 读取 10s）+ VPC 免费内网通道 + 声明式双桶初始化、FinOps 成本标签与最小权限 IAM 策略模板。                    |
 | **Serverless 转码容器**  | **Multi-Arch Docker (`amd64`/`arm64`, `node:26.15.0-bookworm-slim` + `tini` + `USER node`)**                        | 原生 `glibc` 满血多线程 + ARM64 降本 30%+，静态锁定 FFmpeg 7.1+ & Shaka Packager v3.2+（SHA-256 校验），非特权运行与优雅退出。                          |
 | **本地沙盒与可观测性**   | **Docker Compose 四件套 + W3C traceparent primitives + 全套脱敏管道**                                              | 内置 PostgreSQL 16 + PgBouncer + MinIO + Jaeger 本地沙盒；跨异步边界 W3C `traceparent` 追踪、`safeLogger` 正则凭证脱敏。                                |
@@ -977,7 +977,7 @@ P1 发布成功前，必须确认：
 | assets/list/counts/stream | SAFE_ASSET_COLUMNS 最小投影；游标分页；SSE 支持 Last-Event-ID 续接与断线校准。 |
 | play-session / share-play / ClearKey | REVIEW 播放只访问私有 REVIEW 资源；share-play 只允许 PUBLISHED Asset 且只返回 PUBLIC 资源；Ticket 绑定 Asset 与资源用途，ClearKey 不得跨 Asset/用途复用。 |
 | archive-url / share / publish / retry | archive-url 仅 Archive 保留阶段可签发；share 仅 PUBLISHED 可创建；publish 仅 REVIEW_READY 可迁移 PUBLISHING；retry 仅 FAILED 可迁移 TRANSCODING 并写 START_MASTER。 |
-| worker chunk-complete / QoE / sweeper | Worker 回调幂等；QoE 不改变 Asset 状态；Sweeper 每 2 分钟运行并用 advisory lock 900001 保护数据库领取/清理工作。 |
+| worker chunk-complete / QoE / sweeper | Worker 回调幂等；QoE 不改变 Asset 状态；Sweeper 每 2 分钟运行；Outbox 领取/lease 回收使用 advisory lock 900001，UploadSession 清理使用逐行 `FOR UPDATE SKIP LOCKED` 与 ABORTING retry fence。 |
 
 ### 3. Asset 状态迁移与只读模式
 
