@@ -1120,8 +1120,8 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - No API authentication or authorization mechanism was added. That boundary remains deferred to the user's 3A integration decision.
 
 
-## 2027-01-02 — WP-04 Share playback CDN URL construction transaction boundary — implementation pending CI
+## 2027-01-02 — WP-04 Share playback CDN URL construction transaction boundary — CI verified
 
 - Share playback now constructs the final manifest URL inside the PostgreSQL transaction, before incrementing the ShareLink view counter or inserting the one-time PlaybackTicket. Invalid `PUBLIC_CDN_DOMAIN`/URL input therefore aborts the transaction instead of returning 500 after durable side effects.
 - Added a PostgreSQL integration assertion using a malformed CDN base: the handler returns 500 and the persisted view count and PlaybackTicket count both remain zero. The existing missing-CDN, successful playback, max-view race and ticket rollback cases remain in place.
-- This is a source/test change only until its CI run is completed; it does not close the broader ShareLink route matrix or GAP-019. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+- Shared CI run `53308731001` passed on source/test head `8809498a4f52c7f8f04d81a1438d77c3152b0d64`: Web API/upload PostgreSQL integration 102/102 across 11 files; unit 19/19; statements/branches/functions/lines 100%; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next.js build all passed. This verifies the malformed-CDN atomicity assertion only; it does not close the broader ShareLink route matrix or GAP-019. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

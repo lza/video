@@ -538,7 +538,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - This closes only these Worker branches. GAP-019 remains open for exhaustive source-to-test route/branch/affected-row reconciliation; Worker API identity/authentication remains deferred to unified user 3A.
 
 
-## 2027-01-02 — WP-04 Share playback malformed CDN URL atomicity — CI pending
+## 2027-01-02 — WP-04 Share playback malformed CDN URL atomicity — CI verified
 
 - URL construction is moved into the share-play PostgreSQL transaction and precedes the view counter increment and PlaybackTicket insert.
-- A malformed CDN base is covered by a PostgreSQL integration case asserting a 500 response with no persisted view increment or ticket. CI is pending; this does not close GAP-019.
+- A malformed CDN base is covered by a PostgreSQL integration case asserting a 500 response with no persisted view increment or ticket. Shared CI run `53308731001` passed on `8809498a4f52c7f8f04d81a1438d77c3152b0d64`: Web API/upload integration 102/102; unit 19/19; all configured coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed. This does not close GAP-019.
