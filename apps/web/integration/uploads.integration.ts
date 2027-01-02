@@ -204,7 +204,7 @@ describe("WP-04 upload and handoff API integration", () => {
   beforeAll(() => configureStoragePort(storage));
   afterAll(() => configureStoragePort(new UnavailableStoragePort()));
 
-  it("rejects upload initialization preconditions before provider or database writes", async () => {
+  it("rejects invalid upload initialization preconditions", async () => {
     const previousUploadCount = storage.uploads.size;
     const mismatchedKeyId = uuidv7();
     const mismatchedKey = await initializeUpload(
@@ -250,7 +250,7 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(storage.uploads.size).toBe(previousUploadCount);
   });
 
-  it("rejects idempotent initialization when the prior Asset or active session is no longer eligible", async () => {
+  it("rejects idempotent replay after Asset or session state changes", async () => {
     const makeUpload = async (filename: string) => {
       const clientRequestId = uuidv7();
       const body = {
@@ -292,7 +292,9 @@ describe("WP-04 upload and handoff API integration", () => {
       session_count: 1,
     });
 
-    const inactiveSession = await makeUpload("idempotency-inactive-session.mp4");
+    const inactiveSession = await makeUpload(
+      "idempotency-inactive-session.mp4",
+    );
     await writeSql`
       UPDATE upload_sessions
       SET status = 'EXPIRED', expires_at = now() - interval '1 minute'
