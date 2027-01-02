@@ -2142,4 +2142,274 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(finalState[0]?.status).toBe("ABORTED");
   });
+
+  it("preserves EXPIRED when Sweeper marking or cleanup-claim updates affect zero rows", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "sweeper-zero-row-claims.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    await writeSql`
+      UPDATE upload_sessions SET expires_at = now() - interval '1 minute'
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_suppress_sweeper_expiry_mark()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF OLD.status = 'ACTIVE' AND NEW.status = 'EXPIRED' THEN
+          RETURN NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_sweeper_expiry_mark
+      BEFORE UPDATE OF status ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_sweeper_expiry_mark()
+    `;
+    try {
+      const markingFailure = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(markingFailure.status).toBe(500);
+      const stillActive = await readSql<{ status: string }[]>`
+        SELECT status FROM upload_sessions
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(stillActive[0]?.status).toBe("ACTIVE");
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_sweeper_expiry_mark ON upload_sessions
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_suppress_sweeper_expiry_mark()
+      `;
+    }
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_suppress_sweeper_expiry_claim()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF OLD.status = 'EXPIRED' AND NEW.status = 'ABORTING' THEN
+          RETURN NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_sweeper_expiry_claim
+      BEFORE UPDATE OF status ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_sweeper_expiry_claim()
+    `;
+    try {
+      const claimFailure = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(claimFailure.status).toBe(500);
+      const stillExpired = await readSql<{ status: string }[]>`
+        SELECT status FROM upload_sessions
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(stillExpired[0]?.status).toBe("EXPIRED");
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_sweeper_expiry_claim ON upload_sessions
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_suppress_sweeper_expiry_claim()
+      `;
+    }
+
+    const recovered = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    expect(recovered.status).toBe(200);
+    const terminal = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(terminal[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
+  });
+
+  it("rolls back each Sweeper finalization affected-row mismatch and recovers", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "sweeper-affected-row-branches.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    await writeSql`
+      UPDATE upload_sessions SET expires_at = now() - interval '1 minute'
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_suppress_sweeper_finalize_rows()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF TG_TABLE_NAME = 'upload_sessions'
+          AND OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
+          RETURN NULL;
+        END IF;
+        IF TG_TABLE_NAME = 'media_assets'
+          AND OLD.status = 'UPLOADING' AND NEW.status = 'ABORTED' THEN
+          RETURN NULL;
+        END IF;
+        IF TG_TABLE_NAME = 'mobile_handoff_tickets'
+          AND OLD.status = 'CLAIMED' AND NEW.status = 'REVOKED' THEN
+          RETURN NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_sweeper_session_row
+      BEFORE UPDATE OF status ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_sweeper_finalize_rows()
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_sweeper_asset_row
+      BEFORE UPDATE OF status ON media_assets
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_sweeper_finalize_rows()
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_sweeper_handoff_row
+      BEFORE UPDATE OF status ON mobile_handoff_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_sweeper_finalize_rows()
+    `;
+
+    const assertPending = async () => {
+      const state = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(state[0]).toEqual({
+        session_status: "ABORTING",
+        asset_status: "UPLOADING",
+        handoff_status: "CLAIMED",
+      });
+    };
+
+    const retrySweeper = async () => {
+      await writeSql`
+        UPDATE upload_sessions SET updated_at = now() - interval '3 minutes'
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      const response = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(response.status).toBe(200);
+      expect((await response.json()).cleanupFailed).toBe(1);
+      await assertPending();
+    };
+
+    try {
+      const sessionFailure = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(sessionFailure.status).toBe(200);
+      expect((await sessionFailure.json()).cleanupFailed).toBe(1);
+      await assertPending();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_sweeper_session_row ON upload_sessions
+      `;
+      await retrySweeper();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_sweeper_asset_row ON media_assets
+      `;
+      await retrySweeper();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_sweeper_handoff_row ON mobile_handoff_tickets
+      `;
+      await writeSql`
+        UPDATE upload_sessions SET updated_at = now() - interval '3 minutes'
+        WHERE id = ${initialized.uploadSessionId}::uuid
+      `;
+      const recovered = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(recovered.status).toBe(200);
+      expect((await recovered.json()).uploadsAborted).toBe(1);
+      const terminal = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(terminal[0]).toEqual({
+        session_status: "ABORTED",
+        asset_status: "ABORTED",
+        handoff_status: "REVOKED",
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_sweeper_session_row ON upload_sessions
+      `;
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_sweeper_asset_row ON media_assets
+      `;
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_sweeper_handoff_row ON mobile_handoff_tickets
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_suppress_sweeper_finalize_rows()
+      `;
+    }
+  });
 });
