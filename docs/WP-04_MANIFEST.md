@@ -614,3 +614,11 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - Existing SSE tests cover the 300-connection cap and 429 overflow, cancellation/reconnect, DB poll failure event + close + reconnect, invalid Last-Event-ID fallback, and composite cursor continuation.
 - Shared CI run `53314361085` passed on source/test head `32e3713c5d060c79378882deb020b6573412b3f9`: Web API/upload integration 106/106 across 11 files; control-plane 40/40; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all four coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - GAP-019 remains open; this does not establish real-environment acceptance. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Upload read-path database failure outcomes — CI verified
+
+- Added four failure-injection tests for the initial DB lookup in Upload Status, Sign Parts, Complete and Abort. Each route returns 500 / `INTERNAL_ERROR`.
+- The Sign Parts, Complete and Abort tests assert that failed lookups produce no StoragePort signing/list/completion/abort side effect. Existing tests continue to cover provider errors, initialization compensation, abort finalization failures, concurrency/idempotency, transaction rollback and affected-row mismatches.
+- Shared CI run `53315016640` passed on `0e81e1c9481d1b95995d8b3417930f6923127c31`: Web API/upload integration 110/110 across 12 files; control-plane 40/40; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 and all four coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This closes only these four read-path failure outcomes. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked. Real storage and final deployment acceptance remain deferred.
