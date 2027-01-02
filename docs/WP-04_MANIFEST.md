@@ -637,3 +637,11 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - Added concurrent duplicate-request tests for Publish (`REVIEW_READY`) and Retry (`FAILED`). Each pair returns exactly one 200 and one 409; final Asset state and Outbox assertions confirm one transition and one event only.
 - Source/test CI run `53316491838` passed on `6f5c249e21eff7be430f8ad68e3dc4985e0b9deb`: Web API/upload integration 112/112 across 12 files; control-plane 42/42; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all four coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - This closes only the concurrent Publish/Retry transition branch. GAP-019 remains open; real-environment acceptance remains deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Archive URL database failure outcomes — CI verified
+
+- Added initial-lookup and post-sign transactional-recheck failure cases. Initial lookup failure maps to 500 / `INTERNAL_ERROR` and prevents Storage signing; a recheck failure after signing maps to 500 / `INTERNAL_ERROR` without returning the signed URL to the caller.
+- The route implementation was not changed. The existing 60-second URL TTL bounds the external signed artifact; no additional revoke/cleanup contract was introduced.
+- Source/test CI run `53317485055` passed on `784712a58c3c524f12a6a0cd9b19c0805c16f893`: Web API/upload integration 114/114 across 13 files; control-plane 42/42; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all four coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This verifies only these Archive URL DB-failure outcomes. GAP-019 remains open; real-environment acceptance remains deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
