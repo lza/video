@@ -465,3 +465,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - ShareLink creation now has a PostgreSQL assertion for a valid but absent Asset ID: response 404 and no ShareLink row persisted.
 - Shared CI run `53291778406` passed on `d6ddbc8ca92b242e86bb1f557e16ebed17315bec`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the missing-Asset branch for ShareLink creation. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Handoff claim missing-token branches — CI verified
+
+- `claim` is a read-only validation endpoint; the state-changing CLAIMED transition belongs to upload initialization. PostgreSQL integration now asserts 404 for malformed opaque tokens and for well-formed tokens whose digest has no ticket row; the absent-digest case verifies zero matching rows.
+- Existing coverage verifies ACTIVE validation (200, still ACTIVE), expired/repeated/non-ACTIVE claim (404), claim/status DB read failures (503), and status projections for ACTIVE/EXPIRED/CLAIMED/CONSUMED/REVOKED. Upload lifecycle tests verify persisted CLAIMED/CONSUMED/REVOKED transitions, rollback and concurrency.
+- Shared CI run `53292299866` passed on `b487054f391e8c21a02f51b959ca71e0b302004f`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only the two missing-token claim branches. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
