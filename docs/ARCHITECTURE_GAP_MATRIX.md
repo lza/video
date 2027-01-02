@@ -363,3 +363,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - PostgreSQL integration injects a provider HEAD dependency failure for a stale COMPLETING upload. Reconciliation counts the item as failed and preserves COMPLETING/UPLOADING with zero START_MASTER events; fixture state is restored after assertions.
 - Shared CI run `53276139110` passed on source baseline `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`; Web API/upload PostgreSQL integration 78/78 across 11 files. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 Concurrent Sweeper UploadSession claim — CI verified
+
+- A deterministic PostgreSQL integration test pauses one Sweeper in the external abort call after its transactional claim, invokes a second Sweeper, and verifies the second finds zero eligible uploads and does not issue another provider abort. The first then commits the terminal UploadSession=ABORTED and Asset=ABORTED state.
+- The claim path uses `FOR UPDATE SKIP LOCKED` and transitions ACTIVE→ABORTING with a refreshed `updated_at` before the transaction ends; provider I/O remains outside the transaction. This closes only the concurrent-Sweeper claim test gap, not the exhaustive WP-04 state reconciliation.
+- Shared CI run `53276927832` passed on source/test commit `3945e30d1b55505bc5d2925c8ab2167fcb828a55`; Web API/upload PostgreSQL integration 79/79 across 11 files. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.

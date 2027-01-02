@@ -898,3 +898,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - Added PostgreSQL integration coverage for a stale COMPLETING session whose provider HEAD call fails. The reconciler reports one failed item while preserving UploadSession=COMPLETING and Asset=UPLOADING with no START_MASTER event; the test restores the row after assertions.
 - Shared CI run `53276139110` passed on source baseline `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`; Web API/upload PostgreSQL integration 78/78 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open; WP-05 remains blocked.
+
+
+## WP-04 Concurrent Sweeper upload claim — CI verified
+
+- Added a deterministic two-Sweeper integration scenario: the first invocation pauses in provider multipart abort after claiming an expired upload; a concurrent second invocation must report zero expired uploads and must not issue a second abort. Releasing the first invocation results in exactly one provider abort and committed UploadSession=ABORTED / Asset=ABORTED.
+- The implementation uses `FOR UPDATE SKIP LOCKED` plus the ACTIVE→ABORTING transition and refreshed `updated_at` in the same short transaction. Storage I/O remains outside the transaction. This proves the tested concurrent claim path only; it does not close all WP-04 database branches.
+- Source/test commit `3945e30d1b55505bc5d2925c8ab2167fcb828a55`; Shared CI run `53276927832` passed: Web API/upload integration 79/79 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%. GAP-019 remains open; WP-05 remains blocked; no real object-storage or browser E2E acceptance is claimed.

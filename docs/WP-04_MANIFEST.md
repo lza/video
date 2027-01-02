@@ -311,3 +311,10 @@
 
 - Added a PostgreSQL integration test for the stale COMPLETING reconciler when provider HEAD lookup fails. The reconciler reports `completed: 0, failed: 1`; UploadSession remains COMPLETING, Asset remains UPLOADING, and no START_MASTER event is inserted. The test restores the session fixture after assertions.
 - Shared CI run `53276139110` passed on source baseline `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`; Web API/upload PostgreSQL integration 78/78 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. This adds test evidence only; no production state transition was changed. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — Concurrent Sweeper UploadSession claim — verified
+
+- Added a deterministic PostgreSQL integration test that pauses the first Sweeper after it has claimed an expired ACTIVE UploadSession and entered the external multipart-abort call, then invokes a second Sweeper before releasing the first. The second invocation finds zero eligible expired uploads and performs no duplicate provider abort; the first completes with UploadSession=ABORTED and Asset=ABORTED.
+- The source claim remains a short DB transaction using `FOR UPDATE SKIP LOCKED`; it changes ACTIVE to ABORTING and refreshes `updated_at` before releasing the row lock. A subsequent Sweeper therefore cannot reclaim the fresh ABORTING row during the retry fence window. Provider I/O remains outside DB transactions.
+- Source/test commit `3945e30d1b55505bc5d2925c8ab2167fcb828a55`; Shared CI run `53276927832` passed. Web API/upload PostgreSQL integration: 79/79 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. Format, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
