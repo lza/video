@@ -571,3 +571,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Added PostgreSQL integration failure injection for both Asset list and grouped-count read paths. Each handler returns HTTP 500 with `INTERNAL_ERROR`; no route implementation change was required.
 - Shared CI run `53313731421` passed on source/test head `82904d920ff79bfc9edd8e07656f07a79e01389e`, including formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, Shared/security runtime tests, DB unit/integration, Web API/upload integration, unit coverage, dependency/license audits and Next.js build.
 - This closes only these two DB-failure outcomes. GAP-019 remains open for exhaustive source-to-test route/branch/affected-row reconciliation. Real object-storage, browser E2E and production deployment acceptance remain deferred; PR #17 remains Open / Draft / not merged and WP-05 remains blocked.
+
+
+## 2027-01-02 — WP-04 Asset SSE abort cleanup and reconnect — CI verified
+
+- The SSE AbortSignal integration now asserts stream completion and successful reconnect using the same client key, proving that abort releases the process-local per-client connection slot.
+- Existing tests cover the 300-connection cap/429 overflow, cancellation cleanup, DB poll failure event and close, reconnect after failure, invalid Last-Event-ID fallback, and composite cursor resume.
+- Shared CI run `53314361085` passed on `32e3713c5d060c79378882deb020b6573412b3f9`: Web API/upload integration 106/106 (11 files); control-plane 40/40; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This verifies the identified SSE lifecycle branches under CI only. GAP-019 remains open; real storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
