@@ -763,6 +763,18 @@ describe("WP-04 remaining control-plane routes", () => {
       post(`http://localhost/api/share/${share.token}/play`),
     );
     expect(cdnUnavailable.status).toBe(503);
+    const cdnUnavailableState = await readSql<
+      { view_count: number; ticket_count: number }[]
+    >`
+      SELECT view_count,
+        (SELECT count(*)::int FROM playback_tickets
+         WHERE asset_id = ${assetId}::uuid) AS ticket_count
+      FROM asset_share_links WHERE id = ${share.shareLinkId}::uuid
+    `;
+    expect(cdnUnavailableState[0]).toEqual({
+      view_count: 0,
+      ticket_count: 0,
+    });
     process.env["PUBLIC_CDN_DOMAIN"] = "https://cdn.example.test/";
 
     const played = await playShare(
@@ -805,6 +817,17 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(
       (await playShare(post("http://localhost/api/share/bad/play"))).status,
     ).toBe(404);
+
+    const absentShareToken = issueOpaqueToken();
+    const absentShare = await playShare(
+      post(`http://localhost/api/share/${absentShareToken.token}/play`),
+    );
+    expect(absentShare.status).toBe(404);
+    const absentShareRows = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM asset_share_links
+      WHERE token_digest = ${absentShareToken.digest}
+    `;
+    expect(absentShareRows[0]?.count).toBe(0);
 
     const revokedLinkResponse = await createShareLink(
       post(`http://localhost/api/assets/${assetId}/share`, {
