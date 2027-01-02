@@ -1118,12 +1118,18 @@ describe("WP-04 remaining control-plane routes", () => {
       const responses = await Promise.all([
         chunkComplete(
           post("http://localhost/api/worker/chunk-complete", {
-            assetId, jobId, chunkIndex: 0, totalChunks: 2,
+            assetId,
+            jobId,
+            chunkIndex: 0,
+            totalChunks: 2,
           }),
         ),
         chunkComplete(
           post("http://localhost/api/worker/chunk-complete", {
-            assetId, jobId, chunkIndex: 1, totalChunks: 2,
+            assetId,
+            jobId,
+            chunkIndex: 1,
+            totalChunks: 2,
           }),
         ),
       ]);
