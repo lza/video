@@ -1808,6 +1808,55 @@ describe("WP-04 remaining control-plane routes", () => {
     ).toBe(404);
   });
 
+  it("rejects Worker callbacks when declared chunk totals differ from persisted segments", async () => {
+    const assetId = await createAsset("TRANSCODING");
+    const smallerJobId = uuidv7();
+    const largerJobId = uuidv7();
+    await writeSql`
+      INSERT INTO segments (id, job_id, asset_id, segment_index, start_ms, end_ms)
+      VALUES
+        (${uuidv7()}::uuid, ${smallerJobId}::uuid, ${assetId}::uuid, 0, 0, 1000),
+        (${uuidv7()}::uuid, ${smallerJobId}::uuid, ${assetId}::uuid, 1, 1000, 2000),
+        (${uuidv7()}::uuid, ${largerJobId}::uuid, ${assetId}::uuid, 0, 0, 1000),
+        (${uuidv7()}::uuid, ${largerJobId}::uuid, ${assetId}::uuid, 1, 1000, 2000)
+    `;
+
+    const smallerTotal = await chunkComplete(
+      post("http://localhost/api/worker/chunk-complete", {
+        assetId,
+        jobId: smallerJobId,
+        chunkIndex: 0,
+        totalChunks: 1,
+      }),
+    );
+    const largerTotal = await chunkComplete(
+      post("http://localhost/api/worker/chunk-complete", {
+        assetId,
+        jobId: largerJobId,
+        chunkIndex: 0,
+        totalChunks: 3,
+      }),
+    );
+    expect([smallerTotal.status, largerTotal.status]).toEqual([409, 409]);
+
+    const states = await readSql<{ job_id: string; status: string }[]>`
+      SELECT job_id, status FROM segments
+      WHERE job_id = ANY(${[smallerJobId, largerJobId]}::uuid[])
+      ORDER BY job_id, segment_index
+    `;
+    expect(states).toEqual([
+      { job_id: smallerJobId, status: "PENDING" },
+      { job_id: smallerJobId, status: "PENDING" },
+      { job_id: largerJobId, status: "PENDING" },
+      { job_id: largerJobId, status: "PENDING" },
+    ]);
+    const events = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id = ${assetId}::uuid AND event_type = 'START_PACKAGER'
+    `;
+    expect(events[0]?.count).toBe(0);
+  });
+
   it("serializes concurrent completion of distinct final Worker chunks", async () => {
     const assetId = await createAsset("TRANSCODING");
     const jobId = uuidv7();
