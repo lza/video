@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前分支 HEAD：** `8cb12a3f3c36aef8f062e96f2894dc464cd44468`
-**最近一次已同步文档提交：** 待本次文档提交后更新
-**最新 Shared CI：** Run `53275391922`（head `8cb12a3f3c36aef8f062e96f2894dc464cd44468`）全部通过。
+**本次源码验收基线 HEAD：** `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`
+**文档同步：** 本提交记录本次验收结果
+**最新源码 Shared CI：** Run `53276139110`（head `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`）全部通过。
 
 ## 目标与范围
 
@@ -25,12 +25,12 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 77/77 tests，11 files |
+| Web API / Upload PostgreSQL integration | 78/78 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
 | Unit coverage | Statements / branches / functions / lines 均 100% |
-| Shared CI | Latest head Run `53275391922` success；文档树与源码同一提交由该 CI 验证 |
+| Shared CI | Source baseline Run `53276139110` success；本次文档同步由后续 CI 验证 |
 
 已覆盖的增量证据包括：Sweeper 过期资源清理与恢复、Outbox lease reclamation / stale-token fencing / dispatch retry、health probe degraded behavior、Handoff 生命周期与 claim、upload initialization DB failure compensation、upload abort finalization DB failure 映射 503、concurrent upload finalizer 复用已持久化 jobId、ACTIVE→COMPLETING 原子 claim 竞争、对象大小/ETag/HEAD 完整性失败与重试。
 
@@ -305,3 +305,9 @@
 - Source audit found signUploadParts validated ACTIVE before external URL signing but did not recheck state after signing. A concurrent Manual Abort could win while signing was in flight, after which the request still returned unusable part URLs.
 - After all external signing calls complete, the route reuses loadActiveSession to read and revalidate ACTIVE/unexpired state before returning URLs. External signing remains outside the DB transaction. PostgreSQL integration pauses the signer, lets Manual Abort commit ABORTED, then verifies signing returns 409 and Asset/UploadSession remain ABORTED.
 - Shared CI run 53275391922 passed on head 8cb12a3f3c36aef8f062e96f2894dc464cd44468; Web API/upload PostgreSQL integration 77/77 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — COMPLETING reconciliation storage dependency failure — verified
+
+- Added a PostgreSQL integration test for the stale COMPLETING reconciler when provider HEAD lookup fails. The reconciler reports `completed: 0, failed: 1`; UploadSession remains COMPLETING, Asset remains UPLOADING, and no START_MASTER event is inserted. The test restores the session fixture after assertions.
+- Shared CI run `53276139110` passed on source baseline `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`; Web API/upload PostgreSQL integration 78/78 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. This adds test evidence only; no production state transition was changed. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

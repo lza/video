@@ -892,3 +892,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - Upload Part URL signing reuses the existing loadActiveSession database guard after all external signing calls finish. If Manual Abort commits while signing is paused, the post-I/O check returns 409 and the test asserts UploadSession=ABORTED and Asset=ABORTED. External signing remains outside DB transactions.
 - Shared CI run `53275391922` passed on head `8cb12a3f3c36aef8f062e96f2894dc464cd44468`; Web API/upload PostgreSQL integration 77/77 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open.
+
+
+## WP-04 COMPLETING reconciliation provider HEAD failure — verified
+
+- Added PostgreSQL integration coverage for a stale COMPLETING session whose provider HEAD call fails. The reconciler reports one failed item while preserving UploadSession=COMPLETING and Asset=UPLOADING with no START_MASTER event; the test restores the row after assertions.
+- Shared CI run `53276139110` passed on source baseline `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`; Web API/upload PostgreSQL integration 78/78 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open; WP-05 remains blocked.
