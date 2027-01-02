@@ -49,7 +49,8 @@ describe("COMPLETING upload reconciliation database failures", () => {
   });
 
   it("propagates candidate-query failure before touching Storage", async () => {
-    vi.mocked(readSql).mockClear().mockRejectedValueOnce(
+    vi.mocked(readSql).mockClear();
+    vi.mocked(readSql).mockRejectedValueOnce(
       new Error("simulated reconciliation candidate query failure"),
     );
     vi.mocked(storagePort.headObject).mockClear();
