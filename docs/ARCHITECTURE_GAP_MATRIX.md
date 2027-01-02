@@ -496,3 +496,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Sweeper now has explicit PostgreSQL evidence for multiple CLAIMED Handoff logical references on one Asset: first run records cleanup failure and retains UploadSession ABORTING / Asset UPLOADING / both Handoffs CLAIMED; after removal of the duplicate and retry eligibility, it commits ABORTED / ABORTED / REVOKED.
 - Shared CI run `53293937316` passed on `ffd207e34cb40c3b4cbba03ce829128aed4b3dbf`: Web API/upload integration 97/97; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the multiple-Handoff Sweeper branch. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Review playback / ClearKey ticket-consumption outcomes — CI verified
+
+- ClearKey tests now assert the one-time PlaybackTicket row is absent after successful consumption and after later 403/503 outcomes (Asset state conflict, missing plan, missing key-ring configuration, invalid ciphertext, invalid key length). Replay returns 404.
+- Review-session creation tests assert no ticket row on storage-grant failure, non-REVIEW_READY Asset, missing manifest, and post-grant Asset/mapping invalidation. The route only inserts the ticket after successful grant and post-grant revalidation.
+- Shared CI run `53294225068` passed on `f7ae304dc23ae1356ff3b411e39f597ac161968e`: Web API/upload integration 97/97; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only these review-playback/ClearKey persisted-outcome assertions. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
