@@ -5,7 +5,6 @@ import { POST as abortUpload } from "../src/app/api/uploads/abort/route";
 import { POST as completeUpload } from "../src/app/api/uploads/complete/route";
 import { POST as signUploadParts } from "../src/app/api/uploads/sign-parts/route";
 import { GET as getUploadStatus } from "../src/app/api/uploads/status/route";
-import { storagePort } from "../src/server/storage-runtime";
 
 const mocks = vi.hoisted(() => ({
   readSql: vi.fn(),
