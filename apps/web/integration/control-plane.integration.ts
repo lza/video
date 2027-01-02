@@ -399,7 +399,9 @@ describe("WP-04 remaining control-plane routes", () => {
     const reader = response.body!.getReader();
     try {
       const connected = await reader.read();
-      expect(new TextDecoder().decode(connected.value)).toContain(": connected");
+      expect(new TextDecoder().decode(connected.value)).toContain(
+        ": connected",
+      );
       const failure = await reader.read();
       expect(new TextDecoder().decode(failure.value)).toContain(
         '"code":"DEPENDENCY_UNAVAILABLE"',
