@@ -442,13 +442,25 @@ async function finalizeCompletedUpload(session: {
       const events = await tx<UploadCompletionEvent[]>`
         SELECT count(*)::int AS event_count,
                min(payload->>'jobId') AS job_id
-        FROM outbox_events
-        WHERE aggregate_id = ${session.asset_id}::uuid
-          AND event_type = 'START_MASTER'
-          AND created_at = (
-            SELECT completed_at FROM upload_sessions
-            WHERE id = ${session.id}::uuid
-          )
+        FROM (
+          SELECT payload
+          FROM outbox_events
+          WHERE aggregate_id = ${session.asset_id}::uuid
+            AND event_type = 'START_MASTER'
+            AND created_at = (
+              SELECT completed_at FROM upload_sessions
+              WHERE id = ${session.id}::uuid
+            )
+          UNION ALL
+          SELECT payload
+          FROM outbox_history_archive
+          WHERE aggregate_id = ${session.asset_id}::uuid
+            AND event_type = 'START_MASTER'
+            AND original_created_at = (
+              SELECT completed_at FROM upload_sessions
+              WHERE id = ${session.id}::uuid
+            )
+        ) AS completion_events
       `;
       const persistedEvent = events[0];
       if (
