@@ -42,6 +42,7 @@ class ControlPlaneStoragePort implements StoragePort {
   onSignArchiveRead: (() => Promise<void>) | null = null;
   failAbort = false;
   readonly failedAbortUploadIds = new Set<string>();
+  onAbortMultipart: (() => Promise<void>) | null = null;
   onCreateReviewGrant: (() => Promise<void>) | null = null;
   failHeadObject = false;
   readonly failedHeadObjectKeys = new Set<string>();
@@ -65,6 +66,7 @@ class ControlPlaneStoragePort implements StoragePort {
     if (this.failAbort || this.failedAbortUploadIds.has(input.uploadId)) {
       throw new Error("Multipart abort failed");
     }
+    if (this.onAbortMultipart !== null) await this.onAbortMultipart();
     this.abortedUploadIds.push(input.uploadId);
   }
   async headObject(input: Parameters<StoragePort["headObject"]>[0]) {
@@ -1353,6 +1355,85 @@ describe("WP-04 remaining control-plane routes", () => {
       session_status: "ABORTED",
       asset_status: "ABORTED",
     });
+  });
+
+  it("does not let concurrent Sweepers claim the same expired upload", async () => {
+    const clientRequestId = uuidv7();
+    const initialized = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "concurrent-sweeper.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initialized.status).toBe(201);
+    const upload = await initialized.json();
+    await writeSql`
+      UPDATE upload_sessions
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${upload.uploadSessionId}::uuid
+    `;
+
+    let signalStarted!: () => void;
+    const abortStarted = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    let releaseAbort!: () => void;
+    const abortGate = new Promise<void>((resolve) => {
+      releaseAbort = resolve;
+    });
+    const abortedBefore = storage.abortedUploadIds.length;
+    storage.onAbortMultipart = async () => {
+      storage.onAbortMultipart = null;
+      signalStarted();
+      await abortGate;
+    };
+
+    try {
+      const firstSweeper = runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      await abortStarted;
+
+      const secondSweeper = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(secondSweeper.status).toBe(200);
+      const secondBody = await secondSweeper.json();
+      expect(secondBody.expiredUploadsFound).toBe(0);
+      expect(secondBody.uploadsAborted).toBe(0);
+      expect(storage.abortedUploadIds).toHaveLength(abortedBefore);
+
+      releaseAbort();
+      const firstResponse = await firstSweeper;
+      expect(firstResponse.status).toBe(200);
+      const firstBody = await firstResponse.json();
+      expect(firstBody.expiredUploadsFound).toBe(1);
+      expect(firstBody.uploadsAborted).toBe(1);
+      expect(firstBody.cleanupFailed).toBe(0);
+      expect(storage.abortedUploadIds).toHaveLength(abortedBefore + 1);
+
+      const state = await readSql<
+        { session_status: string; asset_status: string }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        WHERE s.id = ${upload.uploadSessionId}::uuid
+      `;
+      expect(state[0]).toEqual({
+        session_status: "ABORTED",
+        asset_status: "ABORTED",
+      });
+    } finally {
+      releaseAbort();
+      storage.onAbortMultipart = null;
+    }
   });
 
   it("keeps ABORTING after Sweeper finalization rolls back and retries", async () => {
