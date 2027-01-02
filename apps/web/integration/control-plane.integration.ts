@@ -1583,7 +1583,7 @@ describe("WP-04 remaining control-plane routes", () => {
         CREATE OR REPLACE FUNCTION public.test_reject_sweeper_upload_finalize()
         RETURNS trigger LANGUAGE plpgsql AS $test$
         BEGIN
-          IF OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
+          IF OLD.status::text = 'ABORTING' AND NEW.status::text = 'ABORTED' THEN
             RAISE EXCEPTION 'injected Sweeper finalization failure';
           END IF;
           RETURN NEW;
@@ -1841,7 +1841,7 @@ describe("WP-04 remaining control-plane routes", () => {
       CREATE OR REPLACE FUNCTION public.test_reject_expired_upload_claim()
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
-        IF OLD.status = 'EXPIRED' AND NEW.status = 'ABORTING' THEN
+        IF OLD.status::text = 'EXPIRED' AND NEW.status::text = 'ABORTING' THEN
           RAISE EXCEPTION 'injected expired upload claim failure';
         END IF;
         RETURN NEW;
@@ -2168,7 +2168,7 @@ describe("WP-04 remaining control-plane routes", () => {
       CREATE OR REPLACE FUNCTION public.test_suppress_sweeper_expiry_mark()
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
-        IF OLD.status = 'ACTIVE' AND NEW.status = 'EXPIRED' THEN
+        IF OLD.status::text = 'ACTIVE' AND NEW.status::text = 'EXPIRED' THEN
           RETURN NULL;
         END IF;
         RETURN NEW;
@@ -2203,7 +2203,7 @@ describe("WP-04 remaining control-plane routes", () => {
       CREATE OR REPLACE FUNCTION public.test_suppress_sweeper_expiry_claim()
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
-        IF OLD.status = 'EXPIRED' AND NEW.status = 'ABORTING' THEN
+        IF OLD.status::text = 'EXPIRED' AND NEW.status::text = 'ABORTING' THEN
           RETURN NULL;
         END IF;
         RETURN NEW;
@@ -2284,15 +2284,15 @@ describe("WP-04 remaining control-plane routes", () => {
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
         IF TG_TABLE_NAME = 'upload_sessions'
-          AND OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
+          AND OLD.status::text = 'ABORTING' AND NEW.status::text = 'ABORTED' THEN
           RETURN NULL;
         END IF;
         IF TG_TABLE_NAME = 'media_assets'
-          AND OLD.status = 'UPLOADING' AND NEW.status = 'ABORTED' THEN
+          AND OLD.status::text = 'UPLOADING' AND NEW.status::text = 'ABORTED' THEN
           RETURN NULL;
         END IF;
         IF TG_TABLE_NAME = 'mobile_handoff_tickets'
-          AND OLD.status = 'CLAIMED' AND NEW.status = 'REVOKED' THEN
+          AND OLD.status::text = 'CLAIMED' AND NEW.status::text = 'REVOKED' THEN
           RETURN NULL;
         END IF;
         RETURN NEW;
