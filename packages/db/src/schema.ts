@@ -111,7 +111,6 @@ export const uploadSessionStatus = pgEnum("upload_session_status", [
   "ABORTING",
   "ABORTED",
   "EXPIRED",
-  "FAILED",
 ]);
 
 export const mediaAssets = pgTable(

@@ -1622,6 +1622,49 @@ describe("WP-04 upload and handoff API integration", () => {
     expect((await aborted.json()).status).toBe("ABORTED");
   });
 
+  it("allows Manual Abort to clean an EXPIRED upload session", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "manual-abort-expired.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    await writeSql`
+      UPDATE upload_sessions
+      SET status = 'EXPIRED', expires_at = now() - interval '1 minute'
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+
+    const aborted = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(aborted.status).toBe(200);
+    expect((await aborted.json()).status).toBe("ABORTED");
+    const state = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(state[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
+  });
+
   it("serializes concurrent handoff claims to one upload session", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),

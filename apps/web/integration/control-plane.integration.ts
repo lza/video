@@ -1815,6 +1815,92 @@ describe("WP-04 remaining control-plane routes", () => {
       ticket_status: "REVOKED",
     });
   });
+  it("persists EXPIRED before cleanup claim and resumes after claim failure", async () => {
+    const clientRequestId = uuidv7();
+    const initialized = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "expired-claim-recovery.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initialized.status).toBe(201);
+    const upload = await initialized.json();
+    await writeSql`
+      UPDATE upload_sessions
+      SET expires_at = now() - interval '1 minute'
+      WHERE id = ${upload.uploadSessionId}::uuid
+    `;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_expired_upload_claim()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF OLD.status = 'EXPIRED' AND NEW.status = 'ABORTING' THEN
+          RAISE EXCEPTION 'injected expired upload claim failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_expired_upload_claim
+      BEFORE UPDATE ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_expired_upload_claim()
+    `;
+
+    const abortCountBefore = storage.abortedUploadIds.length;
+    try {
+      const failedClaim = await runSweeper(
+        post("http://localhost/api/cron/sweeper"),
+      );
+      expect(failedClaim.status).toBe(500);
+      const expiredState = await readSql<
+        { session_status: string; asset_status: string }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        WHERE s.id = ${upload.uploadSessionId}::uuid
+      `;
+      expect(expiredState[0]).toEqual({
+        session_status: "EXPIRED",
+        asset_status: "UPLOADING",
+      });
+      expect(storage.abortedUploadIds).toHaveLength(abortCountBefore);
+    } finally {
+      await writeSql`DROP TRIGGER IF EXISTS test_reject_expired_upload_claim ON upload_sessions`;
+      await writeSql`DROP FUNCTION IF EXISTS public.test_reject_expired_upload_claim()`;
+    }
+
+    const recovered = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
+    expect(recovered.status).toBe(200);
+    const body = await recovered.json();
+    expect(body.expiredUploadsFound).toBe(1);
+    expect(body.uploadsAborted).toBe(1);
+    expect(body.cleanupFailed).toBe(0);
+    expect(storage.abortedUploadIds).toHaveLength(abortCountBefore + 1);
+    const finalState = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${upload.uploadSessionId}::uuid
+    `;
+    expect(finalState[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
+  });
+
   it("reconciles expired uploads and retries failed storage cleanup", async () => {
     const empty = await runSweeper(post("http://localhost/api/cron/sweeper"));
     expect(empty.status).toBe(200);

@@ -11,6 +11,13 @@ export const POST = withApiHandler(
   async () => {
     const completing = await reconcileCompletingUploads();
     const outbox = await drainOutboxBatch();
+    // Persist the expiry boundary before claiming cleanup. If the process
+    // stops between these statements, the next Sweeper can resume EXPIRED rows.
+    await writeSql`
+      UPDATE upload_sessions
+      SET status = 'EXPIRED', updated_at = now()
+      WHERE status = 'ACTIVE' AND expires_at <= now()
+    `;
     const selected = await writeSql.begin(async (tx) => {
       const playback = await tx<{ id: string }[]>`
       DELETE FROM playback_tickets WHERE expires_at <= now() RETURNING id
@@ -52,7 +59,7 @@ export const POST = withApiHandler(
       >`
       SELECT id, asset_id, object_key, provider_upload_id
       FROM upload_sessions
-      WHERE (status = 'ACTIVE' AND expires_at <= now())
+      WHERE status = 'EXPIRED'
          OR (status = 'ABORTING' AND updated_at <= now() - interval '2 minutes')
       ORDER BY expires_at
       LIMIT 100
@@ -62,7 +69,7 @@ export const POST = withApiHandler(
         const ids = expired.map((row) => row.id);
         await tx`
         UPDATE upload_sessions SET status = 'ABORTING', updated_at = now()
-        WHERE id = ANY(${ids}::uuid[])
+        WHERE id = ANY(${ids}::uuid[]) AND status IN ('EXPIRED', 'ABORTING')
       `;
       }
       return {

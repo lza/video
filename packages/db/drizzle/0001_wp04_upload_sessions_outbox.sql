@@ -1,7 +1,7 @@
 SET lock_timeout = '3s';
 
 --> statement-breakpoint
-CREATE TYPE "public"."upload_session_status" AS ENUM('ACTIVE', 'COMPLETING', 'COMPLETED', 'ABORTING', 'ABORTED', 'EXPIRED', 'FAILED');
+CREATE TYPE "public"."upload_session_status" AS ENUM('ACTIVE', 'COMPLETING', 'COMPLETED', 'ABORTING', 'ABORTED', 'EXPIRED');
 --> statement-breakpoint
 ALTER TABLE "asset_share_links"
   ADD COLUMN "max_views" integer DEFAULT 1 NOT NULL,
