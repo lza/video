@@ -432,3 +432,12 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - The route now locks Asset `FOR UPDATE` before Segment `FOR UPDATE`, serializing same-Asset chunk completion. A deterministic PostgreSQL test forces the previous interleaving and verifies one callback reports completion, all Segment rows are `SUCCEEDED`, and exactly one packaging event is persisted.
 - Shared CI run `53290143423` passed on `0da1ddd7b5c598fd58ce8af7bdc892ff7e6a8cc2`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the identified distinct-final-chunk interleaving. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 ShareLink logical-reference and affected-row branches — CI verified
+
+- ShareLink playback now has PostgreSQL response + persisted-state assertions for a missing PUBLIC manifest (404; no view consumption or PlaybackTicket), orphan ShareLink→Asset reference (409; no view/ticket), and Asset no longer PUBLISHED (409; counters unchanged).
+- A trigger-suppressed conditional `view_count + 1` update covers the zero-row affected-row branch: the route returns 409, the counter remains zero and no PlaybackTicket is inserted. Trigger/function cleanup is in `finally`.
+- The orphan logical reference is seeded directly into `asset_share_links`; no physical Asset deletion is attempted, preserving the `prevent_media_asset_delete()` guard.
+- Final Shared CI run `53290821438` passed on `3b370f8012dc361ae1effa7b6cf1a75d6cc58a4e`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only the identified ShareLink branches. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
