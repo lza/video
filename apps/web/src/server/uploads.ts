@@ -376,23 +376,22 @@ export async function signUploadParts(input: UploadSignInput) {
       expiresAt: expiresAt.toISOString(),
     })),
   );
-  const stillActive = await writeSql.begin(async (tx) => {
-    const rows = await tx<{ id: string }[]>`
+  await writeSql.begin(async (tx) => {
+    const stillActive = await tx<{ id: string }[]>`
       SELECT id FROM upload_sessions
       WHERE id = ${session.id}::uuid
         AND status = 'ACTIVE'
         AND expires_at > now()
       FOR SHARE
     `;
-    return rows;
+    if (stillActive.length !== 1) {
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Upload session is no longer active",
+      );
+    }
   });
-  if (stillActive.length !== 1) {
-    throw new ApiError(
-      409,
-      "CONFLICT",
-      "Upload session is no longer active",
-    );
-  }
   return { uploadSessionId: session.id, parts };
 }
 
