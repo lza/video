@@ -20,11 +20,7 @@ export const GET = withApiHandler(
       "unknown";
     const current = activeConnections.get(client) ?? 0;
     if (current >= 300)
-      throw new ApiError(
-        429,
-        "RATE_LIMITED",
-        "SSE connection limit reached",
-      );
+      throw new ApiError(429, "RATE_LIMITED", "SSE connection limit reached");
     activeConnections.set(client, current + 1);
 
     const lastEventId = request.headers.get("last-event-id");
