@@ -25,7 +25,12 @@ export const GET = withApiHandler(
     let cursor =
       lastTimestamp === undefined ? new Date(0) : new Date(lastTimestamp);
     let cursorId: string | null =
-      lastId !== undefined && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lastId) ? lastId : null;
+      lastId !== undefined &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        lastId,
+      )
+        ? lastId
+        : null;
     if (Number.isNaN(cursor.getTime())) {
       cursor = new Date(0);
       cursorId = null;
