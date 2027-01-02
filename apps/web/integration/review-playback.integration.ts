@@ -430,10 +430,8 @@ describe("WP-04 review content security", () => {
       ),
     ]);
 
-    expect(responses.map((response) => response.status).sort()).toEqual([
-      200,
-      404,
-    ]);
+    const statuses = responses.map((response) => response.status).sort();
+    expect(statuses).toEqual([200, 404]);
     const winner = responses.find((response) => response.status === 200);
     expect(winner).toBeDefined();
     expect((await winner!.json()).keys[0]).toEqual({
