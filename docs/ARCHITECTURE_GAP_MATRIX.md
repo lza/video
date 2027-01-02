@@ -601,3 +601,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Added concurrent duplicate Publish and Retry requests against the same Asset. Each operation must produce one success and one conflict, preserve the expected terminal transition state, and enqueue exactly one Outbox event.
 - Source/test CI run `53316491838` passed on `6f5c249e21eff7be430f8ad68e3dc4985e0b9deb`: Web API/upload integration 112/112 (12 files); control-plane 42/42; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - This verifies the new concurrent transition cases under CI only. GAP-019 remains open for exhaustive source-to-test route/branch/affected-row reconciliation; real storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — WP-04 Archive URL DB failure branches — CI verified
+
+- Added two integration tests: initial Archive mapping lookup DB failure returns 500 / `INTERNAL_ERROR` without invoking Storage signing; final transactional recheck DB failure after signing returns 500 / `INTERNAL_ERROR` without returning a URL.
+- Source/test CI run `53317485055` passed on head `784712a58c3c524f12a6a0cd9b19c0805c16f893`: Web API/upload integration 114/114 (13 files); control-plane 42/42; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This verifies the two named failure outcomes only. GAP-019 remains open for exhaustive source-to-test route/branch/affected-row reconciliation; real storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
