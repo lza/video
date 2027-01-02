@@ -1128,14 +1128,22 @@ describe("WP-04 remaining control-plane routes", () => {
         ),
       ]);
       expect(responses.map((response) => response.status)).toEqual([200, 200]);
-      const bodies = await Promise.all(responses.map((response) => response.json()));
-      expect(bodies.map((body) => body.completed).sort()).toEqual([false, true]);
+      const bodies = await Promise.all(
+        responses.map((response) => response.json()),
+      );
+      expect(bodies.map((body) => body.completed).sort()).toEqual([
+        false,
+        true,
+      ]);
       expect(bodies.every((body) => body.duplicate === false)).toBe(true);
 
       const segments = await readSql<{ status: string }[]>`
         SELECT status FROM segments WHERE job_id = ${jobId}::uuid ORDER BY segment_index
       `;
-      expect(segments.map((row) => row.status)).toEqual(["SUCCEEDED", "SUCCEEDED"]);
+      expect(segments.map((row) => row.status)).toEqual([
+        "SUCCEEDED",
+        "SUCCEEDED",
+      ]);
       const events = await readSql<{ count: number }[]>`
         SELECT count(*)::int AS count FROM outbox_events
         WHERE aggregate_id = ${assetId}::uuid AND event_type = 'START_PACKAGER'
