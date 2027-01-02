@@ -579,3 +579,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Existing tests cover the 300-connection cap/429 overflow, cancellation cleanup, DB poll failure event and close, reconnect after failure, invalid Last-Event-ID fallback, and composite cursor resume.
 - Shared CI run `53314361085` passed on `32e3713c5d060c79378882deb020b6573412b3f9`: Web API/upload integration 106/106 (11 files); control-plane 40/40; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - This verifies the identified SSE lifecycle branches under CI only. GAP-019 remains open; real storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — WP-04 Upload read-path DB failures — CI verified
+
+- Added four integration cases for DB lookup failures in Upload Status, Sign Parts, Complete and Abort. Each maps to HTTP 500 / `INTERNAL_ERROR`; Sign Parts, Complete and Abort assert no provider side effect occurs after the failed lookup.
+- Shared CI run `53315016640` passed on source/test head `0e81e1c9481d1b95995d8b3417930f6923127c31`: Web API/upload integration 110/110 across 12 files; control-plane 40/40; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This closes only the four listed Upload read-path DB-failure outcomes. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
