@@ -530,3 +530,12 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - This records an important distinction: ClearKey ticket consumption is intentionally one-shot and irreversible even when later validation/decryption fails; review-session ticket insertion happens only after grant creation and post-grant Asset/manifest revalidation.
 - Shared CI run `53294225068` passed on source/test head `f7ae304dc23ae1356ff3b411e39f597ac161968e`: Web API/upload PostgreSQL integration 97/97 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
 - This closes the ticket-consumption outcome assertions for these ClearKey branches only. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### ShareLink absent-token and CDN dependency failure outcomes — CI verified
+
+- Added a well-formed opaque token with no ShareLink row: playback returns 404 and PostgreSQL confirms no row exists for its digest. This distinguishes absent-ticket lookup from malformed-token digest validation.
+- Strengthened the missing `PUBLIC_CDN_DOMAIN` branch: playback returns 503 before entering the consumption transaction, with `view_count` still zero and no PlaybackTicket created.
+- Existing tests continue to cover malformed/expired/revoked/exhausted links, Asset missing/non-PUBLISHED, missing PUBLIC manifest, zero-row view increment, concurrent max-view consumption and PlaybackTicket insertion rollback, with persistent view/ticket assertions on the relevant branches.
+- Shared CI run `53294517531` passed on source/test head `b3b05120c33d91410c0ea1e25c0936d98db444fe`: Web API/upload PostgreSQL integration 97/97 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
+- This closes only the absent-token and CDN dependency outcome branches. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
