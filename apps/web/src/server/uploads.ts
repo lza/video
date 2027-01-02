@@ -395,7 +395,12 @@ async function finalizeCompletedUpload(session: {
   asset_id: string;
   object_key: string;
   expected_byte_size: string;
-}): Promise<{ assetId: string; status: "TRANSCODING"; jobId: string }> {
+}): Promise<{
+  assetId: string;
+  status: "TRANSCODING";
+  jobId: string;
+  alreadyCompleted?: true;
+}> {
   const jobId = uuidv7();
   const finalized = await writeSql.begin(async (tx) => {
     const handoffTickets = await tx<{ id: string; status: string }[]>`
