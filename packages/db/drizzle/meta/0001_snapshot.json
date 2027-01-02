@@ -2044,8 +2044,7 @@
         "COMPLETED",
         "ABORTING",
         "ABORTED",
-        "EXPIRED",
-        "FAILED"
+        "EXPIRED"
       ]
     }
   },
