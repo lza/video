@@ -2271,4 +2271,196 @@ describe("WP-04 upload and handoff API integration", () => {
     >`SELECT status FROM media_assets WHERE id = ${initialized.assetId}::uuid`;
     expect(asset[0]?.status).toBe("ABORTED");
   });
+
+  it("returns the persisted job id for repeated complete and rejects inconsistent terminal state", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "repeated-complete.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+
+    const first = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(first.status).toBe(200);
+    const firstBody = await first.json();
+    expect(firstBody.jobId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
+
+    const repeated = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(repeated.status).toBe(200);
+    expect((await repeated.json()).jobId).toBe(firstBody.jobId);
+
+    const persisted = await readSql<
+      {
+        session_status: string;
+        asset_status: string;
+        handoff_status: string;
+        event_count: number;
+        job_id: string;
+      }[]
+    >\`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        h.status AS handoff_status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count,
+        (SELECT payload->>'jobId' FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER'
+         LIMIT 1) AS job_id
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    \`;
+    expect(persisted[0]).toEqual({
+      session_status: "COMPLETED",
+      asset_status: "TRANSCODING",
+      handoff_status: "CONSUMED",
+      event_count: 1,
+      job_id: firstBody.jobId,
+    });
+
+    await writeSql\`
+      UPDATE media_assets SET status = 'UPLOADING'
+      WHERE id = ${initialized.assetId}::uuid
+    \`;
+    const inconsistentAsset = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(inconsistentAsset.status).toBe(409);
+    await writeSql\`
+      UPDATE media_assets SET status = 'TRANSCODING'
+      WHERE id = ${initialized.assetId}::uuid
+    \`;
+
+    await writeSql\`
+      UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+      WHERE id = ${handoff.ticketId}::uuid
+    \`;
+    const inconsistentHandoff = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(inconsistentHandoff.status).toBe(409);
+    await writeSql\`
+      UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
+      WHERE id = ${handoff.ticketId}::uuid
+    \`;
+  });
+
+  it("validates Asset and Handoff consistency on repeated abort", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "repeated-abort.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+
+    const first = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(first.status).toBe(200);
+    expect((await first.json()).status).toBe("ABORTED");
+
+    const repeated = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(repeated.status).toBe(200);
+    expect((await repeated.json()).status).toBe("ABORTED");
+
+    const persisted = await readSql<
+      { session_status: string; asset_status: string; handoff_status: string }[]
+    >\`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        h.status AS handoff_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    \`;
+    expect(persisted[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+      handoff_status: "REVOKED",
+    });
+
+    await writeSql\`
+      UPDATE media_assets SET status = 'UPLOADING'
+      WHERE id = ${initialized.assetId}::uuid
+    \`;
+    const inconsistentAsset = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(inconsistentAsset.status).toBe(409);
+    await writeSql\`
+      UPDATE media_assets SET status = 'ABORTED'
+      WHERE id = ${initialized.assetId}::uuid
+    \`;
+
+    await writeSql\`
+      UPDATE mobile_handoff_tickets SET status = 'CLAIMED'
+      WHERE id = ${handoff.ticketId}::uuid
+    \`;
+    const inconsistentHandoff = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(inconsistentHandoff.status).toBe(409);
+    await writeSql\`
+      UPDATE mobile_handoff_tickets SET status = 'REVOKED'
+      WHERE id = ${handoff.ticketId}::uuid
+    \`;
+  });
 });
