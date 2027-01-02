@@ -341,7 +341,7 @@
 - Follow-up hardening keeps timeout marking bounded: each Sweeper selects at most 100 expired ACTIVE rows with `FOR UPDATE SKIP LOCKED`, transitions them to EXPIRED in a short transaction, and checks the exact affected-row count. A separate transaction then claims EXPIRED rows as ABORTING. This avoids an unbounded update/lock footprint while preserving the durable EXPIRED recovery boundary.
 - Shared CI run `53280612010` passed on `99087f367521ac02b1870ef495cae9d88ff98b0e`; Drizzle generation/check and empty-PostgreSQL migration passed; Web API/upload integration 82/82 across 11 files; coverage remains 100% for statements, branches, functions and lines. GAP-019 remains open.
 
-## 2027-01-02 — COMPLETED / ABORTED terminal cross-table idempotency — pending CI
+## 2027-01-02 — COMPLETED / ABORTED terminal cross-table idempotency — verified
 
 - Repeated complete previously short-circuited on UploadSession=COMPLETED without checking Asset, Handoff or Outbox and did not return the persisted worker jobId. Finalizer's concurrent-winner path also lacked a full terminal-tuple check. It now requires Asset=TRANSCODING, Handoff absent or CONSUMED, and exactly one upload-completion START_MASTER event correlated by Outbox.created_at = UploadSession.completed_at, returning the original jobId even if later Asset retries create additional START_MASTER events.
 - Repeated abort previously short-circuited on UploadSession=ABORTED without validating Asset/Handoff. It now accepts only Asset=ABORTED and Handoff absent or REVOKED.
