@@ -250,6 +250,46 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(storage.uploads.size).toBe(previousUploadCount);
   });
 
+  it("returns not found for unknown upload sessions", async () => {
+    const uploadSessionId = uuidv7();
+    const previousUploadCount = storage.uploads.size;
+
+    const status = await getUploadStatus(
+      new NextRequest(
+        `http://localhost/api/uploads/status?uploadSessionId=${uploadSessionId}`,
+      ),
+    );
+    expect(status.status).toBe(404);
+
+    const signed = await signUploadParts(
+      post("http://localhost/api/uploads/sign-parts", {
+        uploadSessionId,
+        partNumbers: [1],
+      }),
+    );
+    expect(signed.status).toBe(404);
+
+    const completed = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(completed.status).toBe(404);
+
+    const aborted = await abortUpload(
+      post("http://localhost/api/uploads/abort", { uploadSessionId }),
+    );
+    expect(aborted.status).toBe(404);
+
+    const persisted = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM upload_sessions
+      WHERE id = ${uploadSessionId}::uuid
+    `;
+    expect(persisted[0]?.count).toBe(0);
+    expect(storage.uploads.size).toBe(previousUploadCount);
+  });
+
   it("rejects idempotent replay after Asset or session state changes", async () => {
     const makeUpload = async (filename: string) => {
       const clientRequestId = uuidv7();
