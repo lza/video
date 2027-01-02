@@ -367,7 +367,8 @@ describe("WP-04 upload and handoff API integration", () => {
         await tx`
           UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
           WHERE id = ${handoff.ticketId}::uuid AND status = 'CLAIMED'
-        `;;
+        `;
+      });
     };
 
     const response = await completeUpload(
