@@ -62,8 +62,6 @@ jobs:
         run: |
           pnpm db:generate
           git diff --exit-code -- pnpm-lock.yaml packages/db/drizzle
-      - name: Diagnose SSE formatting
-        run: pnpm exec prettier apps/web/src/app/api/assets/stream/route.ts | diff -u apps/web/src/app/api/assets/stream/route.ts - || true
       - name: Check formatting
         run: pnpm format:check
       - name: Lint
