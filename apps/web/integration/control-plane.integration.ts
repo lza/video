@@ -1092,6 +1092,24 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(missing.status).toBe(404);
 
+    const malformedClaim = await claimHandoff(
+      new NextRequest("http://localhost/api/handoff/not-a-token/claim"),
+    );
+    expect(malformedClaim.status).toBe(404);
+
+    const absentTicket = issueOpaqueToken();
+    const absentClaim = await claimHandoff(
+      new NextRequest(
+        `http://localhost/api/handoff/${absentTicket.token}/claim`,
+      ),
+    );
+    expect(absentClaim.status).toBe(404);
+    const absentDigestRows = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM mobile_handoff_tickets
+      WHERE token_digest = ${digestOpaqueToken(absentTicket.token)}
+    `;
+    expect(absentDigestRows[0]?.count).toBe(0);
+
     const expiredHandoff = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
     );
