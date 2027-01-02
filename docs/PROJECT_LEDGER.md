@@ -868,7 +868,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53272413038` passed on head `cf5dfe940424e56dc0fb3cbc2032da832791f23b`. PostgreSQL integration invalidated the REVIEW manifest mapping during external grant creation; the route returned 404 and wrote no PlaybackTicket. Web API/upload integration 75/75 across 11 files; shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100% across statements/branches/functions/lines. GAP-019 remains open.
 
 
-## WP-04 Stale COMPLETING inconclusive reconciliation branches — pending CI
+## WP-04 Stale COMPLETING inconclusive reconciliation branches — verified
 
 - Added PostgreSQL coverage for stale COMPLETING sessions whose provider object is absent or present at the wrong byte size. Both observations are intentionally non-terminal: the session remains COMPLETING, Asset remains UPLOADING, and no START_MASTER Outbox event is written. No external cleanup or unsafe terminal transition is inferred from inconclusive provider evidence.
-- CI pending; GAP-019 remains open.
+- Test fixture cleanup restores both sessions to fresh ACTIVE state and resets the Provider object, preventing contamination of later Sweeper tests. Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`; Web API/upload PostgreSQL integration 76/76 across 11 files; shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open.

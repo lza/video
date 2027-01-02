@@ -347,7 +347,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Pending current-head CI. GAP-019 remains open.
 
 
-### WP-04 COMPLETING reconciliation negative evidence — pending CI
+### WP-04 COMPLETING reconciliation negative evidence — CI verified
 
 - PostgreSQL integration now exercises missing provider object and wrong-size provider object for stale COMPLETING sessions. It asserts unchanged COMPLETING/UPLOADING states and zero START_MASTER events; both remain retryable/investigation-required rather than being guessed as failed or aborted.
-- CI pending. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+- Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`; Web API/upload PostgreSQL integration 76/76 across 11 files. The test restores fixture state so later Sweeper tests remain isolated. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
