@@ -318,9 +318,11 @@ describe("WP-04 remaining control-plane routes", () => {
 
   it("streams asset events and releases the connection on abort", async () => {
     await createAsset("TRANSCODING");
+    const client = "198.51.100.76";
     const controller = new AbortController();
     const response = await assetStream(
       new NextRequest("http://localhost/api/assets/stream", {
+        headers: { "x-forwarded-for": client },
         signal: controller.signal,
       }),
     );
@@ -331,7 +333,15 @@ describe("WP-04 remaining control-plane routes", () => {
     const first = await reader!.read();
     expect(new TextDecoder().decode(first.value)).toContain(": connected");
     controller.abort();
-    await reader!.cancel();
+    expect((await reader!.read()).done).toBe(true);
+
+    const reconnected = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", {
+        headers: { "x-forwarded-for": client },
+      }),
+    );
+    expect(reconnected.status).toBe(200);
+    await reconnected.body?.cancel();
   });
 
   it("streams Asset updates after an invalid Last-Event-ID fallback", async () => {
