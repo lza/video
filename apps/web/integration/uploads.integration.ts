@@ -3022,4 +3022,96 @@ describe("WP-04 upload and handoff API integration", () => {
       event_count: 0,
     });
   });
+
+  it("preserves repeated-complete idempotency after Outbox archival", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "archived-completion-event.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const completed = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(completed.status).toBe(200);
+    const firstBody = await completed.json();
+    const events = await readSql<
+      { id: string; payload: Record<string, unknown>; created_at: Date }[]
+    >`
+      SELECT id, payload, created_at FROM outbox_events
+      WHERE aggregate_id = ${initialized.assetId}::uuid
+        AND event_type = 'START_MASTER'
+    `;
+    expect(events).toHaveLength(1);
+    const originalEvent = events[0]!;
+
+    await writeSql`
+      INSERT INTO outbox_history_archive
+        (id, aggregate_id, event_type, payload, original_created_at)
+      VALUES (
+        ${originalEvent.id}::uuid,
+        ${initialized.assetId}::uuid,
+        'START_MASTER',
+        ${JSON.stringify(originalEvent.payload)}::jsonb,
+        ${originalEvent.created_at}
+      )
+    `;
+    await writeSql`
+      DELETE FROM outbox_events WHERE id = ${originalEvent.id}::uuid
+    `;
+
+    const repeatedAfterArchive = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(repeatedAfterArchive.status).toBe(200);
+    expect((await repeatedAfterArchive.json()).jobId).toBe(firstBody.jobId);
+
+    await writeSql`
+      INSERT INTO outbox_events (id, aggregate_id, event_type, payload, created_at)
+      VALUES (
+        ${uuidv7()}::uuid,
+        ${initialized.assetId}::uuid,
+        'START_MASTER',
+        ${JSON.stringify({
+          ...originalEvent.payload,
+          jobId: uuidv7(),
+        })}::jsonb,
+        ${originalEvent.created_at}
+      )
+    `;
+    const ambiguous = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(ambiguous.status).toBe(409);
+    const persisted = await readSql<
+      { active_count: number; archived_count: number }[]
+    >`
+      SELECT
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = ${initialized.assetId}::uuid
+           AND event_type = 'START_MASTER') AS active_count,
+        (SELECT count(*)::int FROM outbox_history_archive
+         WHERE aggregate_id = ${initialized.assetId}::uuid
+           AND event_type = 'START_MASTER') AS archived_count
+    `;
+    expect(persisted[0]).toEqual({ active_count: 1, archived_count: 1 });
+  });
 });
