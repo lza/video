@@ -2324,7 +2324,7 @@ describe("WP-04 upload and handoff API integration", () => {
         event_count: number;
         job_id: string;
       }[]
-    >\`
+    >`
       SELECT s.status AS session_status, a.status AS asset_status,
         h.status AS handoff_status,
         (SELECT count(*)::int FROM outbox_events
@@ -2336,7 +2336,7 @@ describe("WP-04 upload and handoff API integration", () => {
       JOIN media_assets a ON a.id = s.asset_id
       JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
       WHERE s.id = ${initialized.uploadSessionId}::uuid
-    \`;
+    `;
     expect(persisted[0]).toEqual({
       session_status: "COMPLETED",
       asset_status: "TRANSCODING",
@@ -2345,10 +2345,10 @@ describe("WP-04 upload and handoff API integration", () => {
       job_id: firstBody.jobId,
     });
 
-    await writeSql\`
+    await writeSql`
       UPDATE media_assets SET status = 'UPLOADING'
       WHERE id = ${initialized.assetId}::uuid
-    \`;
+    `;
     const inconsistentAsset = await completeUpload(
       post("http://localhost/api/uploads/complete", {
         uploadSessionId: initialized.uploadSessionId,
@@ -2356,15 +2356,15 @@ describe("WP-04 upload and handoff API integration", () => {
       }),
     );
     expect(inconsistentAsset.status).toBe(409);
-    await writeSql\`
+    await writeSql`
       UPDATE media_assets SET status = 'TRANSCODING'
       WHERE id = ${initialized.assetId}::uuid
-    \`;
+    `;
 
-    await writeSql\`
+    await writeSql`
       UPDATE mobile_handoff_tickets SET status = 'REVOKED'
       WHERE id = ${handoff.ticketId}::uuid
-    \`;
+    `;
     const inconsistentHandoff = await completeUpload(
       post("http://localhost/api/uploads/complete", {
         uploadSessionId: initialized.uploadSessionId,
@@ -2372,10 +2372,10 @@ describe("WP-04 upload and handoff API integration", () => {
       }),
     );
     expect(inconsistentHandoff.status).toBe(409);
-    await writeSql\`
+    await writeSql`
       UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
       WHERE id = ${handoff.ticketId}::uuid
-    \`;
+    `;
   });
 
   it("validates Asset and Handoff consistency on repeated abort", async () => {
@@ -2419,48 +2419,48 @@ describe("WP-04 upload and handoff API integration", () => {
 
     const persisted = await readSql<
       { session_status: string; asset_status: string; handoff_status: string }[]
-    >\`
+    >`
       SELECT s.status AS session_status, a.status AS asset_status,
         h.status AS handoff_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
       JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
       WHERE s.id = ${initialized.uploadSessionId}::uuid
-    \`;
+    `;
     expect(persisted[0]).toEqual({
       session_status: "ABORTED",
       asset_status: "ABORTED",
       handoff_status: "REVOKED",
     });
 
-    await writeSql\`
+    await writeSql`
       UPDATE media_assets SET status = 'UPLOADING'
       WHERE id = ${initialized.assetId}::uuid
-    \`;
+    `;
     const inconsistentAsset = await abortUpload(
       post("http://localhost/api/uploads/abort", {
         uploadSessionId: initialized.uploadSessionId,
       }),
     );
     expect(inconsistentAsset.status).toBe(409);
-    await writeSql\`
+    await writeSql`
       UPDATE media_assets SET status = 'ABORTED'
       WHERE id = ${initialized.assetId}::uuid
-    \`;
+    `;
 
-    await writeSql\`
+    await writeSql`
       UPDATE mobile_handoff_tickets SET status = 'CLAIMED'
       WHERE id = ${handoff.ticketId}::uuid
-    \`;
+    `;
     const inconsistentHandoff = await abortUpload(
       post("http://localhost/api/uploads/abort", {
         uploadSessionId: initialized.uploadSessionId,
       }),
     );
     expect(inconsistentHandoff.status).toBe(409);
-    await writeSql\`
+    await writeSql`
       UPDATE mobile_handoff_tickets SET status = 'REVOKED'
       WHERE id = ${handoff.ticketId}::uuid
-    \`;
+    `;
   });
 });
