@@ -27,10 +27,8 @@ export const GET = withApiHandler(
     const [lastTimestamp, lastId] = lastEventId?.split("|", 2) ?? [];
     let cursor =
       lastTimestamp === undefined ? new Date(0) : new Date(lastTimestamp);
-    let cursorId: string | null = null;
-    if (lastId !== undefined && uuidCursorPattern.test(lastId)) {
-      cursorId = lastId;
-    }
+    let cursorId: string | null =
+      lastId !== undefined && uuidCursorPattern.test(lastId) ? lastId : null;
     if (Number.isNaN(cursor.getTime())) {
       cursor = new Date(0);
       cursorId = null;
