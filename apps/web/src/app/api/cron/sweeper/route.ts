@@ -82,10 +82,14 @@ export const POST = withApiHandler(
     `;
       if (expired.length > 0) {
         const ids = expired.map((row) => row.id);
-        await tx`
-        UPDATE upload_sessions SET status = 'ABORTING', updated_at = now()
-        WHERE id = ANY(${ids}::uuid[]) AND status IN ('EXPIRED', 'ABORTING')
-      `;
+        const claimed = await tx<{ id: string }[]>`
+          UPDATE upload_sessions SET status = 'ABORTING', updated_at = now()
+          WHERE id = ANY(${ids}::uuid[]) AND status IN ('EXPIRED', 'ABORTING')
+          RETURNING id
+        `;
+        if (claimed.length !== expired.length) {
+          throw new Error("Upload cleanup claim changed during Sweeper selection");
+        }
       }
       return {
         playback: playback.length,
