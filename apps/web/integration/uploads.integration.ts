@@ -2515,7 +2515,9 @@ describe("WP-04 upload and handoff API integration", () => {
       SELECT provider_upload_id FROM upload_sessions
       WHERE id = ${initialized.uploadSessionId}::uuid
     `;
-    const providerUpload = storage.uploads.get(providerRows[0]!.provider_upload_id);
+    const providerUpload = storage.uploads.get(
+      providerRows[0]!.provider_upload_id,
+    );
     expect(providerUpload).toBeDefined();
     providerUpload!.completed = true;
 
