@@ -38,10 +38,7 @@ export const GET = withApiHandler(
     const releaseConnection = () => {
       if (released) return;
       released = true;
-      const remaining = Math.max(
-        0,
-        (activeConnections.get(client) ?? 1) - 1,
-      );
+      const remaining = Math.max(0, (activeConnections.get(client) ?? 1) - 1);
       if (remaining === 0) {
         activeConnections.delete(client);
       } else {
