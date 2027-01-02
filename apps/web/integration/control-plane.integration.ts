@@ -387,9 +387,9 @@ describe("WP-04 remaining control-plane routes", () => {
 
   it("closes SSE and releases its connection after a database poll failure", async () => {
     const client = "198.51.100.80";
-    vi.spyOn(database, "readSql").mockRejectedValueOnce(
-      new Error("Database poll failed"),
-    );
+    const readSqlSpy = vi
+      .spyOn(database, "readSql")
+      .mockRejectedValueOnce(new Error("Database poll failed"));
     const response = await assetStream(
       new NextRequest("http://localhost/api/assets/stream", {
         headers: { "x-forwarded-for": client },
@@ -409,6 +409,7 @@ describe("WP-04 remaining control-plane routes", () => {
       expect(closed.done).toBe(true);
     } finally {
       await reader.cancel();
+      readSqlSpy.mockRestore();
     }
 
     const reconnected = await assetStream(
@@ -1376,8 +1377,10 @@ describe("WP-04 remaining control-plane routes", () => {
     try {
       storage.healthy = true;
       storage.failHealth = false;
-      await vi.advanceTimersByTimeAsync(30_001);
-      databaseRead.mockRejectedValueOnce(new Error("Database health check failed"));
+      await vi.advanceTimersByTimeAsync(100_001);
+      databaseRead.mockRejectedValueOnce(
+        new Error("Database health check failed"),
+      );
       const databaseUnavailable = await systemHealth(
         new NextRequest("http://localhost/api/system/health"),
       );
@@ -1389,7 +1392,9 @@ describe("WP-04 remaining control-plane routes", () => {
 
       await vi.advanceTimersByTimeAsync(30_001);
       storage.failHealth = true;
-      databaseRead.mockRejectedValueOnce(new Error("Database health check failed"));
+      databaseRead.mockRejectedValueOnce(
+        new Error("Database health check failed"),
+      );
       const bothUnavailable = await systemHealth(
         new NextRequest("http://localhost/api/system/health"),
       );
