@@ -1296,6 +1296,25 @@ describe("WP-04 remaining control-plane routes", () => {
       SELECT status FROM media_assets WHERE id = ${assetId}::uuid
     `;
     expect(state[0]?.status).toBe("REVIEW_READY");
+    const outbox = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id = ${assetId}::uuid
+    `;
+    expect(outbox[0]?.count).toBe(0);
+
+    const missingAsset = await submitQoe(
+      post("http://localhost/api/telemetry/qoe", {
+        assetId: uuidv7(),
+        startupTimeMs: 100,
+      }),
+    );
+    expect(missingAsset.status).toBe(404);
+    const afterMissingAsset = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM outbox_events
+      WHERE aggregate_id = ${assetId}::uuid
+    `;
+    expect(afterMissingAsset[0]?.count).toBe(0);
+
     const invalid = await submitQoe(
       post("http://localhost/api/telemetry/qoe", {}),
     );
