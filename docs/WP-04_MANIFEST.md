@@ -397,7 +397,7 @@
 | Stale `COMPLETING` reconciliation | If provider object exists with exact expected size: same atomic completion tuple as Finalizer | Missing object, wrong size, or HEAD dependency failure leaves session `COMPLETING`, Asset `UPLOADING`, and no `START_MASTER`; not inferred as failure/abort | `uploads.integration.ts`: inconclusive absent/wrong-size object; provider HEAD failure; retryable completion cases |
 | Retry failed media processing | Asset `FAILED → TRANSCODING`; new `START_MASTER`; UploadSession/Handoff history unchanged | Missing source returns conflict and preserves `FAILED`; Outbox persistence failure rolls back Asset update | `control-plane.integration.ts`: retry with source; missing source; retry/publish/Worker Outbox rollback |
 | Publish request | Asset `REVIEW_READY → PUBLISHING`; `START_PUBLISHER` in same transaction | Invalid state, missing Asset, or Outbox persistence failure rejects/rolls back | `control-plane.integration.ts`: publish atomicity; rollback; route state conflicts |
-| Worker chunk completion | Asset remains `TRANSCODING`; Segment becomes `SUCCEEDED`; when all expected chunks succeed, `START_PACKAGER` is inserted | Missing Asset/Segment, failed Segment, non-TRANSCODING Asset reject; duplicate SUCCEEDED callback is idempotent; Outbox failure rolls Segment back | `control-plane.integration.ts`: duplicate chunk completion; missing/non-TRANSCODING; Outbox rollback |
+| Worker chunk completion | Asset remains `TRANSCODING`; Segment becomes `SUCCEEDED`; when all expected chunks succeed, `START_PACKAGER` is inserted | Missing Asset/Segment, failed Segment, non-TRANSCODING Asset reject; duplicate SUCCEEDED callback is idempotent; Outbox failure rolls Segment back; distinct final-chunk callbacks serialize on Asset `FOR UPDATE` | `control-plane.integration.ts`: duplicate chunk completion; missing/non-TRANSCODING; Outbox rollback; deterministic concurrent distinct-final-chunk test asserts one completion result and exactly one START_PACKAGER |
 | Outbox lease lifecycle | `PENDING → PROCESSING → COMPLETED`, or `PROCESSING → PENDING` with backoff, or `PROCESSING → FAILED` at max attempts | Stale lease token cannot complete/fail/renew; expired lease is reclaimed; transaction failure rolls claim/reclamation back; dispatch adapter unconfigured means no claims | `outbox.integration.ts`: lease fencing; reclaim; backoff; due-time; advisory lock; dispatch success/failure; stale lease; rollback; max attempts |
 
 ### Explicit boundary: Outbox terminal state is not Asset terminal state
@@ -442,3 +442,12 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 | `uploads/status` | `uploads.integration.ts` |
 | `worker/chunk-complete` | `control-plane.integration.ts` |
 
+
+
+### Worker distinct-final-chunk concurrency fence — CI verified
+
+- Source review identified a READ COMMITTED race: two callbacks for different final Segments could both hold the Asset row with `FOR SHARE`, update separate Segment rows, then each count the other transaction's Segment as not yet committed. Both could return `completed: false`, leaving every Segment `SUCCEEDED` but no `START_PACKAGER`.
+- Worker chunk completion now locks the Asset row with `FOR UPDATE` before locking/updating the Segment. This serializes callbacks for one Asset so the later callback observes prior committed Segment state and atomically inserts the one packaging intent.
+- Added a PostgreSQL integration test with a sequence-backed trigger rendezvous to force the old interleaving. It asserts both HTTP responses are 200, exactly one response has `completed: true`, both Segment rows are `SUCCEEDED`, and exactly one `START_PACKAGER` row exists.
+- Shared CI run `53290143423` passed on head `0da1ddd7b5c598fd58ce8af7bdc892ff7e6a8cc2`: Web API/upload PostgreSQL integration 92/92 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
+- This closes the identified Worker final-chunk interleaving only. GAP-019 remains open for the remaining exhaustive route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
