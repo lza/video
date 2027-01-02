@@ -539,3 +539,12 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - Existing tests continue to cover malformed/expired/revoked/exhausted links, Asset missing/non-PUBLISHED, missing PUBLIC manifest, zero-row view increment, concurrent max-view consumption and PlaybackTicket insertion rollback, with persistent view/ticket assertions on the relevant branches.
 - Shared CI run `53294517531` passed on source/test head `b3b05120c33d91410c0ea1e25c0936d98db444fe`: Web API/upload PostgreSQL integration 97/97 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
 - This closes only the absent-token and CDN dependency outcome branches. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Asset list cursor validation, stable pagination and grouped counts — CI verified
+
+- Added 400-response coverage for malformed cursor payload, invalid cursor UUID, invalid cursor timestamp, `limit=0`, and unsupported Asset status. The existing malformed base64/JSON cursor case remains covered.
+- Pagination fixtures now use identical `created_at` values for two rows, forcing the `(created_at, id)` tie-breaker to be exercised across page boundaries; both rows appear exactly once and the second page has no next cursor.
+- Asset counts now assert the complete seven-status response key set, in addition to positive counts for populated states.
+- Shared CI run `53295578022` passed on source/test head `d2a69a9c3ea3dcb3f4a2025e10b73a7fa1cca759`: Web API/upload PostgreSQL integration 97/97 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
+- This closes the listed Asset list/count validation and pagination branches only. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
