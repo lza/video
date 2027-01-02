@@ -1082,3 +1082,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Existing tests cover malformed, expired, revoked and exhausted links; missing/non-PUBLISHED Asset; missing PUBLIC manifest; zero-row view increment; concurrent max-view consumption; and PlaybackTicket insertion rollback with persistent-state assertions.
 - Shared CI run `53294517531` passed on source/test head `b3b05120c33d91410c0ea1e25c0936d98db444fe`: Web API/upload integration 97/97 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Asset list cursor / grouped count branches — CI verified
+
+- Added 400 assertions for malformed cursor shape, invalid cursor UUID, invalid cursor timestamp, limit below minimum and unsupported status. Existing malformed cursor parsing remains covered.
+- Pagination now assigns the same created_at to both fixture rows, exercising the `(created_at, id)` cursor tie-breaker. Both rows are returned exactly once across two pages.
+- Asset counts response asserts all seven supported Asset status keys.
+- Shared CI run `53295578022` passed on source/test head `d2a69a9c3ea3dcb3f4a2025e10b73a7fa1cca759`: Web API/upload integration 97/97 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
