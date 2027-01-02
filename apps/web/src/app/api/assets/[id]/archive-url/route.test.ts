@@ -22,11 +22,21 @@ describe("Archive URL defensive transaction branches", () => {
   });
 
   it("returns 404 when the Asset is absent during the final transaction recheck", async () => {
-    vi.mocked(readSql).mockResolvedValueOnce([
+    const readSqlMock = readSql as unknown as {
+      mockResolvedValueOnce(value: unknown): void;
+    };
+    readSqlMock.mockResolvedValueOnce([
       { object_key: "assets/archive/manifest.m3u8", status: "REVIEW_READY" },
-    ] as never);
+    ]);
     const transactionQuery = vi.fn().mockResolvedValue([]);
-    vi.mocked(writeSql.begin).mockImplementationOnce(async (callback) =>
+    const beginMock = writeSql.begin as unknown as {
+      mockImplementationOnce(
+        implementation: (
+          callback: (transaction: never) => Promise<unknown>,
+        ) => Promise<unknown>,
+      ): void;
+    };
+    beginMock.mockImplementationOnce(async (callback) =>
       callback(transactionQuery as never),
     );
 
