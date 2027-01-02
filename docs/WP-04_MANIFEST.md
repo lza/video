@@ -513,3 +513,11 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - After removing the duplicate logical reference, retry succeeds and the test verifies UploadSession `ABORTED`, Asset `ABORTED`, and the original Handoff `REVOKED`.
 - Shared CI run `53293525539` passed on source/test head `e2e1e76aa8b42419bc7c72ffa46afca409fa96c4`: Web API/upload PostgreSQL integration 96/96 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
 - This closes only the multiple-Handoff Manual Abort branch. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Sweeper multiple-Handoff logical-reference guard — CI verified
+
+- Added a PostgreSQL integration case with two CLAIMED Handoff tickets referencing one expired Upload Asset. Sweeper reports one cleanup failure and zero completed aborts; the persisted tuple remains UploadSession `ABORTING`, Asset `UPLOADING`, and both Handoff tickets `CLAIMED`.
+- After removing the duplicate logical reference and making the ABORTING row eligible for retry, the next Sweeper run completes the exact terminal tuple: UploadSession `ABORTED`, Asset `ABORTED`, original Handoff `REVOKED`.
+- The initial CI attempt failed only the formatting check for the newly added test; formatting was corrected. Shared CI run `53293937316` passed on source/test head `ffd207e34cb40c3b4cbba03ce829128aed4b3dbf`: Web API/upload PostgreSQL integration 97/97 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
+- This closes only the multiple-Handoff Sweeper branch. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
