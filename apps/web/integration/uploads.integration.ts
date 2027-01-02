@@ -294,6 +294,11 @@ describe("WP-04 upload and handoff API integration", () => {
   });
 
   it("reuses the persisted job id when another finalizer wins", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
     const clientRequestId = uuidv7();
     const initializedResponse = await initializeUpload(
       post(
@@ -303,6 +308,7 @@ describe("WP-04 upload and handoff API integration", () => {
           originalFilename: "concurrent-finalization.mp4",
           mimeType: "video/mp4",
           byteSize: 1024,
+          handoffToken: handoff.token,
         },
         { "idempotency-key": clientRequestId },
       ),
@@ -358,7 +364,10 @@ describe("WP-04 upload and handoff API integration", () => {
             })}::jsonb
           )
         `;
-      });
+        await tx`
+          UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
+          WHERE id = ${handoff.ticketId}::uuid AND status = 'CLAIMED'
+        `;;
     };
 
     const response = await completeUpload(
@@ -376,6 +385,11 @@ describe("WP-04 upload and handoff API integration", () => {
     `;
     expect(events).toHaveLength(1);
     expect(events[0]?.payload["jobId"]).toBe(persistedJobId);
+    const handoffState = await readSql<{ status: string }[]>`
+      SELECT status FROM mobile_handoff_tickets
+      WHERE id = ${handoff.ticketId}::uuid
+    `;
+    expect(handoffState[0]?.status).toBe("CONSUMED");
   });
   it("rejects finalization when the session changes or its completion event is missing", async () => {
     async function createCompletingUpload(filename: string) {
