@@ -580,3 +580,12 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 
 - PostgreSQL integration now submits two simultaneous requests with the same Playback Ticket and asserts one 200, one 404, the expected returned key, and no remaining ticket row.
 - This is evidence for atomic one-time consumption under concurrent requests. CI run `53310961956` passed on `04e80be6ebfb08ea4e862be765603e349a818d78`: Web API/upload integration 103/103 across 11 files; review-playback integration 7/7; unit 19/19; all four coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed. This verifies only the concurrent ClearKey consumption branch; GAP-019 remains open.
+
+
+### Review play-session grant / PlaybackTicket persistence failure — CI verified
+
+- Added PostgreSQL failure injection after successful review Storage Grant creation: reject the PlaybackTicket INSERT, require HTTP 500, assert no PlaybackTicket row, and assert the response contains neither `directoryGrant` nor `playbackTicket`.
+- The external grant has a configured 1,800-second expiry; the PlaybackTicket expires after 30 seconds. The current StoragePort has no grant-revocation operation, so a grant created before ticket persistence fails is not actively revoked; since its credentials are never returned, the unused grant is bounded by provider expiry. This is not proof of real provider revocation or S3/COS runtime behavior.
+- External grant creation remains outside the DB transaction. Existing post-grant Asset-state and exact REVIEW manifest mapping rechecks remain covered.
+- Shared CI run `53312130268` passed on source/test head `25bfb2c9b8863fd9e84272538b75dd810e4bad70`: Web API/upload PostgreSQL integration 104/104 across 11 files; review-playback integration 8/8; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 and statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
+- This closes only the listed review-session persistence-failure branch. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked. Real Storage provider acceptance remains deferred to final integration.
