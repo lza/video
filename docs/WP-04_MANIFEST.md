@@ -589,3 +589,12 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - External grant creation remains outside the DB transaction. Existing post-grant Asset-state and exact REVIEW manifest mapping rechecks remain covered.
 - Shared CI run `53312130268` passed on source/test head `25bfb2c9b8863fd9e84272538b75dd810e4bad70`: Web API/upload PostgreSQL integration 104/104 across 11 files; review-playback integration 8/8; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 and statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
 - This closes only the listed review-session persistence-failure branch. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked. Real Storage provider acceptance remains deferred to final integration.
+
+
+### QoE Telemetry validation, optional Asset association and DB failure — CI verified
+
+- Expanded shared Zod contract coverage across numeric/string/UUID boundaries, including negative and over-limit values, fractional rebuffer count, malformed Asset UUID, and empty payload.
+- PostgreSQL route integration now verifies valid Asset-associated telemetry (202, unchanged Asset status, no Outbox row), valid telemetry without assetId (202), missing Asset (404), and empty body (400). Injected Asset lookup DB failure maps to 500 INTERNAL_ERROR.
+- The route performs only optional Asset existence SELECT and structured logging; no QoE persistence, Asset mutation or Outbox write occurs. Authentication/authorization remains deferred to unified user 3A.
+- Shared CI run 53312905909 passed on source/test head 45e316c893bf2ab5d9a9d0dbb5b8eda0da77ea57: Web API/upload integration 105/105 across 11 files; control-plane 39/39; review-playback 8/8; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 and all coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
+- This closes only the listed QoE branches. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
