@@ -11,13 +11,28 @@ export const POST = withApiHandler(
   async () => {
     const completing = await reconcileCompletingUploads();
     const outbox = await drainOutboxBatch();
-    // Persist the expiry boundary before claiming cleanup. If the process
-    // stops between these statements, the next Sweeper can resume EXPIRED rows.
-    await writeSql`
-      UPDATE upload_sessions
-      SET status = 'EXPIRED', updated_at = now()
-      WHERE status = 'ACTIVE' AND expires_at <= now()
-    `;
+    // Persist expiry in a bounded transaction before claiming cleanup.
+    // If the process stops after this commit, the next Sweeper can resume EXPIRED rows.
+    await writeSql.begin(async (tx) => {
+      const candidates = await tx<{ id: string }[]>`
+        SELECT id FROM upload_sessions
+        WHERE status = 'ACTIVE' AND expires_at <= now()
+        ORDER BY expires_at
+        LIMIT 100
+        FOR UPDATE SKIP LOCKED
+      `;
+      if (candidates.length === 0) return;
+      const ids = candidates.map((row) => row.id);
+      const marked = await tx<{ id: string }[]>`
+        UPDATE upload_sessions
+        SET status = 'EXPIRED', updated_at = now()
+        WHERE id = ANY(${ids}::uuid[]) AND status = 'ACTIVE'
+        RETURNING id
+      `;
+      if (marked.length !== candidates.length) {
+        throw new Error("Expired upload state changed during Sweeper marking");
+      }
+    });
     const selected = await writeSql.begin(async (tx) => {
       const playback = await tx<{ id: string }[]>`
       DELETE FROM playback_tickets WHERE expires_at <= now() RETURNING id
