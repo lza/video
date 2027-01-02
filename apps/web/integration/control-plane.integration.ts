@@ -395,9 +395,7 @@ describe("WP-04 remaining control-plane routes", () => {
         ),
       );
       expect(invalidatedMapping.status).toBe(404);
-      const mappingState = await readSql<
-        { validation_status: string }[]
-      >`
+      const mappingState = await readSql<{ validation_status: string }[]>`
         SELECT validation_status FROM storage_mappings
         WHERE id = ${mappingId}::uuid
       `;
