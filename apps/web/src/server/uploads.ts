@@ -421,7 +421,7 @@ async function finalizeCompletedUpload(session: {
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
       WHERE s.id = ${session.id}::uuid
-          FOR UPDATE OF s, a
+      FOR UPDATE OF s, a
     `;
     const state = current[0];
     if (state === undefined) {
@@ -784,7 +784,7 @@ export async function abortUpload(input: UploadAbortInput) {
         FROM upload_sessions s
         JOIN media_assets a ON a.id = s.asset_id
         WHERE s.id = ${session.id}::uuid
-          FOR UPDATE OF s, a
+        FOR UPDATE OF s, a
       `;
       return (
         current[0]?.session_status === "ABORTED" &&
@@ -861,7 +861,7 @@ export async function abortUpload(input: UploadAbortInput) {
         FROM upload_sessions s
         JOIN media_assets a ON a.id = s.asset_id
         WHERE s.id = ${session.id}::uuid
-          FOR UPDATE OF s, a
+        FOR UPDATE OF s, a
       `;
       if (
         current[0]?.session_status === "ABORTED" &&
