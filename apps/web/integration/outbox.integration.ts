@@ -266,6 +266,49 @@ describe("WP-04 Outbox lease integration", () => {
     }
   });
 
+  it("counts failed dispatches that lose their lease", async () => {
+    const id = await insertPendingEvent();
+    configureOutboxDispatchPort({
+      isReady: () => true,
+      async dispatch(event) {
+        await writeSql`
+          UPDATE outbox_events
+          SET status = 'PENDING', lease_token = NULL, lease_expires_at = NULL
+          WHERE id = ${event.id}::uuid
+        `;
+        throw new Error("dispatch failed after lease was lost");
+      },
+    });
+    try {
+      const result = await drainOutboxBatch(1);
+      expect(result).toEqual({
+        deferred: false,
+        claimed: 1,
+        delivered: 0,
+        failed: 0,
+        leaseLost: 1,
+      });
+      const rows = await readSql<
+        { status: string; lease_token: string | null; last_error_code: string | null }[]
+      >`
+        SELECT status, lease_token, last_error_code
+        FROM outbox_events WHERE id = ${id}::uuid
+      `;
+      expect(rows[0]).toEqual({
+        status: "PENDING",
+        lease_token: null,
+        last_error_code: null,
+      });
+    } finally {
+      configureOutboxDispatchPort({
+        isReady: () => false,
+        async dispatch() {
+          throw new Error("Dispatch is unavailable");
+        },
+      });
+    }
+  });
+
   it("rolls back expired-lease reclamation when the claim transaction fails", async () => {
     const id = uuidv7();
     const aggregateId = uuidv7();
