@@ -2443,7 +2443,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(finalState[0]?.status).toBe("ABORTED");
   });
 
-  it("keeps Sweeper cleanup retryable when multiple Handoff tickets reference an Asset", async () => {
+  it("keeps Sweeper retryable for duplicate Handoff references", async () => {
     const handoffResponse = await createHandoff(
       post("http://localhost/api/handoff/create", {}),
     );
@@ -2521,7 +2521,9 @@ describe("WP-04 remaining control-plane routes", () => {
       SET updated_at = now() - interval '3 minutes'
       WHERE id = ${initialized.uploadSessionId}::uuid AND status = 'ABORTING'
     `;
-    const recovered = await runSweeper(post("http://localhost/api/cron/sweeper"));
+    const recovered = await runSweeper(
+      post("http://localhost/api/cron/sweeper"),
+    );
     expect(recovered.status).toBe(200);
     const recoveredBody = await recovered.json();
     expect(recoveredBody.uploadsAborted).toBe(1);
