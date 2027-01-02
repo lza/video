@@ -212,6 +212,39 @@ describe("WP-04 remaining control-plane routes", () => {
       new NextRequest("http://localhost/api/assets?cursor=not-a-cursor"),
     );
     expect(invalidCursor.status).toBe(400);
+    const malformedCursor = Buffer.from("{}").toString("base64url");
+    const malformedCursorResponse = await listAssets(
+      new NextRequest(
+        `http://localhost/api/assets?cursor=${malformedCursor}`,
+      ),
+    );
+    expect(malformedCursorResponse.status).toBe(400);
+    const invalidUuidCursor = Buffer.from(
+      JSON.stringify({ createdAt: "2030-01-01T00:00:00.000Z", id: "not-uuid" }),
+    ).toString("base64url");
+    const invalidUuidCursorResponse = await listAssets(
+      new NextRequest(
+        `http://localhost/api/assets?cursor=${invalidUuidCursor}`,
+      ),
+    );
+    expect(invalidUuidCursorResponse.status).toBe(400);
+    const invalidDateCursor = Buffer.from(
+      JSON.stringify({ createdAt: "not-a-date", id: uuidv7() }),
+    ).toString("base64url");
+    const invalidDateCursorResponse = await listAssets(
+      new NextRequest(
+        `http://localhost/api/assets?cursor=${invalidDateCursor}`,
+      ),
+    );
+    expect(invalidDateCursorResponse.status).toBe(400);
+    const invalidLimit = await listAssets(
+      new NextRequest("http://localhost/api/assets?limit=0"),
+    );
+    expect(invalidLimit.status).toBe(400);
+    const invalidStatus = await listAssets(
+      new NextRequest("http://localhost/api/assets?status=UNKNOWN"),
+    );
+    expect(invalidStatus.status).toBe(400);
 
     const prefix = `cursor-${uuidv7()}`;
     const pageAssetA = await createAsset("UPLOADING", `${prefix}-a.mp4`);
@@ -219,12 +252,7 @@ describe("WP-04 remaining control-plane routes", () => {
     await writeSql`
       UPDATE media_assets
       SET created_at = '2030-01-01T00:00:00.000100Z'::timestamptz
-      WHERE id = ${pageAssetA}::uuid
-    `;
-    await writeSql`
-      UPDATE media_assets
-      SET created_at = '2030-01-01T00:00:00.000200Z'::timestamptz
-      WHERE id = ${pageAssetB}::uuid
+      WHERE id = ANY(${[pageAssetA, pageAssetB]}::uuid[])
     `;
     const firstPage = await listAssets(
       new NextRequest(`http://localhost/api/assets?query=${prefix}&limit=1`),
@@ -249,6 +277,15 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(counted.status).toBe(200);
     const counts = (await counted.json()).counts;
+    expect(Object.keys(counts).sort()).toEqual([
+      "ABORTED",
+      "FAILED",
+      "PUBLISHED",
+      "PUBLISHING",
+      "REVIEW_READY",
+      "TRANSCODING",
+      "UPLOADING",
+    ]);
     expect(counts.UPLOADING).toBeGreaterThanOrEqual(1);
     expect(counts.FAILED).toBeGreaterThanOrEqual(1);
   });
