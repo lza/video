@@ -1073,3 +1073,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - ClearKey is a one-shot operation: ticket consumption is intentionally irreversible even if subsequent Asset or decryption checks fail. Review-session ticket insertion occurs only after grant creation and post-grant Asset/manifest revalidation.
 - Shared CI run `53294225068` passed on source/test head `f7ae304dc23ae1356ff3b411e39f597ac161968e`: Web API/upload integration 97/97 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 ShareLink absent-token / CDN dependency outcomes — CI verified
+
+- Added a valid opaque token with no ShareLink row; playback returns 404 and PostgreSQL confirms zero rows for its digest. This covers the absent logical reference separately from malformed token validation.
+- Missing PUBLIC_CDN_DOMAIN now asserts 503 with no view increment and no PlaybackTicket, proving the dependency check occurs before consumption.
+- Existing tests cover malformed, expired, revoked and exhausted links; missing/non-PUBLISHED Asset; missing PUBLIC manifest; zero-row view increment; concurrent max-view consumption; and PlaybackTicket insertion rollback with persistent-state assertions.
+- Shared CI run `53294517531` passed on source/test head `b3b05120c33d91410c0ea1e25c0936d98db444fe`: Web API/upload integration 97/97 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
