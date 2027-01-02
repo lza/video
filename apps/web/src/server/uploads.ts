@@ -376,13 +376,7 @@ export async function signUploadParts(input: UploadSignInput) {
       expiresAt: expiresAt.toISOString(),
     })),
   );
-  const stillActive = await writeSql<{ id: string }[]>`
-    SELECT id FROM upload_sessions
-    WHERE id = ${session.id}::uuid
-      AND status = 'ACTIVE'
-      AND expires_at > now()
-    FOR SHARE
-  `;
+  const stillActive = await writeSql<{ id: string }[]>`SELECT id FROM upload_sessions WHERE id = ${session.id}::uuid AND status = 'ACTIVE' AND expires_at > now() FOR SHARE`;
   if (stillActive.length !== 1) {
     throw new ApiError(
       409,
