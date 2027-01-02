@@ -611,6 +611,117 @@ describe("WP-04 remaining control-plane routes", () => {
     }
   });
 
+  it("returns 404 when Archive references disappear after signing", async () => {
+    async function createArchiveFixture() {
+      const assetId = await createAsset("REVIEW_READY");
+      const logicalTrackId = uuidv7();
+      await writeSql`
+        INSERT INTO logical_tracks (id, asset_id, track_type)
+        VALUES (${logicalTrackId}::uuid, ${assetId}::uuid, 'VIDEO')
+      `;
+      const { mappingId, objectKey } = await createManifest(assetId, "ARCHIVE");
+      await writeSql`
+        INSERT INTO track_artifacts
+          (id, asset_id, logical_track_id, status, object_key, byte_size, sha256,
+           archive_mapping_id, validation_status, validated_at)
+        VALUES
+          (${uuidv7()}::uuid, ${assetId}::uuid, ${logicalTrackId}::uuid,
+           'SUCCEEDED', ${objectKey}, 128, ${"e".repeat(64)}, ${mappingId}::uuid,
+           'VALID', now())
+      `;
+      return { assetId, logicalTrackId, mappingId };
+    }
+
+    async function requestArchive(assetId: string, logicalTrackId: string) {
+      return archiveUrl(
+        new NextRequest(
+          `http://localhost/api/assets/${assetId}/archive-url?trackId=${logicalTrackId}`,
+          { method: "POST" },
+        ),
+      );
+    }
+
+    const missingMapping = await createArchiveFixture();
+    storage.onSignArchiveRead = async () => {
+      await writeSql`
+        DELETE FROM storage_mappings WHERE id = ${missingMapping.mappingId}::uuid
+      `;
+    };
+    try {
+      const response = await requestArchive(
+        missingMapping.assetId,
+        missingMapping.logicalTrackId,
+      );
+      expect(response.status).toBe(404);
+    } finally {
+      storage.onSignArchiveRead = null;
+    }
+
+    const missingTrack = await createArchiveFixture();
+    storage.onSignArchiveRead = async () => {
+      await writeSql`
+        DELETE FROM logical_tracks WHERE id = ${missingTrack.logicalTrackId}::uuid
+      `;
+    };
+    try {
+      const response = await requestArchive(
+        missingTrack.assetId,
+        missingTrack.logicalTrackId,
+      );
+      expect(response.status).toBe(404);
+    } finally {
+      storage.onSignArchiveRead = null;
+    }
+
+    const missingArtifact = await createArchiveFixture();
+    storage.onSignArchiveRead = async () => {
+      await writeSql`
+        DELETE FROM track_artifacts
+        WHERE asset_id = ${missingArtifact.assetId}::uuid
+          AND logical_track_id = ${missingArtifact.logicalTrackId}::uuid
+      `;
+    };
+    try {
+      const response = await requestArchive(
+        missingArtifact.assetId,
+        missingArtifact.logicalTrackId,
+      );
+      expect(response.status).toBe(404);
+    } finally {
+      storage.onSignArchiveRead = null;
+    }
+
+    const missingAsset = await createArchiveFixture();
+    storage.onSignArchiveRead = async () => {
+      await writeSql`
+        ALTER TABLE media_assets DISABLE TRIGGER trg_prevent_media_asset_delete
+      `;
+      try {
+        await writeSql`
+          DELETE FROM media_assets WHERE id = ${missingAsset.assetId}::uuid
+        `;
+      } finally {
+        await writeSql`
+          ALTER TABLE media_assets ENABLE TRIGGER trg_prevent_media_asset_delete
+        `;
+      }
+    };
+    try {
+      const response = await requestArchive(
+        missingAsset.assetId,
+        missingAsset.logicalTrackId,
+      );
+      expect(response.status).toBe(404);
+      const trigger = await readSql<{ enabled: string }[]>`
+        SELECT tgenabled AS enabled FROM pg_trigger
+        WHERE tgname = 'trg_prevent_media_asset_delete'
+      `;
+      expect(trigger[0]?.enabled).toBe("O");
+    } finally {
+      storage.onSignArchiveRead = null;
+    }
+  });
+
   it("publishes REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
     const assetId = await createAsset("REVIEW_READY");
     const previousReadOnly = process.env["READ_ONLY_MODE"];
