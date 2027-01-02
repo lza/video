@@ -17,6 +17,16 @@ type UploadSignInput = ReturnType<typeof uploadSignPartsRequestSchema.parse>;
 type UploadCompleteInput = ReturnType<typeof uploadCompleteRequestSchema.parse>;
 type UploadAbortInput = ReturnType<typeof uploadAbortRequestSchema.parse>;
 
+type UploadTerminalState = {
+  session_status: string;
+  asset_status: string;
+};
+
+type UploadCompletionEvent = {
+  event_count: number;
+  job_id: string | null;
+};
+
 function timestampToIso(value: Date | string): string {
   return (value instanceof Date ? value : new Date(value)).toISOString();
 }
@@ -401,9 +411,7 @@ async function finalizeCompletedUpload(session: {
       );
     }
 
-    const current = await tx<
-      { session_status: string; asset_status: string }[]
-    >`
+    const current = await tx<UploadTerminalState[]>`
       SELECT s.status AS session_status, a.status AS asset_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
@@ -426,9 +434,7 @@ async function finalizeCompletedUpload(session: {
           "Completed upload has inconsistent Asset or Handoff state",
         );
       }
-      const events = await tx<
-        { event_count: number; job_id: string | null }[]
-      >`
+      const events = await tx<UploadCompletionEvent[]>`
         SELECT count(*)::int AS event_count,
                min(payload->>'jobId') AS job_id
         FROM outbox_events
@@ -755,9 +761,7 @@ export async function abortUpload(input: UploadAbortInput) {
         WHERE claimed_asset_id = ${session.asset_id}::uuid
         FOR UPDATE
       `;
-      const current = await tx<
-        { session_status: string; asset_status: string }[]
-      >`
+      const current = await tx<UploadTerminalState[]>`
         SELECT s.status AS session_status, a.status AS asset_status
         FROM upload_sessions s
         JOIN media_assets a ON a.id = s.asset_id
