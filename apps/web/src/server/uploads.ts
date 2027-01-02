@@ -744,8 +744,40 @@ export async function abortUpload(input: UploadAbortInput) {
   const session = rows[0];
   if (session === undefined)
     throw new ApiError(404, "NOT_FOUND", "Upload session not found");
-  if (session.status === "ABORTED")
+  if (session.status === "ABORTED") {
+    const consistent = await writeSql.begin(async (tx) => {
+      const handoffTickets = await tx<{ id: string; status: string }[]>\`
+        SELECT id, status FROM mobile_handoff_tickets
+        WHERE claimed_asset_id = ${session.asset_id}::uuid
+        FOR UPDATE
+      \`;
+      const current = await tx<{
+        session_status: string;
+        asset_status: string;
+      }[]>\`
+        SELECT s.status AS session_status, a.status AS asset_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        WHERE s.id = ${session.id}::uuid
+        FOR UPDATE OF s, a
+      \`;
+      return (
+        current[0]?.session_status === "ABORTED" &&
+        current[0]?.asset_status === "ABORTED" &&
+        (handoffTickets.length === 0 ||
+          (handoffTickets.length === 1 &&
+            handoffTickets[0]?.status === "REVOKED"))
+      );
+    });
+    if (!consistent) {
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Aborted upload has inconsistent Asset or Handoff state",
+      );
+    }
     return { uploadSessionId: session.id, status: "ABORTED" as const };
+  }
   if (session.status === "COMPLETED" || session.status === "COMPLETING") {
     throw new ApiError(
       409,
