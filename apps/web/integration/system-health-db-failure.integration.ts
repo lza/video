@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@video/db", () => ({
-  writeSql: vi.fn().mockRejectedValue(new Error("simulated database failure")),
+  readSql: vi.fn().mockRejectedValue(new Error("simulated database failure")),
 }));
 
 vi.mock("@/server/storage-runtime", () => ({
@@ -11,7 +11,7 @@ vi.mock("@/server/storage-runtime", () => ({
   },
 }));
 
-import { writeSql } from "@video/db";
+import { readSql } from "@video/db";
 import { GET as systemHealth } from "../src/app/api/system/health/route";
 
 describe("System health database dependency failures", () => {
@@ -40,6 +40,6 @@ describe("System health database dependency failures", () => {
         storage: "ok",
       },
     });
-    expect(writeSql).toHaveBeenCalledTimes(1);
+    expect(readSql).toHaveBeenCalledTimes(1);
   });
 });
