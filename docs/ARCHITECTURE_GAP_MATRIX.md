@@ -473,3 +473,12 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Existing coverage verifies ACTIVE validation (200, still ACTIVE), expired/repeated/non-ACTIVE claim (404), claim/status DB read failures (503), and status projections for ACTIVE/EXPIRED/CLAIMED/CONSUMED/REVOKED. Upload lifecycle tests verify persisted CLAIMED/CONSUMED/REVOKED transitions, rollback and concurrency.
 - Shared CI run `53292299866` passed on `b487054f391e8c21a02f51b959ca71e0b302004f`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the two missing-token claim branches. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Handoff / Upload initialization / missing-session branches — CI verified
+
+- Handoff claim malformed and valid-but-absent opaque tokens both return 404; the absent digest has no persisted ticket row. Existing tests cover ACTIVE read-only validation, expiry, repeated/non-ACTIVE state, DB failures and all five status projections.
+- Upload initialization validates Idempotency-Key and extension/MIME before side effects; provider multipart create failure leaves no Asset/UploadSession rows; replay rejects non-UPLOADING Asset and no-ACTIVE-session states without creating duplicates.
+- Unknown session IDs return 404 for status, sign-parts, complete and abort; no UploadSession row or provider multipart side effect exists.
+- Shared CI run `53293263275` passed on `6986cc37b77ed1ad6fc8929b804a6e5182fac99d`: Web API/upload integration 95/95; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only these identified branches. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
