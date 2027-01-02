@@ -5,8 +5,8 @@
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
 **本次源码验收基线 HEAD：** `88825d975374daaa57965ec7179ccebc36d74cfd`
-**文档同步：** 已同步至分支 HEAD `b08a8af73dbd3339514332270b2a790d586956f7`
-**最新源码 Shared CI：** Run `53307138820`（source/test head `88825d975374daaa57965ec7179ccebc36d74cfd`）全部通过；前序文档同步 CI Run `53306845165` 亦全部通过。
+**文档同步：** 已同步至分支 HEAD `381e1d15cc661549caac2743dca169fd46d28313`
+**最新源码 Shared CI：** Run `53307138820`（source/test head `88825d975374daaa57965ec7179ccebc36d74cfd`）全部通过；最新架构/台账文档同步 CI Run `53307683473` 亦全部通过。
 
 ## 目标与范围
 

@@ -1116,5 +1116,5 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - Updated the Worker `chunk-complete` API row in `ARCHITECTURE.md` to reflect the explicit project decision that API identity/authentication is deferred until user 3A integration; removed the stale `WORKER_WEBHOOK_SECRET` implementation requirement from the current WP-04 contract.
 - Replaced the stale optimistic-lock wording with the implemented and CI-verified same-Asset `FOR UPDATE` serialization, Segment row lock, status-conditional UPDATE / `RETURNING` affected-row check, and same-transaction START_PACKAGER Outbox insertion.
-- Source/test evidence: CI run `53307138820` passed on `88825d975374daaa57965ec7179ccebc36d74cfd`; this architecture wording correction is documentation-only and is verified by the next docs-sync CI run.
+- Source/test evidence: CI run `53307138820` passed on `88825d975374daaa57965ec7179ccebc36d74cfd`; architecture wording correction was verified by docs-sync CI run `53307683473`, which also passed.
 - No API authentication or authorization mechanism was added. That boundary remains deferred to the user's 3A integration decision.
