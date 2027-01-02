@@ -383,6 +383,34 @@ describe("WP-04 remaining control-plane routes", () => {
     storage.failArchiveSigning = false;
     storage.onSignArchiveRead = async () => {
       await writeSql`
+        UPDATE storage_mappings SET validation_status = 'INVALID'
+        WHERE id = ${mappingId}::uuid
+      `;
+    };
+    try {
+      const invalidatedMapping = await archiveUrl(
+        new NextRequest(
+          `http://localhost/api/assets/${assetId}/archive-url?trackId=${logicalTrackId}`,
+          { method: "POST" },
+        ),
+      );
+      expect(invalidatedMapping.status).toBe(404);
+      const mappingState = await readSql<
+        { validation_status: string }[]
+      >`
+        SELECT validation_status FROM storage_mappings
+        WHERE id = ${mappingId}::uuid
+      `;
+      expect(mappingState[0]?.validation_status).toBe("INVALID");
+    } finally {
+      storage.onSignArchiveRead = null;
+    }
+    await writeSql`
+      UPDATE storage_mappings SET validation_status = 'VALID'
+      WHERE id = ${mappingId}::uuid
+    `;
+    storage.onSignArchiveRead = async () => {
+      await writeSql`
         UPDATE media_assets SET status = 'PUBLISHED'
         WHERE id = ${assetId}::uuid
       `;
