@@ -1018,3 +1018,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - The defensive post-sign missing-Asset branch remains fail-closed. The database `prevent_media_asset_delete()` trigger forbids physical Asset deletion, so the test does not bypass that invariant to simulate the branch.
 - Shared CI run `53291276904` passed on source/test head `7cc6ebb1b09ab7945248d5f22daa9f0d1e8b77de`: Web API/upload PostgreSQL integration 92/92 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18; statements/branches/functions/lines 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
 - GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Publish / Retry missing-Asset branches — CI verified
+
+- Added PostgreSQL integration assertions for valid UUIDs that reference no Asset on both publish and retry routes. Both return 409; the test verifies zero Asset rows and zero Outbox events for each missing aggregate.
+- Existing cases continue to cover non-eligible existing Asset states, successful publish/retry transitions, missing retry source, repeated requests, and Outbox insertion failure rollback.
+- Shared CI run `53291532463` passed on source/test head `c4e2dc61ff5f031f795a40ca2b7662754deaf93`: Web API/upload PostgreSQL integration 92/92 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18; statements/branches/functions/lines 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
+- This is source and CI evidence only. GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
