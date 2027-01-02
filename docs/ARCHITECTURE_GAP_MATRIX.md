@@ -345,3 +345,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Post-grant review playback checks that the same manifest object key still belongs to a VALID REVIEW VIDEO_MANIFEST mapping for the Asset, using short row locks. A deterministic PostgreSQL test invalidates the mapping during grant creation and verifies no PlaybackTicket is written.
 - Pending current-head CI. GAP-019 remains open.
+
+
+### WP-04 COMPLETING reconciliation negative evidence — pending CI
+
+- PostgreSQL integration now exercises missing provider object and wrong-size provider object for stale COMPLETING sessions. It asserts unchanged COMPLETING/UPLOADING states and zero START_MASTER events; both remain retryable/investigation-required rather than being guessed as failed or aborted.
+- CI pending. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.

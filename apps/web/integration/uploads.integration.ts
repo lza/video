@@ -15,6 +15,7 @@ import {
   type StoragePort,
 } from "../src/server/storage-port";
 import { configureStoragePort } from "../src/server/storage-runtime";
+import { reconcileCompletingUploads } from "../src/server/uploads";
 
 if (process.env["DATABASE_POOL_URL"] === undefined) {
   throw new Error(
@@ -714,6 +715,96 @@ describe("WP-04 upload and handoff API integration", () => {
       asset_status: "UPLOADING",
     });
   });
+  it("keeps inconclusive stale COMPLETING sessions retryable during reconciliation", async () => {
+    const missingRequestId = uuidv7();
+    const missingInit = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId: missingRequestId,
+          originalFilename: "reconcile-missing.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": missingRequestId },
+      ),
+    );
+    const missing = await missingInit.json();
+
+    const wrongSizeRequestId = uuidv7();
+    const wrongSizeInit = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId: wrongSizeRequestId,
+          originalFilename: "reconcile-wrong-size.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": wrongSizeRequestId },
+      ),
+    );
+    const wrongSize = await wrongSizeInit.json();
+    const providerRows = await readSql<
+      { id: string; provider_upload_id: string }[]
+    >`
+      SELECT id, provider_upload_id FROM upload_sessions
+      WHERE id IN (${missing.uploadSessionId}::uuid, ${wrongSize.uploadSessionId}::uuid)
+      ORDER BY id
+    `;
+    const wrongSizeProvider = storage.uploads.get(
+      providerRows.find((row) => row.id === wrongSize.uploadSessionId)!
+        .provider_upload_id,
+    );
+    if (wrongSizeProvider === undefined) {
+      throw new Error("Expected wrong-size provider upload to exist");
+    }
+    wrongSizeProvider.completed = true;
+
+    await writeSql`
+      UPDATE upload_sessions
+      SET status = 'COMPLETING', updated_at = now() - interval '3 minutes'
+      WHERE id IN (${missing.uploadSessionId}::uuid, ${wrongSize.uploadSessionId}::uuid)
+    `;
+    storage.headObjectByteSizeOverride = 512;
+    try {
+      await expect(reconcileCompletingUploads()).resolves.toEqual({
+        completed: 0,
+        failed: 0,
+      });
+    } finally {
+      storage.headObjectByteSizeOverride = undefined;
+    }
+
+    const state = await readSql<
+      {
+        session_id: string;
+        session_status: string;
+        asset_status: string;
+        event_count: number;
+      }[]
+    >`
+      SELECT s.id AS session_id, s.status AS session_status,
+        a.status AS asset_status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id IN (${missing.uploadSessionId}::uuid, ${wrongSize.uploadSessionId}::uuid)
+      ORDER BY s.id
+    `;
+    expect(state).toEqual(
+      [missing.uploadSessionId, wrongSize.uploadSessionId]
+        .sort()
+        .map((sessionId) => ({
+          session_id: sessionId,
+          session_status: "COMPLETING",
+          asset_status: "UPLOADING",
+          event_count: 0,
+        })),
+    );
+  });
+
   it("retries after multipart completion integrity failures", async () => {
     const emptyEtagRequestId = uuidv7();
     const emptyEtagInit = await initializeUpload(

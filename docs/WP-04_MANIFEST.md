@@ -291,3 +291,9 @@
 - PlaybackTicket persistence now re-locks the logical resource and storage mapping, requiring the same manifest object key to remain a VALID REVIEW VIDEO_MANIFEST for the Asset. The external grant remains outside the DB transaction. A deterministic PostgreSQL integration hook invalidates the mapping during grant creation and asserts 404 with no PlaybackTicket.
 - Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 - Shared CI run `53272413038` passed on head `cf5dfe940424e56dc0fb3cbc2032da832791f23b`, verifying the post-grant REVIEW manifest mapping recheck and no-ticket rejection. Web API/upload PostgreSQL integration: 75/75 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+
+
+## 2027-01-02 — COMPLETING reconciliation inconclusive-object branches — pending CI
+
+- Source-to-test review found the stale COMPLETING reconciler's negative evidence branches were not covered: provider object absent and provider object present with the wrong byte size. Both are intentionally non-terminal/inconclusive: reconciliation must not mark the Asset as failed/aborted, emit START_MASTER, or mutate the session; the row remains COMPLETING for later retry/operational investigation. This avoids treating an absent object observation or integrity mismatch as proof that an external completion can safely be compensated.
+- Added a PostgreSQL integration test that exercises both branches in one run and asserts session/Asset/outbox database outcomes. CI pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
