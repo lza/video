@@ -79,6 +79,21 @@ export const POST = withApiHandler(
           "Asset is not available for review playback",
         );
       }
+      const currentManifest = await tx<{ id: string }[]>`
+        SELECT sm.id
+        FROM storage_mappings sm
+        JOIN logical_resources lr ON lr.id = sm.logical_resource_id
+        WHERE lr.asset_id = ${assetId}::uuid
+          AND lr.resource_type = 'VIDEO_MANIFEST'
+          AND sm.storage_purpose = 'REVIEW'
+          AND sm.validation_status = 'VALID'
+          AND sm.object_key = ${manifests[0]!.object_key}
+        LIMIT 1
+        FOR SHARE OF lr, sm
+      `;
+      if (currentManifest[0] === undefined) {
+        throw new ApiError(404, "NOT_FOUND", "Review manifest not found");
+      }
       await tx`
         INSERT INTO playback_tickets (id, asset_id, token_digest, expires_at)
         VALUES (${uuidv7()}::uuid, ${assetId}::uuid, ${issued.digest}, ${expiresAt.toISOString()})

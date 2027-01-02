@@ -339,3 +339,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Review playback re-locks and revalidates REVIEW_READY after external grant creation; deterministic test changes the Asset to FAILED during grant creation and confirms no PlaybackTicket. Archive URL re-locks the Asset and the same validated ARCHIVE mapping after signing; deterministic test changes the Asset to PUBLISHED during signing and confirms no signed URL is returned.
 - Shared CI run `53161223435` passed on head `8187566e4f3d7e7b9505d2f29f0c72f6865552b0`; Web API/upload PostgreSQL integration 74/74 across 11 files, control-plane 26/26. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 Review manifest mapping TOCTOU — pending CI
+
+- Post-grant review playback checks that the same manifest object key still belongs to a VALID REVIEW VIDEO_MANIFEST mapping for the Asset, using short row locks. A deterministic PostgreSQL test invalidates the mapping during grant creation and verifies no PlaybackTicket is written.
+- Pending current-head CI. GAP-019 remains open.

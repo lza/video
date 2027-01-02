@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { v7 as uuidv7 } from "uuid";
-import { writeSql } from "@video/db";
+import { readSql, writeSql } from "@video/db";
 import {
   encryptSecret,
   masterKeyRingFromEnvironment,
@@ -16,6 +16,7 @@ import { configureStoragePort } from "../src/server/storage-runtime";
 
 class ReviewStoragePort implements StoragePort {
   failGrant = false;
+  onGrant: (() => Promise<void>) | null = null;
   readonly grants: {
     bucketPurpose: "REVIEW";
     assetId: string;
@@ -58,6 +59,7 @@ class ReviewStoragePort implements StoragePort {
     readonly expiresInSeconds: 1800;
   }) {
     if (this.failGrant) throw new Error("Review storage grant failed");
+    if (this.onGrant !== null) await this.onGrant();
     this.grants.push(input);
     return {
       accessKeyId: "temporary-access-key",
@@ -203,6 +205,33 @@ describe("WP-04 review content security", () => {
       post(`http://localhost/api/assets/${noManifestAsset}/play-session`, {}),
     );
     expect(missingManifest.status).toBe(404);
+  });
+
+  it("rejects a review manifest invalidated while the storage grant is created", async () => {
+    const assetId = await createReviewAsset();
+    storage.onGrant = async () => {
+      await writeSql`
+        UPDATE storage_mappings
+        SET validation_status = 'INVALID'
+        WHERE logical_resource_id IN (
+          SELECT id FROM logical_resources WHERE asset_id = ${assetId}::uuid
+        )
+          AND storage_purpose = 'REVIEW'
+      `;
+    };
+    try {
+      const response = await createReviewSession(
+        post(`http://localhost/api/assets/${assetId}/play-session`, {}),
+      );
+      expect(response.status).toBe(404);
+      const tickets = await readSql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM playback_tickets
+        WHERE asset_id = ${assetId}::uuid
+      `;
+      expect(tickets[0]?.count).toBe(0);
+    } finally {
+      storage.onGrant = null;
+    }
   });
 
   it("issues a read-only asset-prefix grant and consumes a one-time ClearKey ticket", async () => {

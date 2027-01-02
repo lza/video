@@ -283,3 +283,10 @@
 - After signing, the route now re-locks the Asset `FOR SHARE`, rejects PUBLISHED state, and verifies the same validated ARCHIVE mapping is still present under row locks before returning the URL. The external signing call remains outside the DB transaction. A deterministic test changes the Asset to PUBLISHED during signing and asserts 409 without returning the URL.
 - Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 - Shared CI run `53161223435` passed on head `8187566e4f3d7e7b9505d2f29f0c72f6865552b0`, verifying both post-external-operation Asset/mapping rechecks. Web API/upload PostgreSQL integration: 74/74 across 11 files; control-plane 26/26. Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+
+
+## 2027-01-02 — Review manifest mapping TOCTOU guard — pending CI
+
+- Source audit found review playback rechecked Asset status after external grant creation but did not revalidate the exact REVIEW manifest mapping used to create the grant. A mapping could become INVALID or disappear while the external call was in flight.
+- PlaybackTicket persistence now re-locks the logical resource and storage mapping, requiring the same manifest object key to remain a VALID REVIEW VIDEO_MANIFEST for the Asset. The external grant remains outside the DB transaction. A deterministic PostgreSQL integration hook invalidates the mapping during grant creation and asserts 404 with no PlaybackTicket.
+- Current-head CI is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
