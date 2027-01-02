@@ -690,7 +690,6 @@ describe("WP-04 remaining control-plane routes", () => {
     } finally {
       storage.onSignArchiveRead = null;
     }
-
   });
 
   it("publishes REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
