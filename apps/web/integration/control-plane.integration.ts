@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { v7 as uuidv7 } from "uuid";
 import { readSql, writeSql } from "@video/db";
+import * as database from "@video/db";
 import { POST as archiveUrl } from "../src/app/api/assets/[id]/archive-url/route";
 import { POST as publishAsset } from "../src/app/api/assets/[id]/publish/route";
 import { POST as retryAsset } from "../src/app/api/assets/[id]/retry/route";
@@ -382,6 +383,41 @@ describe("WP-04 remaining control-plane routes", () => {
     } finally {
       await reader.cancel();
     }
+  });
+
+  it("closes SSE and releases its connection after a database poll failure", async () => {
+    const client = "198.51.100.80";
+    vi.spyOn(database, "readSql").mockRejectedValueOnce(
+      new Error("Database poll failed"),
+    );
+    const response = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", {
+        headers: { "x-forwarded-for": client },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    try {
+      const connected = await reader.read();
+      expect(new TextDecoder().decode(connected.value)).toContain(": connected");
+      const failure = await reader.read();
+      expect(new TextDecoder().decode(failure.value)).toContain(
+        '"code":"DEPENDENCY_UNAVAILABLE"',
+      );
+      expect(failure.done).toBe(false);
+      const closed = await reader.read();
+      expect(closed.done).toBe(true);
+    } finally {
+      await reader.cancel();
+    }
+
+    const reconnected = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", {
+        headers: { "x-forwarded-for": client },
+      }),
+    );
+    expect(reconnected.status).toBe(200);
+    await reconnected.body?.cancel();
   });
 
   it("releases SSE resources on consumer cancel and permits reconnect", async () => {
@@ -1328,6 +1364,45 @@ describe("WP-04 remaining control-plane routes", () => {
       expect(failed.status).toBe(503);
       expect(await failed.json()).toEqual(degradedBody);
     } finally {
+      storage.healthy = true;
+      storage.failHealth = false;
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports database-only and combined dependency failures", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const databaseRead = vi.spyOn(database, "readSql");
+    try {
+      storage.healthy = true;
+      storage.failHealth = false;
+      await vi.advanceTimersByTimeAsync(30_001);
+      databaseRead.mockRejectedValueOnce(new Error("Database health check failed"));
+      const databaseUnavailable = await systemHealth(
+        new NextRequest("http://localhost/api/system/health"),
+      );
+      expect(databaseUnavailable.status).toBe(503);
+      expect(await databaseUnavailable.json()).toEqual({
+        status: "degraded",
+        dependencies: { database: "unavailable", storage: "ok" },
+      });
+
+      await vi.advanceTimersByTimeAsync(30_001);
+      storage.failHealth = true;
+      databaseRead.mockRejectedValueOnce(new Error("Database health check failed"));
+      const bothUnavailable = await systemHealth(
+        new NextRequest("http://localhost/api/system/health"),
+      );
+      expect(bothUnavailable.status).toBe(503);
+      expect(await bothUnavailable.json()).toEqual({
+        status: "degraded",
+        dependencies: {
+          database: "unavailable",
+          storage: "unavailable",
+        },
+      });
+    } finally {
+      databaseRead.mockRestore();
       storage.healthy = true;
       storage.failHealth = false;
       vi.useRealTimers();
