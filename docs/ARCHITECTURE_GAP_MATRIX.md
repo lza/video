@@ -504,3 +504,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Review-session creation tests assert no ticket row on storage-grant failure, non-REVIEW_READY Asset, missing manifest, and post-grant Asset/mapping invalidation. The route only inserts the ticket after successful grant and post-grant revalidation.
 - Shared CI run `53294225068` passed on `f7ae304dc23ae1356ff3b411e39f597ac161968e`: Web API/upload integration 97/97; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only these review-playback/ClearKey persisted-outcome assertions. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 ShareLink absent-token / CDN dependency outcomes — CI verified
+
+- Share playback now tests a valid-but-absent opaque token (404, zero digest rows) and missing CDN configuration (503, no view increment, no PlaybackTicket).
+- Existing tests cover malformed/expired/revoked/exhausted links, Asset missing/non-PUBLISHED, missing PUBLIC manifest, zero-row view increment, concurrent max-view consumption and PlaybackTicket insertion rollback.
+- Shared CI run `53294517531` passed on `b3b05120c33d91410c0ea1e25c0936d98db444fe`: Web API/upload integration 97/97; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only these ShareLink branches. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
