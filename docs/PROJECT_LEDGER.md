@@ -1157,3 +1157,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - No route implementation change was needed; this closes the identified list/count database-read failure outcomes only. It does not claim exhaustive Asset route coverage or real-environment acceptance.
 - Shared CI run `53313731421` passed on source/test head `82904d920ff79bfc9edd8e07656f07a79e01389e`: formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, Shared/security runtime tests, DB unit/integration tests, Web API/upload integration tests, unit coverage, dependency/license audits and Next.js production build all passed.
 - GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real object-storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — WP-04 Asset SSE abort / connection-slot release — CI verified
+
+- Strengthened the SSE AbortSignal integration test to use a stable client key, assert that the stream reader reaches `done` after abort, and reconnect with the same client key successfully. This proves the abort path releases its per-client connection slot, not merely that consumer cancellation is tolerated.
+- Existing SSE PostgreSQL integration also covers the 300-connection limit (301st request returns 429), release after cancellation, reconnect after database poll failure, dependency-unavailable error event followed by stream close, invalid Last-Event-ID fallback, and composite timestamp/UUID cursor continuation.
+- Shared CI run `53314361085` passed on source/test head `32e3713c5d060c79378882deb020b6573412b3f9`: Web API/upload integration 106/106 across 11 files; control-plane integration 40/40; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 19/19 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This closes the identified SSE abort-slot-release assertion only; GAP-019 remains open for exhaustive route/branch/affected-row reconciliation. Real storage, browser E2E and production deployment acceptance remain deferred; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
