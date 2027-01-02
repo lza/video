@@ -606,3 +606,11 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - No route business logic changed. This verifies only the two database-failure outcomes, not all Asset route branches or real-environment behavior.
 - Shared CI run `53313731421` passed on source/test head `82904d920ff79bfc9edd8e07656f07a79e01389e`. Formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, Shared/security runtime tests, DB unit/integration, Web API/upload integration, unit coverage, dependency/license audits and Next.js build all passed.
 - GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked. Real storage, browser E2E and production deployment acceptance remain deferred.
+
+
+### Asset SSE abort / connection-slot release — CI verified
+
+- Strengthened the AbortSignal test: after opening an SSE stream under a stable client key, abort must make the reader complete, and a new connection from that same client must be accepted. This verifies abort releases the per-client slot.
+- Existing SSE tests cover the 300-connection cap and 429 overflow, cancellation/reconnect, DB poll failure event + close + reconnect, invalid Last-Event-ID fallback, and composite cursor continuation.
+- Shared CI run `53314361085` passed on source/test head `32e3713c5d060c79378882deb020b6573412b3f9`: Web API/upload integration 106/106 across 11 files; control-plane 40/40; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all four coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- GAP-019 remains open; this does not establish real-environment acceptance. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
