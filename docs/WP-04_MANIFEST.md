@@ -505,3 +505,11 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - A first CI attempt exposed a test-isolation assumption (`storage.uploads.size` was hard-coded to 1 despite earlier tests sharing the storage fixture); the assertion now compares against the per-test starting count. A formatting-only CI failure was also corrected. These were test issues, not product-code failures.
 - Shared CI run `53293263275` passed on source/test head `6986cc37b77ed1ad6fc8929b804a6e5182fac99d`: Web API/upload PostgreSQL integration 95/95 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
 - This closes only the enumerated Handoff and Upload branches. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Manual Abort multiple-Handoff logical-reference guard — CI verified
+
+- Added a PostgreSQL integration case with two `CLAIMED` Handoff tickets referencing one Upload Asset. Manual Abort returns 409 after entering retryable `ABORTING`; the test verifies Asset remains `UPLOADING`, both tickets remain `CLAIMED`, and no partial terminal tuple is committed.
+- After removing the duplicate logical reference, retry succeeds and the test verifies UploadSession `ABORTED`, Asset `ABORTED`, and the original Handoff `REVOKED`.
+- Shared CI run `53293525539` passed on source/test head `e2e1e76aa8b42419bc7c72ffa46afca409fa96c4`: Web API/upload PostgreSQL integration 96/96 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
+- This closes only the multiple-Handoff Manual Abort branch. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
