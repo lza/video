@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前代码提交：** `f0c74eea96914ec5dc71eff2f2514cee9f36d943`
-**最近一次已同步文档提交：** `f0bb245afcc0cfb92661368a42845dc5fb324240`
-**最新 Shared CI：** Run `53156363625`（head `f0c74eea96914ec5dc71eff2f2514cee9f36d943`）全部通过。
+**当前分支 HEAD：** `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`
+**最近一次已同步文档提交：** `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`
+**最新 Shared CI：** Run `53273542172`（head `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`）全部通过。
 
 ## 目标与范围
 
@@ -25,12 +25,12 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 69/69 tests，11 files |
+| Web API / Upload PostgreSQL integration | 76/76 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
 | Unit coverage | Statements / branches / functions / lines 均 100% |
-| Shared CI | Code head Run `53130152140` success；包含台账/矩阵/本 Manifest 的文档树 Run `53130556640` success |
+| Shared CI | Latest head Run `53273542172` success；包含台账/矩阵/本 Manifest 的文档树已由同一 CI 验证 |
 
 已覆盖的增量证据包括：Sweeper 过期资源清理与恢复、Outbox lease reclamation / stale-token fencing / dispatch retry、health probe degraded behavior、Handoff 生命周期与 claim、upload initialization DB failure compensation、upload abort finalization DB failure 映射 503、concurrent upload finalizer 复用已持久化 jobId、ACTIVE→COMPLETING 原子 claim 竞争、对象大小/ETag/HEAD 完整性失败与重试。
 
@@ -296,5 +296,5 @@
 ## 2027-01-02 — COMPLETING reconciliation inconclusive-object branches — verified
 
 - Source-to-test review found the stale COMPLETING reconciler's negative evidence branches were not covered: provider object absent and provider object present with the wrong byte size. Both are intentionally non-terminal/inconclusive: reconciliation must not mark the Asset as failed/aborted, emit START_MASTER, or mutate the session; the row remains COMPLETING for later retry/operational investigation. This avoids treating an absent object observation or integrity mismatch as proof that an external completion can safely be compensated.
-- Added a PostgreSQL integration test that exercises both branches in one run and asserts session/Asset/outbox database outcomes. CI pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+- Added a PostgreSQL integration test that exercises both branches in one run and asserts session/Asset/outbox database outcomes. CI run `53273344815` passed; test fixture cleanup prevents contamination of subsequent Sweeper tests. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 - Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`: Web API/upload PostgreSQL integration 76/76 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.

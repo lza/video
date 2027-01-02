@@ -12,7 +12,7 @@
 
 ## 当前阶段与唯一开放工作包
 
-### 当前状态（2027-01-01）
+### 当前状态（2027-01-02）
 
 **WP-00、WP-01、WP-02、WP-03 均已完成并关闭；当前唯一开放工作包为 WP-04 — 后端 API 与业务状态控制面（实现与集成验证进行中，正式 PR #17 保持 Draft）。** WP-03 正式 PR #9 已合并，merge commit `ea8f9d4d986eb581eb3f28eb275abcaefbdd0ba9`；正式 Shared CI run `53084097817` 在 PR HEAD `96fd440b5b538010d1016c7a6f8e3ffd5516a36d` 上全绿，且合并树与已验证 PR HEAD tree 完全一致。
 
@@ -872,3 +872,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 
 - Added PostgreSQL coverage for stale COMPLETING sessions whose provider object is absent or present at the wrong byte size. Both observations are intentionally non-terminal: the session remains COMPLETING, Asset remains UPLOADING, and no START_MASTER Outbox event is written. No external cleanup or unsafe terminal transition is inferred from inconclusive provider evidence.
 - Test fixture cleanup restores both sessions to fresh ACTIVE state and resets the Provider object, preventing contamination of later Sweeper tests. Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`; Web API/upload PostgreSQL integration 76/76 across 11 files; shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open.
+
+
+## WP-04 当前 CI 与源码对账进度（2027-01-02）
+
+- Branch `feat/wp04-control-plane` HEAD `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`; PR #17 remains Open / Draft / not merged.
+- Shared CI run `53273542172` passed on that exact HEAD. Web API/upload PostgreSQL integration 76/76 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
+- Added PostgreSQL coverage for stale COMPLETING reconciliation with absent and wrong-sized provider objects. The test confirms session remains COMPLETING, Asset remains UPLOADING, no START_MASTER event is emitted, and fixtures are restored to prevent cross-suite contamination.
+- GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation; WP-05 remains blocked; no real object-storage or browser E2E acceptance is claimed.
