@@ -576,7 +576,7 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - Shared CI run `53308731001` passed on `8809498a4f52c7f8f04d81a1438d77c3152b0d64`: Web API/upload integration 102/102 across 11 files; unit 19/19; all four coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed. This verifies only the malformed-CDN atomicity branch; GAP-019 remains open.
 
 
-### ClearKey concurrent one-time ticket consumption — CI pending
+### ClearKey concurrent one-time ticket consumption — CI verified
 
 - PostgreSQL integration now submits two simultaneous requests with the same Playback Ticket and asserts one 200, one 404, the expected returned key, and no remaining ticket row.
-- This is evidence for atomic one-time consumption under concurrent requests. CI is pending; this does not close GAP-019.
+- This is evidence for atomic one-time consumption under concurrent requests. CI run `53310961956` passed on `04e80be6ebfb08ea4e862be765603e349a818d78`: Web API/upload integration 103/103 across 11 files; review-playback integration 7/7; unit 19/19; all four coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed. This verifies only the concurrent ClearKey consumption branch; GAP-019 remains open.

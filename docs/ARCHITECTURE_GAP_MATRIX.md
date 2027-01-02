@@ -544,7 +544,7 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - A malformed CDN base is covered by a PostgreSQL integration case asserting a 500 response with no persisted view increment or ticket. Shared CI run `53308731001` passed on `8809498a4f52c7f8f04d81a1438d77c3152b0d64`: Web API/upload integration 102/102; unit 19/19; all configured coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed. This does not close GAP-019.
 
 
-## 2027-01-02 — WP-04 ClearKey concurrent ticket consumption — CI pending
+## 2027-01-02 — WP-04 ClearKey concurrent ticket consumption — CI verified
 
 - Added a same-ticket concurrent request test for the atomic `DELETE ... RETURNING` consume path. Expected outcomes: exactly one 200 with the key, one 404 replay, and zero remaining ticket rows.
-- CI pending; GAP-019 remains open.
+- CI run `53310961956` passed on `04e80be6ebfb08ea4e862be765603e349a818d78`: Web API/upload integration 103/103; review-playback integration 7/7; unit 19/19; all configured coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed. GAP-019 remains open.

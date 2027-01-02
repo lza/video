@@ -1127,7 +1127,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53308731001` passed on source/test head `8809498a4f52c7f8f04d81a1438d77c3152b0d64`: Web API/upload PostgreSQL integration 102/102 across 11 files; unit 19/19; statements/branches/functions/lines 100%; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next.js build all passed. This verifies the malformed-CDN atomicity assertion only; it does not close the broader ShareLink route matrix or GAP-019. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 
 
-## 2027-01-02 — WP-04 concurrent ClearKey one-time ticket consumption — CI pending
+## 2027-01-02 — WP-04 concurrent ClearKey one-time ticket consumption — CI verified
 
 - Added a PostgreSQL integration race using two concurrent ClearKey requests carrying the same valid Playback Ticket. It asserts exactly one 200 key-delivery response and one 404 replay response, verifies the successful response contains the expected review key, and confirms the ticket digest is absent from `playback_tickets` afterward.
 - This verifies the existing atomic `DELETE ... WHERE expires_at > now() RETURNING asset_id` single-winner behavior under concurrency; no route implementation change or additional authentication boundary was introduced. CI evidence is pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
