@@ -250,6 +250,77 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(storage.uploads.size).toBe(previousUploadCount);
   });
 
+  it("rejects idempotent initialization when the prior Asset or active session is no longer eligible", async () => {
+    const makeUpload = async (filename: string) => {
+      const clientRequestId = uuidv7();
+      const body = {
+        clientRequestId,
+        originalFilename: filename,
+        mimeType: "video/mp4",
+        byteSize: 1024,
+      };
+      const response = await initializeUpload(
+        post("http://localhost/api/uploads/init", body, {
+          "idempotency-key": clientRequestId,
+        }),
+      );
+      expect(response.status).toBe(201);
+      return { clientRequestId, body, result: await response.json() };
+    };
+
+    const failedAsset = await makeUpload("idempotency-failed-asset.mp4");
+    await writeSql`
+      UPDATE media_assets SET status = 'FAILED'
+      WHERE id = ${failedAsset.result.assetId}::uuid
+    `;
+    const failedReplay = await initializeUpload(
+      post("http://localhost/api/uploads/init", failedAsset.body, {
+        "idempotency-key": failedAsset.clientRequestId,
+      }),
+    );
+    expect(failedReplay.status).toBe(409);
+    const failedAssetState = await readSql<
+      { asset_status: string; session_count: number }[]
+    >`
+      SELECT a.status AS asset_status,
+        (SELECT count(*)::int FROM upload_sessions
+         WHERE asset_id = a.id) AS session_count
+      FROM media_assets a WHERE a.id = ${failedAsset.result.assetId}::uuid
+    `;
+    expect(failedAssetState[0]).toEqual({
+      asset_status: "FAILED",
+      session_count: 1,
+    });
+
+    const inactiveSession = await makeUpload("idempotency-inactive-session.mp4");
+    await writeSql`
+      UPDATE upload_sessions
+      SET status = 'EXPIRED', expires_at = now() - interval '1 minute'
+      WHERE id = ${inactiveSession.result.uploadSessionId}::uuid
+    `;
+    const inactiveReplay = await initializeUpload(
+      post("http://localhost/api/uploads/init", inactiveSession.body, {
+        "idempotency-key": inactiveSession.clientRequestId,
+      }),
+    );
+    expect(inactiveReplay.status).toBe(409);
+    const inactiveState = await readSql<
+      { asset_status: string; session_status: string; session_count: number }[]
+    >`
+      SELECT a.status AS asset_status, s.status AS session_status,
+        (SELECT count(*)::int FROM upload_sessions
+         WHERE asset_id = a.id) AS session_count
+      FROM media_assets a
+      JOIN upload_sessions s ON s.asset_id = a.id
+      WHERE a.id = ${inactiveSession.result.assetId}::uuid
+    `;
+    expect(inactiveState[0]).toEqual({
+      asset_status: "UPLOADING",
+      session_status: "EXPIRED",
+      session_count: 1,
+    });
+  });
+
   it("initializes idempotently, signs bounded parts, completes and persists the worker event", async () => {
     const clientRequestId = uuidv7();
     const requestBody = {
