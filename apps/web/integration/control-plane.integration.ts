@@ -722,6 +722,20 @@ describe("WP-04 remaining control-plane routes", () => {
       }),
     );
     expect(conflict.status).toBe(409);
+
+    const missingAssetId = uuidv7();
+    const missing = await createShareLink(
+      post(`http://localhost/api/assets/${missingAssetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    expect(missing.status).toBe(404);
+    const missingLinks = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM asset_share_links
+      WHERE asset_id = ${missingAssetId}::uuid
+    `;
+    expect(missingLinks[0]?.count).toBe(0);
   });
 
   it("creates share links only for PUBLISHED Assets and consumes one view", async () => {
