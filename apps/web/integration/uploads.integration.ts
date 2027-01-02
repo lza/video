@@ -33,6 +33,7 @@ class TestStoragePort implements StoragePort {
   failCreateMultipart = false;
   beforeCreateMultipart: (() => Promise<void>) | undefined = undefined;
   failSignUploadPart = false;
+  beforeSignUploadPart: (() => Promise<void>) | undefined = undefined;
   failListParts = false;
   failCompleteMultipart = false;
   returnEmptyCompletionEtag = false;
@@ -72,6 +73,11 @@ class TestStoragePort implements StoragePort {
     readonly expiresInSeconds: 300;
   }): Promise<string> {
     if (this.failSignUploadPart) throw new Error("Sign part failed");
+    if (this.beforeSignUploadPart !== undefined) {
+      const callback = this.beforeSignUploadPart;
+      this.beforeSignUploadPart = undefined;
+      await callback();
+    }
     this.signedParts.push({
       expectedPartBytes: input.expectedPartBytes,
       contentType: input.contentType,
@@ -1436,6 +1442,70 @@ describe("WP-04 upload and handoff API integration", () => {
       ),
     );
     expect(repeatedInit.status).toBe(409);
+  });
+
+  it("does not return signed part URLs after a concurrent abort wins", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "sign-abort-race.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+
+    let releaseSigning: (() => void) | undefined;
+    let signingStarted: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      signingStarted = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      releaseSigning = resolve;
+    });
+    storage.beforeSignUploadPart = async () => {
+      signingStarted?.();
+      await gate;
+    };
+
+    const signing = signUploadParts(
+      post("http://localhost/api/uploads/sign-parts", {
+        uploadSessionId: initialized.uploadSessionId,
+        partNumbers: [1],
+      }),
+    );
+    await started;
+    const aborted = await abortUpload(
+      post("http://localhost/api/uploads/abort", {
+        uploadSessionId: initialized.uploadSessionId,
+      }),
+    );
+    expect(aborted.status).toBe(200);
+    expect((await aborted.json()).status).toBe("ABORTED");
+
+    releaseSigning?.();
+    const signed = await signing;
+    expect(signed.status).toBe(409);
+    expect((await signed.json()).error.code).toBe("CONFLICT");
+
+    const state = await readSql<
+      { session_status: string; asset_status: string }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(state[0]).toEqual({
+      session_status: "ABORTED",
+      asset_status: "ABORTED",
+    });
   });
 
   it("rejects expired ACTIVE sessions without mutating upload state", async () => {

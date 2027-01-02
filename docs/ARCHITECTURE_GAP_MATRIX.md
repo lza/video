@@ -351,3 +351,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - PostgreSQL integration now exercises missing provider object and wrong-size provider object for stale COMPLETING sessions. It asserts unchanged COMPLETING/UPLOADING states and zero START_MASTER events; both remain retryable/investigation-required rather than being guessed as failed or aborted.
 - Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`; Web API/upload PostgreSQL integration 76/76 across 11 files. The test restores fixture state so later Sweeper tests remain isolated. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 Upload Part signing TOCTOU — pending CI
+
+- PostgreSQL integration forces Manual Abort to win while external part signing is paused. The post-sign state recheck must return 409 and must not expose signed URLs; Session and Asset remain ABORTED. External storage signing is outside the DB transaction.
+- CI pending. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.

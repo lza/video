@@ -880,3 +880,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53273542172` passed on that exact HEAD. Web API/upload PostgreSQL integration 76/76 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
 - Added PostgreSQL coverage for stale COMPLETING reconciliation with absent and wrong-sized provider objects. The test confirms session remains COMPLETING, Asset remains UPLOADING, no START_MASTER event is emitted, and fixtures are restored to prevent cross-suite contamination.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation; WP-05 remains blocked; no real object-storage or browser E2E acceptance is claimed.
+
+
+## WP-04 Upload Part signing race — pending CI
+
+- Upload Part URL signing now rechecks the UploadSession under a short FOR SHARE lock after external signing; it requires ACTIVE and unexpired state before returning URLs. A PostgreSQL integration test pauses signing, lets Manual Abort commit, then asserts 409 and persisted ABORTED Session/Asset state. External signing stays outside the transaction.
+- CI pending; GAP-019 remains open.

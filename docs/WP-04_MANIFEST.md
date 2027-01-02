@@ -298,3 +298,10 @@
 - Source-to-test review found the stale COMPLETING reconciler's negative evidence branches were not covered: provider object absent and provider object present with the wrong byte size. Both are intentionally non-terminal/inconclusive: reconciliation must not mark the Asset as failed/aborted, emit START_MASTER, or mutate the session; the row remains COMPLETING for later retry/operational investigation. This avoids treating an absent object observation or integrity mismatch as proof that an external completion can safely be compensated.
 - Added a PostgreSQL integration test that exercises both branches in one run and asserts session/Asset/outbox database outcomes. CI run `53273344815` passed; test fixture cleanup prevents contamination of subsequent Sweeper tests. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
 - Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`: Web API/upload PostgreSQL integration 76/76 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
+
+
+## 2027-01-02 — Upload Part signing post-I/O state recheck — pending CI
+
+- Source audit found signUploadParts validated ACTIVE before external URL signing but did not recheck state after signing. A concurrent Manual Abort could win while signing was in flight, after which the request still returned unusable part URLs.
+- After all external signing calls complete, a short DB transaction now takes a FOR SHARE lock on the UploadSession and requires status ACTIVE with an unexpired session before returning URLs. External signing remains outside the transaction. PostgreSQL integration pauses the signer, lets Manual Abort commit ABORTED, then verifies signing returns 409 and Asset/UploadSession remain ABORTED.
+- CI pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
