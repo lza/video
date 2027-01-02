@@ -556,3 +556,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Grant expiry is configured at 1,800 seconds; ticket expiry is 30 seconds. No StoragePort revocation operation currently exists, so the already-created but unreturned grant is left to expire. This does not establish real provider revocation or S3/COS behavior.
 - Shared CI run `53312130268` passed on source/test head `25bfb2c9b8863fd9e84272538b75dd810e4bad70`: Web API/upload integration 104/104 across 11 files; review-playback 8/8; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
 - This closes only this review-session failure outcome; GAP-019 remains open for exhaustive source-to-test reconciliation. Real Storage provider acceptance remains deferred.
+
+
+## 2027-01-02 — WP-04 QoE Telemetry schema and route outcome coverage — CI verified
+
+- Added shared contract boundary tests for QoE numeric limits, integer count, string lengths, selectedHeight and Asset UUID; empty payload remains invalid.
+- Added route-level PostgreSQL coverage for optional/no Asset association, existing and missing Asset association, empty payload, unchanged Asset status, zero Outbox mutation, and injected Asset lookup DB failure (500 INTERNAL_ERROR).
+- Shared CI run 53312905909 passed on 45e316c893bf2ab5d9a9d0dbb5b8eda0da77ea57: Web API/upload integration 105/105; control-plane 39/39; review-playback 8/8; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 and all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
+- This closes only these QoE branches. GAP-019 remains open for exhaustive source-to-test reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
