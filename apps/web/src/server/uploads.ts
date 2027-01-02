@@ -741,11 +741,7 @@ export async function abortUpload(input: UploadAbortInput) {
     case "ABORTING":
       break;
     default:
-      throw new ApiError(
-        409,
-        "CONFLICT",
-        "Upload session is not abortable",
-      );
+      throw new ApiError(409, "CONFLICT", "Upload session is not abortable");
   }
 
   try {

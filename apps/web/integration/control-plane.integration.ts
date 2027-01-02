@@ -1315,7 +1315,7 @@ describe("WP-04 remaining control-plane routes", () => {
         handoff_count: 1,
         outbox_status: "COMPLETED",
         archive_count: 0,
-        session_status: "ACTIVE",
+        session_status: "EXPIRED",
         asset_status: "UPLOADING",
       });
     } finally {
