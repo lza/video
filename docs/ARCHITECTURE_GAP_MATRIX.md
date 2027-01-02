@@ -450,3 +450,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - The post-sign missing-Asset check remains defensive; `prevent_media_asset_delete()` prohibits physical Asset deletion, and tests do not bypass the no-physical-delete invariant.
 - Shared CI run `53291276904` passed on `7cc6ebb1b09ab7945248d5f22daa9f0d1e8b77de`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the post-sign mapping invalidation branch. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Publish / Retry missing-Asset branches — CI verified
+
+- Publish and retry now have PostgreSQL response + persisted-state assertions for valid-but-absent Asset IDs. Both return 409, with no Asset row and no Outbox event for the missing aggregate.
+- Existing tests cover non-eligible Asset states, successful transitions, missing retry source, repeat requests and Outbox failure rollback.
+- Shared CI run `53291532463` passed on `c4e2dc61ff5f031f795a40ca2b7662754deaf93`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only the missing-Asset branches for publish/retry. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
