@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**当前分支 HEAD：** `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`
-**最近一次已同步文档提交：** `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`
-**最新 Shared CI：** Run `53273542172`（head `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`）全部通过。
+**当前分支 HEAD：** `8cb12a3f3c36aef8f062e96f2894dc464cd44468`
+**最近一次已同步文档提交：** 待本次文档提交后更新
+**最新 Shared CI：** Run `53275391922`（head `8cb12a3f3c36aef8f062e96f2894dc464cd44468`）全部通过。
 
 ## 目标与范围
 
@@ -25,12 +25,12 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 76/76 tests，11 files |
+| Web API / Upload PostgreSQL integration | 77/77 tests，11 files |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
 | Unit coverage | Statements / branches / functions / lines 均 100% |
-| Shared CI | Latest head Run `53273542172` success；包含台账/矩阵/本 Manifest 的文档树已由同一 CI 验证 |
+| Shared CI | Latest head Run `53275391922` success；文档树与源码同一提交由该 CI 验证 |
 
 已覆盖的增量证据包括：Sweeper 过期资源清理与恢复、Outbox lease reclamation / stale-token fencing / dispatch retry、health probe degraded behavior、Handoff 生命周期与 claim、upload initialization DB failure compensation、upload abort finalization DB failure 映射 503、concurrent upload finalizer 复用已持久化 jobId、ACTIVE→COMPLETING 原子 claim 竞争、对象大小/ETag/HEAD 完整性失败与重试。
 
@@ -300,8 +300,8 @@
 - Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`: Web API/upload PostgreSQL integration 76/76 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%.
 
 
-## 2027-01-02 — Upload Part signing post-I/O state recheck — pending CI
+## 2027-01-02 — Upload Part signing post-I/O state recheck — verified
 
 - Source audit found signUploadParts validated ACTIVE before external URL signing but did not recheck state after signing. A concurrent Manual Abort could win while signing was in flight, after which the request still returned unusable part URLs.
-- After all external signing calls complete, a short DB transaction now takes a FOR SHARE lock on the UploadSession and requires status ACTIVE with an unexpired session before returning URLs. External signing remains outside the transaction. PostgreSQL integration pauses the signer, lets Manual Abort commit ABORTED, then verifies signing returns 409 and Asset/UploadSession remain ABORTED.
-- CI pending. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+- After all external signing calls complete, the route reuses loadActiveSession to read and revalidate ACTIVE/unexpired state before returning URLs. External signing remains outside the DB transaction. PostgreSQL integration pauses the signer, lets Manual Abort commit ABORTED, then verifies signing returns 409 and Asset/UploadSession remain ABORTED.
+- Shared CI run 53275391922 passed on head 8cb12a3f3c36aef8f062e96f2894dc464cd44468; Web API/upload PostgreSQL integration 77/77 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with statement/branch/function/line coverage all 100%. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

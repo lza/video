@@ -871,18 +871,24 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 ## WP-04 Stale COMPLETING inconclusive reconciliation branches — verified
 
 - Added PostgreSQL coverage for stale COMPLETING sessions whose provider object is absent or present at the wrong byte size. Both observations are intentionally non-terminal: the session remains COMPLETING, Asset remains UPLOADING, and no START_MASTER Outbox event is written. No external cleanup or unsafe terminal transition is inferred from inconclusive provider evidence.
-- Test fixture cleanup restores both sessions to fresh ACTIVE state and resets the Provider object, preventing contamination of later Sweeper tests. Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`; Web API/upload PostgreSQL integration 76/76 across 11 files; shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open.
+- Test fixture cleanup restores both sessions to fresh ACTIVE state and resets the Provider object, preventing contamination of later Sweeper tests. Shared CI run `53273344815` passed on head `7d0cf78585981f6b5d8ba8634a4e11ebfbb47952`; Web API/upload PostgreSQL integration 77/77 across 11 files; shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open.
 
 
 ## WP-04 当前 CI 与源码对账进度（2027-01-02）
 
 - Branch `feat/wp04-control-plane` HEAD `cef0c92d40d8c176f3d6aca65020a45c89d0c6e2`; PR #17 remains Open / Draft / not merged.
-- Shared CI run `53273542172` passed on that exact HEAD. Web API/upload PostgreSQL integration 76/76 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
+- Shared CI run `53275391922` passed on that exact HEAD. Web API/upload PostgreSQL integration 76/76 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%.
 - Added PostgreSQL coverage for stale COMPLETING reconciliation with absent and wrong-sized provider objects. The test confirms session remains COMPLETING, Asset remains UPLOADING, no START_MASTER event is emitted, and fixtures are restored to prevent cross-suite contamination.
 - GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation; WP-05 remains blocked; no real object-storage or browser E2E acceptance is claimed.
 
 
 ## WP-04 Upload Part signing race — pending CI
 
-- Upload Part URL signing now rechecks the UploadSession under a short FOR SHARE lock after external signing; it requires ACTIVE and unexpired state before returning URLs. A PostgreSQL integration test pauses signing, lets Manual Abort commit, then asserts 409 and persisted ABORTED Session/Asset state. External signing stays outside the transaction.
+- Upload Part URL signing now reuses loadActiveSession after external signing; it requires ACTIVE and unexpired state before returning URLs. A PostgreSQL integration test pauses signing, lets Manual Abort commit, then asserts 409 and persisted ABORTED Session/Asset state. External signing stays outside the transaction.
 - CI pending; GAP-019 remains open.
+
+
+## WP-04 Upload Part signing race — verified
+
+- Upload Part URL signing reuses the existing loadActiveSession database guard after all external signing calls finish. If Manual Abort commits while signing is paused, the post-I/O check returns 409 and the test asserts UploadSession=ABORTED and Asset=ABORTED. External signing remains outside DB transactions.
+- Shared CI run `53275391922` passed on head `8cb12a3f3c36aef8f062e96f2894dc464cd44468`; Web API/upload PostgreSQL integration 77/77 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100%. GAP-019 remains open.
