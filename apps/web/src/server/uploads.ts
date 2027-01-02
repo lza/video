@@ -861,6 +861,7 @@ export async function abortUpload(input: UploadAbortInput) {
         FROM upload_sessions s
         JOIN media_assets a ON a.id = s.asset_id
         WHERE s.id = ${session.id}::uuid
+      FOR UPDATE OF s, a
       `;
       if (
         current[0]?.session_status === "ABORTED" &&
@@ -895,10 +896,14 @@ export async function abortUpload(input: UploadAbortInput) {
           FROM upload_sessions s
           JOIN media_assets a ON a.id = s.asset_id
           WHERE s.id = ${session.id}::uuid
+        FOR UPDATE OF s, a
         `;
         if (
           current[0]?.session_status === "ABORTED" &&
-          current[0]?.asset_status === "ABORTED"
+          current[0]?.asset_status === "ABORTED" &&
+          (handoffTickets.length === 0 ||
+            (handoffTickets.length === 1 &&
+              handoffTickets[0]?.status === "REVOKED"))
         ) {
           return;
         }
