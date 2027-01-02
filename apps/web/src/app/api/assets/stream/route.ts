@@ -18,8 +18,9 @@ export const GET = withApiHandler(
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       "unknown";
     const current = activeConnections.get(client) ?? 0;
-    if (current >= 300)
+    if (current >= 300) {
       throw new ApiError(429, "RATE_LIMITED", "SSE connection limit reached");
+    }
     activeConnections.set(client, current + 1);
 
     const lastEventId = request.headers.get("last-event-id");
@@ -41,8 +42,11 @@ export const GET = withApiHandler(
         0,
         (activeConnections.get(client) ?? 1) - 1,
       );
-      if (remaining === 0) activeConnections.delete(client);
-      else activeConnections.set(client, remaining);
+      if (remaining === 0) {
+        activeConnections.delete(client);
+      } else {
+        activeConnections.set(client, remaining);
+      }
     };
     let cancelStream = () => releaseConnection();
     const stream = new ReadableStream<Uint8Array>({
