@@ -24,13 +24,12 @@ export const GET = withApiHandler(
     const [lastTimestamp, lastId] = lastEventId?.split("|", 2) ?? [];
     let cursor =
       lastTimestamp === undefined ? new Date(0) : new Date(lastTimestamp);
-    let cursorId: string | null =
+    const isUuidCursor =
       lastId !== undefined &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         lastId,
-      )
-        ? lastId
-        : null;
+      );
+    let cursorId: string | null = isUuidCursor ? lastId : null;
     if (Number.isNaN(cursor.getTime())) {
       cursor = new Date(0);
       cursorId = null;
