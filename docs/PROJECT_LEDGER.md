@@ -1198,3 +1198,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - No Route Handler behavior was changed. The existing 60-second signed URL TTL remains the bounded external artifact lifetime if the later DB recheck fails; no unapproved revoke endpoint or cleanup mechanism was introduced.
 - Source/test CI run `53317485055` passed on `784712a58c3c524f12a6a0cd9b19c0805c16f893`: Web API/upload integration 114/114 across 13 files; control-plane 42/42; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with statements/branches/functions/lines all 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - This closes only the two listed Archive URL DB-failure outcomes. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — WP-04 Upload Reconciliation candidate-query failure — CI verified
+
+- Added an integration failure-injection case for the initial candidate SELECT inside `reconcileCompletingUploads()`. When `readSql` rejects, the original error propagates; Storage `headObject` is not called and the finalization write transaction is not started.
+- This complements the existing finalization-transaction failure coverage. It verifies the pre-processing read-failure boundary only; it does not claim all reconciliation branches or real Storage behavior are accepted.
+- Source/test CI run `53319174973` passed on head `423faf4c4670192513aafc1e2ced50d070837378`, including formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, shared/security tests, DB unit/integration, Web API/upload integration, unit coverage, dependency/license audits and Next.js production build.
+- GAP-019 remains open for exhaustive source-to-test route/branch/affected-row reconciliation. Real Storage, browser E2E and production deployment acceptance remain deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
