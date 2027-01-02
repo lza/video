@@ -1370,7 +1370,7 @@ describe("WP-04 upload and handoff API integration", () => {
       CREATE OR REPLACE FUNCTION public.test_reject_manual_abort_finalize()
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
-        IF OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
+        IF OLD.status::text = 'ABORTING' AND NEW.status::text = 'ABORTED' THEN
           RAISE EXCEPTION 'injected manual abort finalization failure';
         END IF;
         RETURN NEW;
@@ -2541,15 +2541,15 @@ describe("WP-04 upload and handoff API integration", () => {
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
         IF TG_TABLE_NAME = 'upload_sessions'
-          AND OLD.status = 'COMPLETING' AND NEW.status = 'COMPLETED' THEN
+          AND OLD.status::text = 'COMPLETING' AND NEW.status::text = 'COMPLETED' THEN
           RETURN NULL;
         END IF;
         IF TG_TABLE_NAME = 'media_assets'
-          AND OLD.status = 'UPLOADING' AND NEW.status = 'TRANSCODING' THEN
+          AND OLD.status::text = 'UPLOADING' AND NEW.status::text = 'TRANSCODING' THEN
           RETURN NULL;
         END IF;
         IF TG_TABLE_NAME = 'mobile_handoff_tickets'
-          AND OLD.status = 'CLAIMED' AND NEW.status = 'CONSUMED' THEN
+          AND OLD.status::text = 'CLAIMED' AND NEW.status::text = 'CONSUMED' THEN
           RETURN NULL;
         END IF;
         RETURN NEW;
@@ -2710,15 +2710,15 @@ describe("WP-04 upload and handoff API integration", () => {
       RETURNS trigger LANGUAGE plpgsql AS $test$
       BEGIN
         IF TG_TABLE_NAME = 'upload_sessions'
-          AND OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
+          AND OLD.status::text = 'ABORTING' AND NEW.status::text = 'ABORTED' THEN
           RETURN NULL;
         END IF;
         IF TG_TABLE_NAME = 'media_assets'
-          AND OLD.status = 'UPLOADING' AND NEW.status = 'ABORTED' THEN
+          AND OLD.status::text = 'UPLOADING' AND NEW.status::text = 'ABORTED' THEN
           RETURN NULL;
         END IF;
         IF TG_TABLE_NAME = 'mobile_handoff_tickets'
-          AND OLD.status = 'CLAIMED' AND NEW.status = 'REVOKED' THEN
+          AND OLD.status::text = 'CLAIMED' AND NEW.status::text = 'REVOKED' THEN
           RETURN NULL;
         END IF;
         RETURN NEW;
