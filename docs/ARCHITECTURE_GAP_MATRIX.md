@@ -564,3 +564,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - Added route-level PostgreSQL coverage for optional/no Asset association, existing and missing Asset association, empty payload, unchanged Asset status, zero Outbox mutation, and injected Asset lookup DB failure (500 INTERNAL_ERROR).
 - Shared CI run 53312905909 passed on 45e316c893bf2ab5d9a9d0dbb5b8eda0da77ea57: Web API/upload integration 105/105; control-plane 39/39; review-playback 8/8; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 and all configured coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
 - This closes only these QoE branches. GAP-019 remains open for exhaustive source-to-test reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — WP-04 Asset List / Counts DB failure branches — CI verified
+
+- Added PostgreSQL integration failure injection for both Asset list and grouped-count read paths. Each handler returns HTTP 500 with `INTERNAL_ERROR`; no route implementation change was required.
+- Shared CI run `53313731421` passed on source/test head `82904d920ff79bfc9edd8e07656f07a79e01389e`, including formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, Shared/security runtime tests, DB unit/integration, Web API/upload integration, unit coverage, dependency/license audits and Next.js build.
+- This closes only these two DB-failure outcomes. GAP-019 remains open for exhaustive source-to-test route/branch/affected-row reconciliation. Real object-storage, browser E2E and production deployment acceptance remain deferred; PR #17 remains Open / Draft / not merged and WP-05 remains blocked.
