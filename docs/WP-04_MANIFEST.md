@@ -630,3 +630,10 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - Existing tests cover ShareLink play view consumption and PlaybackTicket insertion atomically, max-view concurrency, revoked/expired/exhausted links, non-published Asset, malformed CDN, zero-row increment, and rollback/recovery on PlaybackTicket persistence failure. Worker callback tests cover duplicate delivery, terminal/missing states, final-chunk concurrency, one START_PACKAGER event, affected-row mismatch, and Outbox rollback. Handoff create/read DB failures and token/expiry cases are also covered.
 - Source/test CI run `53316042891` passed on `6985990192d394d7f19894b532fd1e4d6fa88104`: Web API/upload integration 111/111 across 12 files; control-plane 41/41; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all four coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - GAP-019 remains open; this is CI evidence only, not real-environment acceptance. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Publish / Retry concurrent transition fencing — CI verified
+
+- Added concurrent duplicate-request tests for Publish (`REVIEW_READY`) and Retry (`FAILED`). Each pair returns exactly one 200 and one 409; final Asset state and Outbox assertions confirm one transition and one event only.
+- Source/test CI run `53316491838` passed on `6f5c249e21eff7be430f8ad68e3dc4985e0b9deb`: Web API/upload integration 112/112 across 12 files; control-plane 42/42; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 with all four coverage metrics 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This closes only the concurrent Publish/Retry transition branch. GAP-019 remains open; real-environment acceptance remains deferred. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
