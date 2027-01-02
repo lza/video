@@ -1050,3 +1050,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Unknown UploadSession IDs now return 404 on status, sign-parts, complete and abort; tests assert no session row and no provider multipart side effect.
 - Initial CI exposed a hard-coded provider fixture count that became order-dependent after adding earlier tests; fixed to compare against the test's starting count. A separate formatting-only failure was corrected. Final shared CI run `53293263275` passed on `6986cc37b77ed1ad6fc8929b804a6e5182fac99d`: Web API/upload integration 95/95 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - GAP-019 remains open pending remaining route/branch/affected-row reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Manual Abort multiple-Handoff guard — CI verified
+
+- Added a PostgreSQL integration case with two CLAIMED Handoff tickets referencing one Asset. Manual Abort returns 409 and leaves the upload retryable as UploadSession ABORTING / Asset UPLOADING, with both tickets still CLAIMED. Removing the duplicate logical reference allows retry to commit UploadSession ABORTED / Asset ABORTED / original Handoff REVOKED.
+- Shared CI run `53293525539` passed on source/test head `e2e1e76aa8b42419bc7c72ffa46afca409fa96c4`: Web API/upload integration 96/96 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
