@@ -2488,4 +2488,180 @@ describe("WP-04 upload and handoff API integration", () => {
       WHERE id = ${handoff.ticketId}::uuid
     `;
   });
+
+  it("rolls back each Finalizer affected-row mismatch and recovers", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "finalizer-affected-row-branches.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    const providerRows = await readSql<{ provider_upload_id: string }[]>`
+      SELECT provider_upload_id FROM upload_sessions
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+    const providerUpload = storage.uploads.get(providerRows[0]!.provider_upload_id);
+    expect(providerUpload).toBeDefined();
+    providerUpload!.completed = true;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_suppress_finalizer_rows()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF TG_TABLE_NAME = 'upload_sessions'
+          AND OLD.status = 'COMPLETING' AND NEW.status = 'COMPLETED' THEN
+          RETURN NULL;
+        END IF;
+        IF TG_TABLE_NAME = 'media_assets'
+          AND OLD.status = 'UPLOADING' AND NEW.status = 'TRANSCODING' THEN
+          RETURN NULL;
+        END IF;
+        IF TG_TABLE_NAME = 'mobile_handoff_tickets'
+          AND OLD.status = 'CLAIMED' AND NEW.status = 'CONSUMED' THEN
+          RETURN NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_finalizer_session_row
+      BEFORE UPDATE OF status ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_finalizer_rows()
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_finalizer_asset_row
+      BEFORE UPDATE OF status ON media_assets
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_finalizer_rows()
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_finalizer_handoff_row
+      BEFORE UPDATE OF status ON mobile_handoff_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_finalizer_rows()
+    `;
+
+    const assertRolledBack = async () => {
+      const state = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+          event_count: number;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status,
+          (SELECT count(*)::int FROM outbox_events
+           WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(state[0]).toEqual({
+        session_status: "COMPLETING",
+        asset_status: "UPLOADING",
+        handoff_status: "CLAIMED",
+        event_count: 0,
+      });
+    };
+
+    try {
+      const sessionMismatch = await completeUpload(
+        post("http://localhost/api/uploads/complete", {
+          uploadSessionId: initialized.uploadSessionId,
+          parts: [{ partNumber: 1, etag: "etag-1" }],
+        }),
+      );
+      expect(sessionMismatch.status).toBe(409);
+      await assertRolledBack();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_finalizer_session_row ON upload_sessions
+      `;
+      const assetMismatch = await completeUpload(
+        post("http://localhost/api/uploads/complete", {
+          uploadSessionId: initialized.uploadSessionId,
+          parts: [{ partNumber: 1, etag: "etag-1" }],
+        }),
+      );
+      expect(assetMismatch.status).toBe(409);
+      await assertRolledBack();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_finalizer_asset_row ON media_assets
+      `;
+      const handoffMismatch = await completeUpload(
+        post("http://localhost/api/uploads/complete", {
+          uploadSessionId: initialized.uploadSessionId,
+          parts: [{ partNumber: 1, etag: "etag-1" }],
+        }),
+      );
+      expect(handoffMismatch.status).toBe(409);
+      await assertRolledBack();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_finalizer_handoff_row ON mobile_handoff_tickets
+      `;
+      const recovered = await completeUpload(
+        post("http://localhost/api/uploads/complete", {
+          uploadSessionId: initialized.uploadSessionId,
+          parts: [{ partNumber: 1, etag: "etag-1" }],
+        }),
+      );
+      expect(recovered.status).toBe(200);
+      expect((await recovered.json()).status).toBe("TRANSCODING");
+      const terminal = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+          event_count: number;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status,
+          (SELECT count(*)::int FROM outbox_events
+           WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(terminal[0]).toEqual({
+        session_status: "COMPLETED",
+        asset_status: "TRANSCODING",
+        handoff_status: "CONSUMED",
+        event_count: 1,
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_finalizer_session_row ON upload_sessions
+      `;
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_finalizer_asset_row ON media_assets
+      `;
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_finalizer_handoff_row ON mobile_handoff_tickets
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_suppress_finalizer_rows()
+      `;
+    }
+  });
 });
