@@ -220,7 +220,10 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(malformedCursorResponse.status).toBe(400);
     const invalidUuidCursor = Buffer.from(
-      JSON.stringify({ createdAt: "2030-01-01T00:00:00.000Z", id: "not-uuid" }),
+      JSON.stringify({
+        createdAt: "2030-01-01T00:00:00.000Z",
+        id: "not-uuid",
+      }),
     ).toString("base64url");
     const invalidUuidCursorResponse = await listAssets(
       new NextRequest(
