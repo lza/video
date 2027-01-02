@@ -819,6 +819,60 @@ describe("WP-04 upload and handoff API integration", () => {
     `;
   });
 
+  it("counts reconciliation storage failures without mutating stale COMPLETING state", async () => {
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "reconcile-storage-failure.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+    await writeSql`
+      UPDATE upload_sessions
+      SET status = 'COMPLETING', updated_at = now() - interval '3 minutes'
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+
+    storage.failHeadObject = true;
+    try {
+      await expect(reconcileCompletingUploads()).resolves.toEqual({
+        completed: 0,
+        failed: 1,
+      });
+    } finally {
+      storage.failHeadObject = false;
+    }
+
+    const state = await readSql<
+      { session_status: string; asset_status: string; event_count: number }[]
+    >`
+      SELECT s.status AS session_status, a.status AS asset_status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${initialized.uploadSessionId}::uuid
+    `;
+    expect(state[0]).toEqual({
+      session_status: "COMPLETING",
+      asset_status: "UPLOADING",
+      event_count: 0,
+    });
+
+    await writeSql`
+      UPDATE upload_sessions
+      SET status = 'ACTIVE', updated_at = now()
+      WHERE id = ${initialized.uploadSessionId}::uuid
+    `;
+  });
   it("retries after multipart completion integrity failures", async () => {
     const emptyEtagRequestId = uuidv7();
     const emptyEtagInit = await initializeUpload(
