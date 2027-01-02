@@ -411,3 +411,34 @@
 - Complete an explicit branch inventory for every SQL writer and each affected-row/conditional branch, including read-only endpoints that project expiry or state conflicts.
 - Cross-check all 23 Route Handler direct integration entry points against route-level response assertions and persistent DB outcome assertions; do not treat aggregate test counts or global unit coverage as proof that every business branch is covered.
 - Preserve GAP-019 as open until the above mapping is reconciled and any uncovered WP-04 branch is either tested or explicitly documented as a deferred boundary. Real S3/COS Lifecycle, browser E2E, production deployment, and WP-07 Worker business-failure convergence remain outside WP-04 acceptance.
+
+### Route Handler integration-entry inventory (23/23)
+
+Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is directly imported by at least one PostgreSQL integration test file. This establishes route-entry presence only; per-branch response and persisted-outcome assertions remain a separate GAP-019 check.
+
+| Route Handler | Direct integration file(s) |
+|---|---|
+| `assets/[id]/archive-url` | `control-plane.integration.ts` |
+| `assets/[id]/play-session` | `control-plane.integration.ts`, `review-playback.integration.ts` |
+| `assets/[id]/publish` | `control-plane.integration.ts` |
+| `assets/[id]/retry` | `control-plane.integration.ts`, `uploads.integration.ts` |
+| `assets/[id]/share` | `control-plane.integration.ts` |
+| `assets/counts` | `control-plane.integration.ts` |
+| `assets` | `control-plane.integration.ts` |
+| `assets/stream` | `assets-stream-failure.integration.ts`, `control-plane.integration.ts` |
+| `cron/sweeper` | `control-plane.integration.ts` |
+| `drm/clearkey` | `review-playback.integration.ts` |
+| `handoff/[token]/claim` | `control-plane.integration.ts`, `handoff-read-db-failure.integration.ts`, `uploads.integration.ts` |
+| `handoff/[token]/status` | `control-plane.integration.ts`, `handoff-read-db-failure.integration.ts`, `uploads.integration.ts` |
+| `handoff/create` | `control-plane.integration.ts`, `handoff-create-db-failure.integration.ts`, `uploads.integration.ts` |
+| `health/ping` | `control-plane.integration.ts` |
+| `share/[token]/play` | `control-plane.integration.ts` |
+| `system/health` | `control-plane.integration.ts`, `system-health-db-failure.integration.ts` |
+| `telemetry/qoe` | `control-plane.integration.ts` |
+| `uploads/abort` | `control-plane.integration.ts`, `upload-abort-db-failure.integration.ts`, `uploads.integration.ts` |
+| `uploads/complete` | `uploads.integration.ts` |
+| `uploads/init` | `control-plane.integration.ts`, `upload-initialize-db-failure.integration.ts`, `uploads.integration.ts` |
+| `uploads/sign-parts` | `uploads.integration.ts` |
+| `uploads/status` | `uploads.integration.ts` |
+| `worker/chunk-complete` | `control-plane.integration.ts` |
+
