@@ -920,3 +920,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Manual Abort explicitly supports EXPIRED and ABORTING, and rejects unsupported states before provider I/O. Removed the unused UploadSession.FAILED enum value because there is no UploadSession FAILED transition/writer; media-processing failure is represented by Asset.FAILED. Updated Drizzle schema, baseline SQL and snapshot consistently.
 - Added PostgreSQL integration tests for durable EXPIRED recovery after injected claim failure and Manual Abort from EXPIRED; updated the maintenance rollback assertion for the separate expiry commit.
 - CI run `53280241190` passed on source/schema/test commit `ef35783fadc6788614e93b403f342e3c582be2a5`: Web API/upload integration 82/82 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; 100% statements/branches/functions/lines. Drizzle generate produced no changes, db:check passed, and empty-PostgreSQL migration passed. GAP-019 remains open; WP-05 remains blocked; no real object-storage or browser E2E acceptance is claimed.
+
+
+## WP-04 Bounded timeout marking — CI verified
+
+- Sweeper marks at most 100 expired ACTIVE UploadSessions per invocation using a short `FOR UPDATE SKIP LOCKED` transaction, checks the affected-row count, commits EXPIRED, then uses a separate transaction to claim cleanup as ABORTING. This preserves recovery after process failure without unboundedly locking every expired session.
+- Shared CI run `53280612010` passed on commit `99087f367521ac02b1870ef495cae9d88ff98b0e`; Web API/upload integration 82/82 across 11 files, all four coverage metrics 100%, Drizzle generation clean and empty-PostgreSQL migration passed. GAP-019 remains open; WP-05 remains blocked.
