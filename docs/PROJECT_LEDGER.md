@@ -1026,3 +1026,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Existing cases continue to cover non-eligible existing Asset states, successful publish/retry transitions, missing retry source, repeated requests, and Outbox insertion failure rollback.
 - Shared CI run `53291532463` passed on source/test head `c4e2dc61ff5f031f795a40ca2b7662754deaf93`: Web API/upload PostgreSQL integration 92/92 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18; statements/branches/functions/lines 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
 - This is source and CI evidence only. GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 ShareLink create missing-Asset branch — CI verified
+
+- Added PostgreSQL response + persisted-state assertions for ShareLink creation with a valid UUID that has no Asset row. The route returns 404 and no `asset_share_links` row is created for that Asset ID.
+- Shared CI run `53291778406` passed on source/test head `d6ddbc8ca92b242e86bb1f557e16ebed17315bec`: Web API/upload PostgreSQL integration 92/92 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18; statements/branches/functions/lines 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
+- GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
