@@ -567,3 +567,10 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - Existing Worker coverage verifies duplicate callback idempotency, FAILED/missing Segment, missing/non-TRANSCODING Asset, same-chunk concurrency and distinct-final-chunk serialization with one START_PACKAGER event.
 - Shared CI run `53307138820` passed on source/test head `88825d975374daaa57965ec7179ccebc36d74cfd`: Web API/upload integration 102/102 across 11 files; unit 19/19; statements/branches/functions/lines 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - This closes only the listed Worker branches. GAP-019 remains open; API authentication/authorization remains deferred to unified user 3A; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Share playback CDN URL transaction boundary — CI pending
+
+- Final manifest URL construction now occurs inside the transaction before the ShareLink view increment and PlaybackTicket insert. A malformed CDN base fails before durable side effects.
+- PostgreSQL integration injects a malformed CDN base and asserts 500 with `view_count=0` and no PlaybackTicket. Existing valid/missing-CDN, concurrency, max-view and ticket rollback assertions remain.
+- CI evidence is pending; do not count this branch as verified until the new source/test head passes CI. GAP-019 remains open.

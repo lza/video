@@ -536,3 +536,9 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - PostgreSQL integration also injects START_PACKAGER Outbox insert failure and verifies the transaction rolls back the Segment update, leaving PENDING and no Outbox event.
 - Shared CI run `53307138820` passed on `88825d975374daaa57965ec7179ccebc36d74cfd`: Web API/upload integration 102/102; unit 19/19; all configured coverage metrics 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; format, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only these Worker branches. GAP-019 remains open for exhaustive source-to-test route/branch/affected-row reconciliation; Worker API identity/authentication remains deferred to unified user 3A.
+
+
+## 2027-01-02 — WP-04 Share playback malformed CDN URL atomicity — CI pending
+
+- URL construction is moved into the share-play PostgreSQL transaction and precedes the view counter increment and PlaybackTicket insert.
+- A malformed CDN base is covered by a PostgreSQL integration case asserting a 500 response with no persisted view increment or ticket. CI is pending; this does not close GAP-019.

@@ -65,6 +65,12 @@ export const POST = withApiHandler(
     `;
       if (manifest[0] === undefined)
         throw new ApiError(404, "NOT_FOUND", "Published manifest not found");
+      // Construct the response URL before consuming a view or issuing a ticket.
+      // A malformed CDN base must roll back the entire share-play transaction.
+      const manifestUrl = new URL(
+        manifest[0].object_key,
+        cdnDomain.endsWith("/") ? cdnDomain : `${cdnDomain}/`,
+      ).toString();
       const incremented = await tx<{ view_count: number }[]>`
       UPDATE asset_share_links SET view_count = view_count + 1
       WHERE id = ${link.id}::uuid AND revoked_at IS NULL
@@ -83,18 +89,14 @@ export const POST = withApiHandler(
     `;
       return {
         assetId: link.asset_id,
-        objectKey: manifest[0].object_key,
+        manifestUrl,
         viewCount: incremented[0]!.view_count,
       };
     });
-    const manifestUrl = new URL(
-      result.objectKey,
-      cdnDomain.endsWith("/") ? cdnDomain : `${cdnDomain}/`,
-    ).toString();
     return NextResponse.json(
       {
         assetId: result.assetId,
-        manifestUrl,
+        manifestUrl: result.manifestUrl,
         playbackTicket: issued.token,
         ticketExpiresAt: expiresAt.toISOString(),
         viewCount: result.viewCount,

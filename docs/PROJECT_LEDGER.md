@@ -1118,3 +1118,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Replaced the stale optimistic-lock wording with the implemented and CI-verified same-Asset `FOR UPDATE` serialization, Segment row lock, status-conditional UPDATE / `RETURNING` affected-row check, and same-transaction START_PACKAGER Outbox insertion.
 - Source/test evidence: CI run `53307138820` passed on `88825d975374daaa57965ec7179ccebc36d74cfd`; architecture wording correction was verified by docs-sync CI run `53307683473`, which also passed.
 - No API authentication or authorization mechanism was added. That boundary remains deferred to the user's 3A integration decision.
+
+
+## 2027-01-02 — WP-04 Share playback CDN URL construction transaction boundary — implementation pending CI
+
+- Share playback now constructs the final manifest URL inside the PostgreSQL transaction, before incrementing the ShareLink view counter or inserting the one-time PlaybackTicket. Invalid `PUBLIC_CDN_DOMAIN`/URL input therefore aborts the transaction instead of returning 500 after durable side effects.
+- Added a PostgreSQL integration assertion using a malformed CDN base: the handler returns 500 and the persisted view count and PlaybackTicket count both remain zero. The existing missing-CDN, successful playback, max-view race and ticket rollback cases remain in place.
+- This is a source/test change only until its CI run is completed; it does not close the broader ShareLink route matrix or GAP-019. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

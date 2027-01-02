@@ -1026,6 +1026,25 @@ describe("WP-04 remaining control-plane routes", () => {
       view_count: 0,
       ticket_count: 0,
     });
+
+    process.env["PUBLIC_CDN_DOMAIN"] = "not-a-valid-url";
+    const malformedCdn = await playShare(
+      post(`http://localhost/api/share/${share.token}/play`),
+    );
+    expect(malformedCdn.status).toBe(500);
+    const malformedCdnState = await readSql<
+      { view_count: number; ticket_count: number }[]
+    >`
+      SELECT view_count,
+        (SELECT count(*)::int FROM playback_tickets
+         WHERE asset_id = ${assetId}::uuid) AS ticket_count
+      FROM asset_share_links WHERE id = ${share.shareLinkId}::uuid
+    `;
+    expect(malformedCdnState[0]).toEqual({
+      view_count: 0,
+      ticket_count: 0,
+    });
+
     process.env["PUBLIC_CDN_DOMAIN"] = "https://cdn.example.test/";
 
     const played = await playShare(
