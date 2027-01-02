@@ -905,3 +905,10 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added a deterministic two-Sweeper integration scenario: the first invocation pauses in provider multipart abort after claiming an expired upload; a concurrent second invocation must report zero expired uploads and must not issue a second abort. Releasing the first invocation results in exactly one provider abort and committed UploadSession=ABORTED / Asset=ABORTED.
 - The implementation uses `FOR UPDATE SKIP LOCKED` plus the ACTIVE→ABORTING transition and refreshed `updated_at` in the same short transaction. Storage I/O remains outside the transaction. This proves the tested concurrent claim path only; it does not close all WP-04 database branches.
 - Source/test commit `3945e30d1b55505bc5d2925c8ab2167fcb828a55`; Shared CI run `53276927832` passed: Web API/upload integration 79/79 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%. GAP-019 remains open; WP-05 remains blocked; no real object-storage or browser E2E acceptance is claimed.
+
+
+## WP-04 Manual Abort versus Sweeper finalization — CI verified
+
+- A deterministic PostgreSQL race pauses Sweeper after it claims an expired UploadSession and enters provider abort. Manual Abort then observes ABORTING and commits UploadSession=ABORTED, Asset=ABORTED and Handoff=REVOKED before Sweeper finalization resumes.
+- Sweeper now recognizes only that exact already-committed terminal combination as idempotent success instead of counting it as cleanup failure. Other state mismatches remain fail-closed. StoragePort abortMultipart contract explicitly supports at-least-once retry/concurrent duplicate abort calls where the provider upload is already absent.
+- Shared CI run `53277576483` passed on source/test commit `de57bcc2af85ceaab991fcf76c341a9d01a6d807`: Web API/upload integration 80/80 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage statements/branches/functions/lines 100%. GAP-019 remains open; WP-05 remains blocked; no real object-storage or browser E2E acceptance is claimed.

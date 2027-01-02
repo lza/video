@@ -370,3 +370,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - A deterministic PostgreSQL integration test pauses one Sweeper in the external abort call after its transactional claim, invokes a second Sweeper, and verifies the second finds zero eligible uploads and does not issue another provider abort. The first then commits the terminal UploadSession=ABORTED and Asset=ABORTED state.
 - The claim path uses `FOR UPDATE SKIP LOCKED` and transitions ACTIVE→ABORTING with a refreshed `updated_at` before the transaction ends; provider I/O remains outside the transaction. This closes only the concurrent-Sweeper claim test gap, not the exhaustive WP-04 state reconciliation.
 - Shared CI run `53276927832` passed on source/test commit `3945e30d1b55505bc5d2925c8ab2167fcb828a55`; Web API/upload PostgreSQL integration 79/79 across 11 files. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 Manual Abort / Sweeper finalization race — CI verified
+
+- A deterministic PostgreSQL test pauses Sweeper in provider abort after its ABORTING claim, lets Manual Abort commit UploadSession=ABORTED, Asset=ABORTED and Handoff=REVOKED, then resumes Sweeper. Sweeper now recognizes this exact terminal state as idempotent success, reporting uploadsAborted=1 and cleanupFailed=0 rather than a false failure.
+- The StoragePort abortMultipart contract explicitly requires at-least-once idempotency for retry/concurrent calls after provider-side multipart removal. Inconsistent session/Asset/Handoff combinations still fail closed; provider I/O remains outside database transactions.
+- Shared CI run `53277576483` passed on source/test commit `de57bcc2af85ceaab991fcf76c341a9d01a6d807`; Web API/upload PostgreSQL integration 80/80 across 11 files. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
