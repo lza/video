@@ -104,6 +104,14 @@ export const outboxStatus = pgEnum("outbox_status", [
   "COMPLETED",
   "FAILED",
 ]);
+export const uploadSessionStatus = pgEnum("upload_session_status", [
+  "ACTIVE",
+  "COMPLETING",
+  "COMPLETED",
+  "ABORTING",
+  "ABORTED",
+  "EXPIRED",
+]);
 
 export const mediaAssets = pgTable(
   "media_assets",
@@ -423,17 +431,15 @@ export const playbackTickets = pgTable(
     id: id(),
     assetId: uuid("asset_id").notNull(),
     tokenDigest: varchar("token_digest", { length: 64 }).notNull(),
-    status: ticketStatus("status").notNull().default("ACTIVE"),
     expiresAt: timestamp("expires_at", {
       withTimezone: true,
       mode: "date",
     }).notNull(),
-    consumedAt: timestamp("consumed_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),
   },
   (table) => [
     uniqueIndex("playback_tickets_token_digest_uq").on(table.tokenDigest),
-    index("playback_tickets_expiry_idx").on(table.status, table.expiresAt),
+    index("playback_tickets_expires_at_idx").on(table.expiresAt),
   ],
 );
 
@@ -459,12 +465,71 @@ export const mobileHandoffTickets = pgTable(
   ],
 );
 
+export const uploadSessions = pgTable(
+  "upload_sessions",
+  {
+    id: id(),
+    assetId: uuid("asset_id").notNull(),
+    sourceResourceId: uuid("source_resource_id").notNull(),
+    objectKey: text("object_key").notNull(),
+    providerUploadId: text("provider_upload_id").notNull(),
+    status: uploadSessionStatus("status").notNull().default("ACTIVE"),
+    partSizeBytes: bigint("part_size_bytes", { mode: "number" }).notNull(),
+    expectedByteSize: bigint("expected_byte_size", {
+      mode: "number",
+    }).notNull(),
+    expectedPartCount: integer("expected_part_count").notNull(),
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    completedAt: timestamp("completed_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    abortedAt: timestamp("aborted_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("upload_sessions_provider_upload_id_uq").on(
+      table.providerUploadId,
+    ),
+    index("upload_sessions_asset_status_created_idx").on(
+      table.assetId,
+      table.status,
+      table.createdAt,
+    ),
+    index("upload_sessions_status_expires_idx").on(
+      table.status,
+      table.expiresAt,
+    ),
+    check(
+      "upload_sessions_part_size_positive_ck",
+      sql.raw('"upload_sessions"."part_size_bytes" > 0'),
+    ),
+    check(
+      "upload_sessions_expected_size_positive_ck",
+      sql.raw('"upload_sessions"."expected_byte_size" > 0'),
+    ),
+    check(
+      "upload_sessions_expected_parts_positive_ck",
+      sql.raw('"upload_sessions"."expected_part_count" > 0'),
+    ),
+  ],
+);
+
 export const assetShareLinks = pgTable(
   "asset_share_links",
   {
     id: id(),
     assetId: uuid("asset_id").notNull(),
     tokenDigest: varchar("token_digest", { length: 64 }).notNull(),
+    maxViews: integer("max_views").notNull(),
+    viewCount: integer("view_count").notNull().default(0),
     expiresAt: timestamp("expires_at", {
       withTimezone: true,
       mode: "date",
@@ -477,6 +542,16 @@ export const assetShareLinks = pgTable(
     index("asset_share_links_asset_expiry_idx").on(
       table.assetId,
       table.expiresAt,
+    ),
+    check(
+      "asset_share_links_max_views_positive_ck",
+      sql.raw('"asset_share_links"."max_views" > 0'),
+    ),
+    check(
+      "asset_share_links_view_count_range_ck",
+      sql.raw(
+        '"asset_share_links"."view_count" >= 0 AND "asset_share_links"."view_count" <= "asset_share_links"."max_views"',
+      ),
     ),
   ],
 );
@@ -496,6 +571,16 @@ export const outboxEvents = pgTable(
     })
       .notNull()
       .defaultNow(),
+    leaseToken: uuid("lease_token"),
+    leaseExpiresAt: timestamp("lease_expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    lastErrorCode: varchar("last_error_code", { length: 128 }),
+    lastErrorAt: timestamp("last_error_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     createdAt: createdAt(),
     processedAt: timestamp("processed_at", {
       withTimezone: true,
@@ -507,6 +592,16 @@ export const outboxEvents = pgTable(
       table.status,
       table.nextAttemptAt,
       table.createdAt,
+    ),
+    check(
+      "outbox_events_attempts_nonnegative_ck",
+      sql.raw('"outbox_events"."attempts" >= 0'),
+    ),
+    check(
+      "outbox_events_lease_consistency_ck",
+      sql.raw(
+        '("outbox_events"."status" = \'PROCESSING\' AND "outbox_events"."lease_token" IS NOT NULL AND "outbox_events"."lease_expires_at" IS NOT NULL) OR ("outbox_events"."status" <> \'PROCESSING\' AND "outbox_events"."lease_token" IS NULL AND "outbox_events"."lease_expires_at" IS NULL)',
+      ),
     ),
   ],
 );

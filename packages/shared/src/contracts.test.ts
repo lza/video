@@ -113,29 +113,31 @@ describe("shared API and worker contracts", () => {
     ).toBe(false);
     expect(
       uploadSignPartsRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         partNumbers: [1, 2],
       }).success,
     ).toBe(true);
     expect(
       uploadSignPartsRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         partNumbers: Array.from({ length: 11 }, (_, index) => index + 1),
       }).success,
     ).toBe(false);
     expect(
+      uploadSignPartsRequestSchema.safeParse({
+        uploadSessionId: id,
+        partNumbers: [1, 1],
+      }).success,
+    ).toBe(false);
+    expect(
       uploadCompleteRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         parts: [{ partNumber: 1, etag: "etag" }],
       }).success,
     ).toBe(true);
     expect(
       uploadCompleteRequestSchema.safeParse({
-        assetId: id,
-        uploadId: "upload",
+        uploadSessionId: id,
         parts: [
           { partNumber: 2, etag: "b" },
           { partNumber: 1, etag: "a" },
@@ -144,11 +146,44 @@ describe("shared API and worker contracts", () => {
     ).toBe(false);
   });
 
-  it("validates QoE telemetry and worker chunk callbacks", () => {
+  it("validates QoE telemetry boundaries and worker chunk callbacks", () => {
     expect(
-      qoeTelemetryRequestSchema.safeParse({ startupTimeMs: 10 }).success,
+      qoeTelemetryRequestSchema.safeParse({
+        assetId: id,
+        startupTimeMs: 0,
+        rebufferCount: 10_000,
+        rebufferDurationMs: 3_600_000,
+        videoCodec: "v".repeat(64),
+        selectedHeight: 16_384,
+        errorCode: "e".repeat(128),
+      }).success,
+    ).toBe(true);
+    expect(
+      qoeTelemetryRequestSchema.safeParse({
+        startupTimeMs: 600_000,
+        rebufferCount: 0,
+        rebufferDurationMs: 0,
+        selectedHeight: 1,
+      }).success,
     ).toBe(true);
     expect(qoeTelemetryRequestSchema.safeParse({}).success).toBe(false);
+    for (const invalid of [
+      { startupTimeMs: -1 },
+      { startupTimeMs: 600_001 },
+      { startupTimeMs: Number.NaN },
+      { rebufferCount: -1 },
+      { rebufferCount: 1.5 },
+      { rebufferCount: 10_001 },
+      { rebufferDurationMs: -1 },
+      { rebufferDurationMs: 3_600_001 },
+      { videoCodec: "v".repeat(65) },
+      { selectedHeight: 0 },
+      { selectedHeight: 16_385 },
+      { errorCode: "e".repeat(129) },
+      { assetId: "not-a-uuid", startupTimeMs: 1 },
+    ]) {
+      expect(qoeTelemetryRequestSchema.safeParse(invalid).success).toBe(false);
+    }
     expect(
       workerChunkCompleteRequestSchema.safeParse({
         assetId: id,

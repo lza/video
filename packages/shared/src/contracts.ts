@@ -114,18 +114,28 @@ export const uploadInitRequestSchema = z.object({
   mimeType: z.string().min(1).max(255),
   byteSize: z.number().int().positive().max(20_000_000_000),
   sourceSha256: sha256Schema.optional(),
+  handoffToken: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/)
+    .optional(),
+});
+
+export const uploadStatusQuerySchema = z.object({
+  uploadSessionId: uuidSchema,
 });
 
 export const uploadSignPartsRequestSchema = z.object({
-  assetId: uuidSchema,
-  uploadId: z.string().min(1),
-  partNumbers: z.array(z.number().int().min(1)).min(1).max(10),
+  uploadSessionId: uuidSchema,
+  partNumbers: z
+    .array(z.number().int().min(1))
+    .min(1)
+    .max(10)
+    .refine((values) => new Set(values).size === values.length),
 });
 
 export const uploadCompleteRequestSchema = z
   .object({
-    assetId: uuidSchema,
-    uploadId: z.string().min(1),
+    uploadSessionId: uuidSchema,
     parts: z
       .array(
         z.object({
@@ -153,8 +163,7 @@ export const uploadCompleteRequestSchema = z
   );
 
 export const uploadAbortRequestSchema = z.object({
-  assetId: uuidSchema,
-  uploadId: z.string().min(1),
+  uploadSessionId: uuidSchema,
 });
 
 export const qoeTelemetryRequestSchema = z

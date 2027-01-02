@@ -295,9 +295,9 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 | `/api/assets/[id]/share`        | `POST`    | `64KB`     | `write`    | 生成受控只读临时外链 `/share/[token]`（配置有效期与最大观看次数）。                                                       |
 | `/api/assets/[id]/publish`      | `POST`    | `64KB`     | `write`    | 数据库行级条件原子更新为 `PUBLISHING` 并在同一事务写入 `START_PUBLISHER` Outbox。                                         |
 | `/api/assets/[id]/retry`        | `POST`    | `64KB`     | `write`    | 仅限 `FAILED` 状态资产触发受控重跑，重置转码作业并写入 `START_MASTER` Outbox。                                            |
-| `/api/worker/chunk-complete`    | `POST`    | `64KB`     | 内部鉴权   | 校验 `WORKER_WEBHOOK_SECRET`，幂等记录分片完成进度，末片乐观锁触发 `START_PACKAGER` Outbox。                              |
+| `/api/worker/chunk-complete`    | `POST`    | `64KB`     | 用户 3A 接入前不实施 API 身份认证（统一延期） | 幂等记录分片完成进度；同一 Asset 的回调先通过 `FOR UPDATE` 串行化，再锁定 Segment 并使用状态条件 UPDATE / `RETURNING` 检查 affected rows；末片与 `START_PACKAGER` Outbox 同事务提交。 |
 | `/api/telemetry/qoe`            | `POST`    | `64KB`     | `read_sse` | 接收前端 `navigator.sendBeacon` 零阻塞上报的起播耗时、卡顿次数与编码器质量遥测指标。                                      |
-| `/api/cron/sweeper`             | `POST`    | `64KB`     | 内部鉴权   | 每 2 分钟运行（受 PostgreSQL 事务咨询锁 `900001` 保护），补偿 Outbox、重启僵尸作业、归档 7 天历史、清理 24h 碎片。        |
+| `/api/cron/sweeper`             | `POST`    | `64KB`     | 内部鉴权   | 每 2 分钟运行；Outbox 领取与 lease 回收受事务咨询锁 `900001` 保护；UploadSession 清理使用逐行 `FOR UPDATE SKIP LOCKED` 与 `ABORTING/updated_at` 重试 fencing 协调并发，不由 Outbox 锁全局串行化。        |
 
 ## 五、数据库逻辑模型与内核防护清单（PostgreSQL 16 + PgBouncer）
 
@@ -365,7 +365,7 @@ PgBouncer 使用 transaction 模式；Serverless 数据库客户端控制连接�
 | **前端上传与沙盒预检**   | **Uppy (`@uppy/core` + `@uppy/aws-s3` + `@uppy/golden-retriever`) + Web Worker (`mp4box.js`)**                      | 独立线程预检与指纹、跨标签页 `Web Locks` 互斥、单次降块熔断、弱网降并发、蜂窝防烧流量与 `Wake Lock` 防休眠。                                            |
 | **前端流媒体播放器**     | **Google Shaka Player (仅核心引擎 + 全局单例锁)**                                                                   | Apache 2.0 开源免授权费；双清单全兼容、AV1/H.264 无感降级、ClearKey 解密、分页雪碧图、MediaSession 线控与 `@container` 半屏适配。                       |
 | **后端 API 与运维治理**  | **Next.js Route Handlers + Transactional Outbox + 分层限流桶**                                                      | 一次性 Ticket、多版本密钥环、受控重跑、2 分钟自愈扫表（`/api/cron/sweeper`）及健康看板（`/api/system/health`）。 |
-| **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发；事务咨询锁 `900001` 防止 Sweeper 重叠；内核触发器仅保护核心资产禁止物理删除。             |
+| **数据库与连接池**       | **PostgreSQL 16 + PgBouncer (Transaction 模式) + Drizzle ORM**                                                      | 事务级连接池扛住突发并发；事务咨询锁 `900001` 仅保护 Outbox 领取/lease 回收；Sweeper UploadSession 清理通过逐行 `SKIP LOCKED` 与 ABORTING retry fence 协调重叠运行；内核触发器仅保护核心资产禁止物理删除。             |
 | **存储、CDN 与跨云兼容** | **兼容 S3 协议的对象存储 + CDN + VPC 内网 Endpoint**（首期 **AWS S3 + CloudFront**，二期兼容 **腾讯云 COS + CDN**） | 虚拟主机风格 + 严格超时预算熔断（连接 3s / 读取 10s）+ VPC 免费内网通道 + 声明式双桶初始化、FinOps 成本标签与最小权限 IAM 策略模板。                    |
 | **Serverless 转码容器**  | **Multi-Arch Docker (`amd64`/`arm64`, `node:26.15.0-bookworm-slim` + `tini` + `USER node`)**                        | 原生 `glibc` 满血多线程 + ARM64 降本 30%+，静态锁定 FFmpeg 7.1+ & Shaka Packager v3.2+（SHA-256 校验），非特权运行与优雅退出。                          |
 | **本地沙盒与可观测性**   | **Docker Compose 四件套 + W3C traceparent primitives + 全套脱敏管道**                                              | 内置 PostgreSQL 16 + PgBouncer + MinIO + Jaeger 本地沙盒；跨异步边界 W3C `traceparent` 追踪、`safeLogger` 正则凭证脱敏。                                |
@@ -977,7 +977,7 @@ P1 发布成功前，必须确认：
 | assets/list/counts/stream | SAFE_ASSET_COLUMNS 最小投影；游标分页；SSE 支持 Last-Event-ID 续接与断线校准。 |
 | play-session / share-play / ClearKey | REVIEW 播放只访问私有 REVIEW 资源；share-play 只允许 PUBLISHED Asset 且只返回 PUBLIC 资源；Ticket 绑定 Asset 与资源用途，ClearKey 不得跨 Asset/用途复用。 |
 | archive-url / share / publish / retry | archive-url 仅 Archive 保留阶段可签发；share 仅 PUBLISHED 可创建；publish 仅 REVIEW_READY 可迁移 PUBLISHING；retry 仅 FAILED 可迁移 TRANSCODING 并写 START_MASTER。 |
-| worker chunk-complete / QoE / sweeper | Worker 回调幂等；QoE 不改变 Asset 状态；Sweeper 每 2 分钟运行并用 advisory lock 900001 保护数据库领取/清理工作。 |
+| worker chunk-complete / QoE / sweeper | Worker 回调幂等；QoE 不改变 Asset 状态；Sweeper 每 2 分钟运行；Outbox 领取/lease 回收使用 advisory lock 900001，UploadSession 清理使用逐行 `FOR UPDATE SKIP LOCKED` 与 ABORTING retry fence。 |
 
 ### 3. Asset 状态迁移与只读模式
 
@@ -1001,7 +1001,7 @@ READ_ONLY_MODE 按业务副作用而非 HTTP method 分类。init、sign-parts�
 - Mobile Handoff：ACTIVE → CLAIMED（仅 uploads/init 成功时，与 Asset / UploadSession 创建同事务）→ CONSUMED（上传完成）或 REVOKED；有效期 5 分钟。claim GET 无副作用。
 - Playback Ticket：30 秒有效；遵循架构既定 DELETE ... RETURNING 原子核销，成功后物理删除；过期记录由 Sweeper 清理。不得改用 status=CONSUMED 的 UPDATE 语义。
 - AssetShareLink：新增 maxViews 与 viewCount；CHECK maxViews > 0、viewCount >= 0、viewCount <= maxViews。share-play 使用带 revokedAt、expiresAt、viewCount < maxViews 条件的原子递增 RETURNING；只有成功取得行后才创建 Playback Ticket，两者同事务提交。只保存 token digest。
-- 新增 upload_sessions：UUIDv7 session ID、Asset/LogicalResource 逻辑引用、对象 Key、provider multipart upload ID、状态、partSize、预期总字节数/分片数、expiresAt、completedAt、abortedAt 和时间戳；无物理 FK。session ID 仅为引用标识，不是身份认证。状态 ACTIVE → COMPLETING → COMPLETED，或 ACTIVE → ABORTING → ABORTED；超时 EXPIRED 并触发幂等清理。provider upload ID 仅服务端使用，不返回浏览器。
+- 新增 upload_sessions：UUIDv7 session ID、Asset/LogicalResource 逻辑引用、对象 Key、provider multipart upload ID、状态、partSize、预期总字节数/分片数、expiresAt、completedAt、abortedAt 和时间戳；无物理 FK。session ID 仅为引用标识，不是身份认证。状态 ACTIVE → COMPLETING → COMPLETED；用户主动取消时 ACTIVE → ABORTING → ABORTED；超时 ACTIVE → EXPIRED → ABORTING → ABORTED。EXPIRED 是已过期、待清理状态，Sweeper 每批最多 100 条，在独立事务中通过 SKIP LOCKED 将过期 ACTIVE 标记并提交为 EXPIRED，再在后续独立事务中领取为 ABORTING；若领取失败，EXPIRED 保留并可由下一轮 Sweeper 或 Manual Abort 恢复。ABORTING 的 provider 清理失败或 DB finalization 失败均保留 ABORTING，按 fencing 窗口重试。UploadSession 不定义 FAILED 状态；处理失败由 Asset 状态表达。provider upload ID 仅服务端使用，不返回浏览器。
 - PlaybackTicket schema 移除与 DELETE 核销冲突的 status / consumedAt 字段；Mobile Handoff 继续使用 ticketStatus。上述调整与 UploadSession、ShareLink 计数约束在 WP-04 Drizzle migration 一次性落地。
 
 ### 5. Outbox 领取、投递与恢复
@@ -1043,3 +1043,134 @@ READ_ONLY_MODE 按业务副作用而非 HTTP method 分类。init、sign-parts�
 ### 8. 工作包边界
 
 WP-04 负责 Route Handler、Service、Asset/Ticket/UploadSession/Outbox 事务控制、API integration tests、Drizzle schema/migration 和三份治理文档。WP-05 负责真实 S3/COS adapter、IAM、CORS、双桶与生命周期；WP-06 负责 Uppy/浏览器上传 UX；WP-07 负责媒体处理。用户 3A、API 身份认证/授权和业务审计不在本工作包实现。
+
+
+### 9. WP-04 Route Handler 与集成测试实现状态（2027-01-01）
+
+- 当前实现包含架构清单中的全部 23 个独立 REST endpoint；Route Handler 位于 `apps/web/src/app/api/**/route.ts`。成功响应、统一错误 envelope、requestId/traceparent、Zod body/query 校验、限流与 READ_ONLY_MODE 按本章既定规则实现。API 用户身份认证、授权、角色权限及业务审计仍整体延期至未来 3A 接入，不得把当前接口描述为已受身份认证保护。
+- Web PostgreSQL 集成测试按路由组组织：`uploads.integration.ts` 覆盖 handoff create/claim 与 uploads init/status/sign-parts/complete/abort；`review-playback.integration.ts` 覆盖 play-session/ClearKey；`control-plane.integration.ts` 覆盖 archive-url、publish、retry、share、assets list/counts/SSE、Sweeper、handoff status、health ping/system health、share-play、QoE 和 Worker chunk callback。与前两份文件合计，23 个 endpoint 均有直接 Route Handler 集成测试入口。
+- 集成测试必须同时断言 HTTP 响应和 PostgreSQL 业务结果；当前覆盖不等同于已证明所有错误分支、并发竞态和 DB branch 达到 100%。这些剩余场景仍按本章第 7 节逐项完成，不得仅凭 route import 数量宣布分支覆盖验收通过。
+- 源码审查修正了 share-play 对 `storage_mappings` 的物理列名引用（`storage_purpose` / `validation_status`），并统一处理 PostgreSQL timestamp 值可能以 `Date` 或 ISO 字符串返回的情况（Asset list、SSE、Handoff status）。分享播放必须读取 PUBLIC 且 VALID 的映射，禁止回退至私有资源。
+
+
+- WP-04 集成测试基线 Shared CI：run `53103045181`（head `87bbc75731cb66ff407b5a00834e67fc136e6564`）全部通过。后续新增的错误/状态分支测试与 StoragePort 依赖失败映射仍需由其自身提交对应的 Shared CI 验证。
+- StoragePort 签发 Archive URL 或 REVIEW 目录凭证失败时，Route Handler 映射为 `503 DEPENDENCY_UNAVAILABLE`，不泄露底层异常；相关失败路径纳入 PostgreSQL API integration assertions。
+
+
+- 最新分支基线 CI run `53104342410`（docs head `58e4d478680a3cc986251f318d61ad6ba1332b4f`）全部通过。Web PostgreSQL integration 共 22 项测试（control-plane 14、uploads 2、review-playback 3、outbox 3），包括 Archive / REVIEW StoragePort 依赖不可用映射、只读模式、状态冲突、幂等与 Worker 失败分支。
+
+
+- 新增的 Sweeper PostgreSQL 场景覆盖过期 UploadSession 清理成功、对象存储 abort 失败后保持 ABORTING、超过 fencing 窗口后重试成功；Review playback 增加 Asset missing、非 REVIEW_READY、Review manifest missing 分支。上述扩展的 CI 结果待当前提交运行。
+
+
+- 最新完整 Shared CI run `53104986772`（head `ced2dcb49932aee938cfe69edbb15082e130e696`）全部通过。Web PostgreSQL integration 为 23 tests：control-plane 14、uploads 2、review-playback 4、outbox 3。新增 Sweeper expired upload cleanup/retry 和 Review playback missing Asset / state conflict / missing manifest 场景。
+
+
+- Upload StoragePort 的 sign-part、list-parts、head-object 与 complete-multipart 调用统一映射为 `503 DEPENDENCY_UNAVAILABLE`；初始化 multipart 和 abort 清理沿用既有 503 语义。失败后 UploadSession 保留可恢复的 ACTIVE/COMPLETING/ABORTING 状态，重试必须遵循现有状态机。
+- 对应 PostgreSQL integration 新增 provider create/sign/list/head/complete/abort failure 场景；ClearKey 新增 malformed/unknown ticket、缺少 P0 decryption material、Master Key Ring 缺失、密文损坏和非 16-byte clear key 场景。当前 follow-up CI 尚待验证。
+
+
+- 最新完整 Shared CI run `53105850979`（head `3f024c11a072975bc8cd01def03c2197ccfcaee0`）全部通过。Web PostgreSQL integration 共 26 tests：control-plane 14、uploads 4、review-playback 5、outbox 3。覆盖上传 provider 创建/签名/列举/检查/完成/中止失败与恢复，以及 ClearKey malformed/unknown ticket、missing plan/keyring、invalid ciphertext、wrong key length。
+
+
+- 最新 Shared CI run `53106082616`（head `594f1f0b90d01ee058faab8d14700e29bd43d6b5`）全部通过。该 run 包含前述 26 项 Web PostgreSQL integration tests，并验证 upload provider failure 503 映射及失败后状态可恢复；format、lint、typecheck、Drizzle baseline、DB tests、coverage、audit、license 与 Next build 全绿。
+
+
+- 并发验收继续扩展：分享链接 maxViews=1 的并发播放必须只成功一次；同一 Worker chunk 的并发 callback 必须幂等；同一 Handoff token 的并发 Upload 初始化必须只允许一个事务 claim 成功。SSE 最大连接数/并发释放仍单独列为未关闭项。当前新增并发断言待本轮 CI 验证。
+
+
+- 最新 Shared CI run `53106954704`（head `f4ec2a9f699da3440eee368aa2d176f2f1432b81`）全部通过。Web PostgreSQL integration 共 27 tests；ShareLink maxViews 并发消费、Worker chunk 并发幂等、Handoff token 并发单次 claim 均通过数据库结果断言。SSE connection ceiling / abort under concurrent clients 仍待单独验收。
+
+
+- SSE stream 生命周期修复：消费者主动 cancel 时执行与 request abort 相同的 close/cleanup，清除 interval、移除 abort listener 并幂等释放连接计数；轮询完成后若 stream 已关闭则不再 enqueue。新增 consumer cancel + 同 IP reconnect 集成断言；300-connection ceiling 已由压力测试验收。
+
+
+- 历史 Shared CI run `53107364497`（head `6febb2367fe366692543ad00bdf25d7f8730f41c`）全部通过。Web PostgreSQL integration 28 tests 全部通过（control-plane 15、uploads 5、review-playback 5、outbox 3）。SSE consumer cancel 已执行 interval/abort-listener/connection counter 完整清理。
+
+
+- 基线 Shared CI run `53107590437`（head `d63bb07103ce0109b826049f6945c5a82e39d499`）全部通过，Web integration 28 tests。新增 300 个同 IP SSE 连接的 ceiling / 301st 429 / cancel 后 slot reuse 压力测试；对应 run `53107798643` 已通过。
+
+
+- 最新 Shared CI run `53107798643`（head `4f2d10a963698bfc971eade64a02578cf8436fdf`）全部通过。Web PostgreSQL integration 29 tests 全部通过；SSE 300 个同 IP stream 均成功，第 301 个返回 429，全部 cancel 后可重新连接，验证 connection ceiling 和 slot release。
+
+
+- 最新 Shared CI run `53108243097`（head `d0d3ff00a4c58edb9facb7cca8d06880a296f43f`）全部通过。Web PostgreSQL integration 29 tests 全部通过（control-plane 16、uploads 5、review-playback 5、outbox 3）；300 SSE concurrent connection ceiling / 301st 429 / cancel slot reuse 全部通过。
+
+
+- 基线 Shared CI run `53108243097`（head `d0d3ff00a4c58edb9facb7cca8d06880a296f43f`）success。新增 Assets cursor 分页成功路径、Handoff EXPIRED 状态、ShareLink expired / missing PUBLIC manifest、SSE invalid Last-Event-ID 后实际 Asset event 的 PostgreSQL 集成断言；本轮扩展提交待 CI 验证。
+
+
+- Pagination cursor 精度修复：Asset list cursor 现在从 PostgreSQL `created_at::text` 保留数据库原始微秒精度，不再经 JS Date 截断；cursor 解码验证后以原始 timestamp string 参与 SQL tuple comparison。SSE poll cursor 显式序列化为 ISO timestamp string，避免 Date 参数传递差异。测试使用同一毫秒内不同微秒的两条记录验证分页连续性，并验证 invalid Last-Event-ID fallback 后实际推送 Asset event；当前提交 CI 待验证。
+
+
+- 最新 Shared CI run `53109414586`（head `1e39edcf40828ab505da05aa754c94c4b6b534d1`）全部通过。Web PostgreSQL integration 30 tests 全部通过（control-plane 17、uploads 5、review-playback 5、outbox 3）。Asset cursor 以 PostgreSQL 原始 timestamp text 保留微秒精度，SSE poll 使用显式 ISO timestamp 参数；同毫秒分页连续性与实际 SSE Asset event 均有 DB-backed assertions。
+
+
+- 基线 Shared CI run `53109609341`（head `a522a5dd3cce9ea758aad9c75a174b93fff3e667`）success。新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid query / missing session 的 HTTP + DB 断言；当前扩展待 CI 验证。
+
+
+- 最新 Shared CI run `53110256031`（head `0adfe6fa24b5bc7a31751ee1e392edbc0ca4e0d7`）全部通过。Web PostgreSQL integration 30 tests 全部通过；新增 malformed Handoff/Share token、revoked ShareLink、Upload status invalid/missing session 分支已通过。所有质量门禁、审计、许可检查及 Next build 全绿。
+
+
+- 最新文档提交 Shared CI run `53110483205`（head `50c9f8f1a833a77adcfcfb08d286be144d153d5d`）全部通过。当前 23 个 API Route Handler 均有直接集成测试入口；Web PostgreSQL integration 30 tests 全部通过。该结果不等于全部 DB branch 100% 已验收，剩余差距仍按 GAP-019 明确追踪。
+
+ 
+## WP-04 upload-session branch audit addendum (2027-01-01)
+
+The PostgreSQL integration suite additionally exercises expired ACTIVE session rejection without state mutation, idempotent repeat-abort behavior for ABORTED sessions, conflict on replaying an idempotency key after the upload is terminal, and recovery of a COMPLETING session when the expected source object already exists and passes the byte-size check. These are incremental branch proofs only; they do not establish complete WP-04 database-branch coverage. GAP-019 remains open until the remaining route/service branches are audited and backed by CI evidence.
+
+
+## WP-04 health probe failure handling addendum (2027-01-01)
+
+The system health endpoint now treats a rejected StoragePort health probe as an unavailable dependency and returns the normal degraded 503 representation rather than allowing an unhandled dependency exception to escape. Integration coverage checks healthy output, cache hits, expiry of the 30-second cache, an explicitly unhealthy provider, and a provider health exception. The upload lifecycle branch suite reached 31 passing tests in Shared CI run 53117459888; the health-probe change remains pending its own CI verification.
+
+
+## WP-04 Sweeper and Outbox recovery evidence (2027-01-01)
+
+Shared CI run 53118736558 passed with 31 Web PostgreSQL integration tests (control-plane 17, uploads 6, review-playback 5, outbox 3). Sweeper reconciliation now has DB-backed outcomes for missing source objects, storage HEAD failures, byte-size mismatch, and successful source-object recovery with a single START_MASTER event and Asset transition to TRANSCODING. Health-probe healthy/cache/degraded/provider-exception behavior passed run 53118011274. The next increment adds expired Outbox PROCESSING lease reclamation and stale-token fencing; it awaits CI. GAP-019 remains open.
+
+
+## WP-04 Outbox dispatcher branch evidence (2027-01-01)
+
+Shared CI run 53120341623 passed all quality gates and 33 Web integration tests, including the isolated SSE polling-query failure event and cancellation. The Outbox suite now additionally covers expired PROCESSING lease reclamation, attempts increment, replacement token fencing, dispatch success, worker dispatch failure/backoff, and lease loss during dispatch. This increment awaits its own Shared CI run; GAP-019 remains open.
+
+
+## WP-04 Outbox and health database-failure evidence (2027-01-01)
+
+Shared CI run 53120888589 passed with 36 Web integration tests, including Outbox lease reclamation, stale-token fencing, dispatcher success/failure/backoff, and lease-loss handling. The next increment adds an isolated system-health database-probe failure test asserting a degraded 503 response, independent storage health, and cache reuse without repeating the failed database probe. It awaits CI; GAP-019 remains open.
+
+
+## WP-04 Sweeper retention evidence (2027-01-01)
+
+Shared CI run 53121994795 passed with 39 Web integration tests, including Outbox advisory-lock contention and empty-claim behavior. The next increment adds DB-backed sweeper retention assertions for expired playback tickets, expired ACTIVE/REVOKED handoff tickets while preserving CLAIMED tickets, and completed Outbox events older than seven days, covering both archive insert and conflict-update paths while retaining recent events. It awaits CI; GAP-019 remains open.
+
+
+## WP-04 Handoff state transition evidence (2027-01-01)
+
+Shared CI run 53122989371 passed the sweeper retention branch suite. The next increment covers expired Handoff claim rejection, status projection for CLAIMED and REVOKED tickets, and rejection of a repeated claim after upload initialization. It awaits CI; GAP-019 remains open.
+
+
+Upload reconciliation finalization failure coverage passed Shared CI run 53124021588: the isolated test forces the DB transaction boundary to reject after a successful object HEAD, verifies exactly one HEAD/read attempt, and confirms the reconciliation result reports failure without completion. Web integration reached 41 passing tests; GAP-019 remains open.
+
+## WP-04 Handoff lifecycle evidence (2027-01-01)
+
+Shared CI run 53124021588 passed with 41 Web integration tests across seven files. Handoff status and claim behavior now covers ACTIVE, EXPIRED, CLAIMED, and REVOKED states, including expired/repeated claim rejection and claimed asset projection. The next increment tests the handoff creation persistence-failure mapping to 503 / DEPENDENCY_UNAVAILABLE; it awaits CI. GAP-019 remains open.
+
+
+## WP-04 implementation evidence refresh — 2027-01-01
+
+WP-04 remains the only open implementation work package. PR #17 remains Open / Draft on `feat/wp04-control-plane`; do not merge or start WP-05 until WP-04's acceptance matrix is closed.
+
+Current verified code head: `995886178166a13486ba6cc3ae1cc67c62df4971`. The subsequent documentation-only head is `e977ddbe215b114299573f15f869ea3579a25cf4`; Shared CI run `53130556640` passed on that tree. The immediately preceding code Shared CI run `53130152140` also passed all gates.
+
+Current WP-04 test evidence:
+- All 23/23 Route Handlers have direct integration-test entry points.
+- Web API/upload PostgreSQL integration: 48/48 tests across 10 files.
+- Shared contracts: 48/48; DB unit tests: 17/17; DB integration tests: 4/4.
+- Unit coverage: 100% statements, branches, functions and lines.
+- Added recovery and race evidence covers upload initialization compensation, abort finalization persistence failure, competing upload finalizers and job-ID reuse, concurrent ACTIVE→COMPLETING claim serialization, object-size/ETag/HEAD integrity failures and successful retry.
+- Sweeper/Outbox/health/handoff branch evidence is recorded in `docs/PROJECT_LEDGER.md`.
+
+Scope boundary remains unchanged: WP-04 tests the injected StoragePort boundary, not a deployed S3/COS adapter. The 24-hour incomplete-multipart Lifecycle fallback is specified but must be implemented and verified against the actual private bucket(s) in WP-05. Browser/Uppy E2E remains WP-06; media pipeline fault injection remains WP-07. User 3A integration, API identity/authentication/authorization and business audit remain explicitly deferred.
+
+GAP-019 remains partially complete. The present CI results prove the listed tests and gates, not that every remaining WP-04 DB state branch has been reconciled. The current acceptance status and remaining evidence are tracked in `docs/WP-04_MANIFEST.md` and `docs/ARCHITECTURE_GAP_MATRIX.md`.
