@@ -397,7 +397,7 @@ async function finalizeCompletedUpload(session: {
   expected_byte_size: string;
 }): Promise<{ assetId: string; status: "TRANSCODING"; jobId: string }> {
   const jobId = uuidv7();
-  const finalizedJobId = await writeSql.begin(async (tx) => {
+  const finalized = await writeSql.begin(async (tx) => {
     const handoffTickets = await tx<{ id: string; status: string }[]>`
       SELECT id, status FROM mobile_handoff_tickets
       WHERE claimed_asset_id = ${session.asset_id}::uuid
@@ -458,7 +458,7 @@ async function finalizeCompletedUpload(session: {
           "Completed upload has no unique persisted worker event",
         );
       }
-      return persistedEvent.job_id;
+      return { jobId: persistedEvent.job_id, alreadyCompleted: true };
     }
 
     if (
@@ -527,12 +527,13 @@ async function finalizeCompletedUpload(session: {
         );
       }
     }
-    return jobId;
+    return { jobId, alreadyCompleted: false };
   });
   return {
     assetId: session.asset_id,
     status: "TRANSCODING",
-    jobId: finalizedJobId,
+    jobId: finalized.jobId,
+    ...(finalized.alreadyCompleted ? { alreadyCompleted: true } : {}),
   };
 }
 
