@@ -841,6 +841,64 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(state[0]?.status).toBe("FAILED");
   });
 
+  it("serializes concurrent publish and retry transitions to one Outbox event", async () => {
+    const publishAssetId = await createAsset("REVIEW_READY");
+    const retryAssetId = await createAsset("FAILED");
+    await writeSql`
+      INSERT INTO source_resources
+        (id, asset_id, source_kind, object_key, original_filename, mime_type, byte_size)
+      VALUES
+        (${uuidv7()}::uuid, ${retryAssetId}::uuid, 'VIDEO',
+         ${`assets/${retryAssetId}/raw/concurrent-retry.mp4`},
+         'concurrent-retry.mp4', 'video/mp4', 2048)
+    `;
+
+    const [publishResponses, retryResponses] = await Promise.all([
+      Promise.all([
+        publishAsset(
+          post(`http://localhost/api/assets/${publishAssetId}/publish`),
+        ),
+        publishAsset(
+          post(`http://localhost/api/assets/${publishAssetId}/publish`),
+        ),
+      ]),
+      Promise.all([
+        retryAsset(post(`http://localhost/api/assets/${retryAssetId}/retry`)),
+        retryAsset(post(`http://localhost/api/assets/${retryAssetId}/retry`)),
+      ]),
+    ]);
+
+    expect(publishResponses.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+    expect(retryResponses.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+
+    const states = await readSql<
+      { id: string; status: string; event_count: number }[]
+    >`
+      SELECT id, status,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = media_assets.id) AS event_count
+      FROM media_assets
+      WHERE id = ANY(${[publishAssetId, retryAssetId]}::uuid[])
+      ORDER BY id
+    `;
+    const published = states.find((row) => row.id === publishAssetId);
+    const retried = states.find((row) => row.id === retryAssetId);
+    expect(published).toEqual({
+      id: publishAssetId,
+      status: "PUBLISHING",
+      event_count: 1,
+    });
+    expect(retried).toEqual({
+      id: retryAssetId,
+      status: "TRANSCODING",
+      event_count: 1,
+    });
+  });
+
   it("rolls back retry, publish and Worker state when Outbox persistence fails", async () => {
     const retryAssetId = await createAsset("FAILED");
     const publishAssetId = await createAsset("REVIEW_READY");
