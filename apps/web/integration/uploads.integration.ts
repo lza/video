@@ -324,6 +324,7 @@ describe("WP-04 upload and handoff API integration", () => {
   });
 
   it("initializes idempotently, signs bounded parts, completes and persists the worker event", async () => {
+    const previousUploadCount = storage.uploads.size;
     const clientRequestId = uuidv7();
     const requestBody = {
       clientRequestId,
@@ -349,7 +350,7 @@ describe("WP-04 upload and handoff API integration", () => {
     const repeatedBody = await repeated.json();
     expect(repeatedBody.assetId).toBe(initialized.assetId);
     expect(repeatedBody.uploadSessionId).toBe(initialized.uploadSessionId);
-    expect(storage.uploads.size).toBe(1);
+    expect(storage.uploads.size).toBe(previousUploadCount + 1);
 
     const status = await getUploadStatus(
       new NextRequest(
