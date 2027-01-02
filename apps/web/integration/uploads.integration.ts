@@ -10,6 +10,7 @@ import { GET as getUploadStatus } from "../src/app/api/uploads/status/route";
 import { POST as signUploadParts } from "../src/app/api/uploads/sign-parts/route";
 import { POST as completeUpload } from "../src/app/api/uploads/complete/route";
 import { POST as abortUpload } from "../src/app/api/uploads/abort/route";
+import { POST as retryAsset } from "../src/app/api/assets/[id]/retry/route";
 import {
   UnavailableStoragePort,
   type StoragePort,
@@ -2316,6 +2317,25 @@ describe("WP-04 upload and handoff API integration", () => {
     expect(repeated.status).toBe(200);
     expect((await repeated.json()).jobId).toBe(firstBody.jobId);
 
+    await writeSql`
+      UPDATE media_assets SET status = 'FAILED'
+      WHERE id = ${initialized.assetId}::uuid
+    `;
+    const retried = await retryAsset(
+      post(`http://localhost/api/assets/${initialized.assetId}/retry`, {}),
+    );
+    expect(retried.status).toBe(200);
+    expect((await retried.json()).jobId).not.toBe(firstBody.jobId);
+
+    const repeatedAfterRetry = await completeUpload(
+      post("http://localhost/api/uploads/complete", {
+        uploadSessionId: initialized.uploadSessionId,
+        parts: [{ partNumber: 1, etag: "etag-1" }],
+      }),
+    );
+    expect(repeatedAfterRetry.status).toBe(200);
+    expect((await repeatedAfterRetry.json()).jobId).toBe(firstBody.jobId);
+
     const persisted = await readSql<
       {
         session_status: string;
@@ -2329,9 +2349,12 @@ describe("WP-04 upload and handoff API integration", () => {
         h.status AS handoff_status,
         (SELECT count(*)::int FROM outbox_events
          WHERE aggregate_id = a.id AND event_type = 'START_MASTER') AS event_count,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = a.id AND event_type = 'START_MASTER'
+           AND created_at = s.completed_at) AS completion_event_count,
         (SELECT payload->>'jobId' FROM outbox_events
          WHERE aggregate_id = a.id AND event_type = 'START_MASTER'
-         LIMIT 1) AS job_id
+           AND created_at = s.completed_at) AS job_id
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
       JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
@@ -2341,7 +2364,8 @@ describe("WP-04 upload and handoff API integration", () => {
       session_status: "COMPLETED",
       asset_status: "TRANSCODING",
       handoff_status: "CONSUMED",
-      event_count: 1,
+      event_count: 2,
+      completion_event_count: 1,
       job_id: firstBody.jobId,
     });
 
