@@ -289,7 +289,11 @@ describe("WP-04 Outbox lease integration", () => {
         leaseLost: 1,
       });
       const rows = await readSql<
-        { status: string; lease_token: string | null; last_error_code: string | null }[]
+        {
+          status: string;
+          lease_token: string | null;
+          last_error_code: string | null;
+        }[]
       >`
         SELECT status, lease_token, last_error_code
         FROM outbox_events WHERE id = ${id}::uuid
