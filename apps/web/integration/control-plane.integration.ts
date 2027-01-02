@@ -1537,6 +1537,15 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(outbox[0]?.count).toBe(0);
 
+    const unassociated = await submitQoe(
+      post("http://localhost/api/telemetry/qoe", {
+        selectedHeight: 1080,
+        videoCodec: "h264",
+      }),
+    );
+    expect(unassociated.status).toBe(202);
+    expect((await unassociated.json()).accepted).toBe(true);
+
     const missingAsset = await submitQoe(
       post("http://localhost/api/telemetry/qoe", {
         assetId: uuidv7(),
@@ -1554,6 +1563,23 @@ describe("WP-04 remaining control-plane routes", () => {
       post("http://localhost/api/telemetry/qoe", {}),
     );
     expect(invalid.status).toBe(400);
+  });
+
+  it("maps QoE Asset-association database failure to a server error", async () => {
+    const databaseRead = vi.spyOn(database, "readSql");
+    databaseRead.mockRejectedValueOnce(new Error("QoE Asset lookup failed"));
+    try {
+      const response = await submitQoe(
+        post("http://localhost/api/telemetry/qoe", {
+          assetId: uuidv7(),
+          startupTimeMs: 100,
+        }),
+      );
+      expect(response.status).toBe(500);
+      expect((await response.json()).error.code).toBe("INTERNAL_ERROR");
+    } finally {
+      databaseRead.mockRestore();
+    }
   });
 
   it("completes Worker chunks idempotently before emitting START_PACKAGER", async () => {
