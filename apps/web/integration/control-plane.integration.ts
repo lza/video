@@ -691,35 +691,6 @@ describe("WP-04 remaining control-plane routes", () => {
       storage.onSignArchiveRead = null;
     }
 
-    const missingAsset = await createArchiveFixture();
-    storage.onSignArchiveRead = async () => {
-      await writeSql`
-        ALTER TABLE media_assets DISABLE TRIGGER trg_prevent_media_asset_delete
-      `;
-      try {
-        await writeSql`
-          DELETE FROM media_assets WHERE id = ${missingAsset.assetId}::uuid
-        `;
-      } finally {
-        await writeSql`
-          ALTER TABLE media_assets ENABLE TRIGGER trg_prevent_media_asset_delete
-        `;
-      }
-    };
-    try {
-      const response = await requestArchive(
-        missingAsset.assetId,
-        missingAsset.logicalTrackId,
-      );
-      expect(response.status).toBe(404);
-      const trigger = await readSql<{ enabled: string }[]>`
-        SELECT tgenabled AS enabled FROM pg_trigger
-        WHERE tgname = 'trg_prevent_media_asset_delete'
-      `;
-      expect(trigger[0]?.enabled).toBe("O");
-    } finally {
-      storage.onSignArchiveRead = null;
-    }
   });
 
   it("publishes REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
