@@ -1033,3 +1033,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Added PostgreSQL response + persisted-state assertions for ShareLink creation with a valid UUID that has no Asset row. The route returns 404 and no `asset_share_links` row is created for that Asset ID.
 - Shared CI run `53291778406` passed on source/test head `d6ddbc8ca92b242e86bb1f557e16ebed17315bec`: Web API/upload PostgreSQL integration 92/92 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18; statements/branches/functions/lines 100%; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL migration, security/license audits and Next.js build passed.
 - GAP-019 remains open pending remaining route/branch/affected-row mapping. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Handoff claim missing-token branches — CI verified
+
+- Added PostgreSQL integration coverage for malformed Handoff token and well-formed opaque token whose digest has no persisted ticket. Both claim requests return 404; the absent-digest case also asserts no ticket row exists for that digest.
+- Existing coverage confirms claim is read-only for ACTIVE tickets, expired and repeated/non-ACTIVE claim return 404, both claim/status database read failures return 503, and status projects ACTIVE/EXPIRED/CLAIMED/CONSUMED/REVOKED. Upload initialization remains the state-changing claim operation and is covered for atomic CLAIMED transition, concurrency, rollback, CONSUMED completion and REVOKED abort.
+- Shared CI run `53292299866` passed on source/test head `b487054f391e8c21a02f51b959ca71e0b302004f`: Web API/upload PostgreSQL integration 92/92 across 11 files; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- GAP-019 remains open pending remaining route/branch/affected-row reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
