@@ -21,7 +21,7 @@ vi.mock("@video/db", () => ({
   }),
 }));
 
-vi.mock("../src/server/storage-runtime", () => ({
+vi.mock("@/server/storage-runtime", () => ({
   storagePort: {
     signUploadPart: mocks.signUploadPart,
     listParts: mocks.listParts,
