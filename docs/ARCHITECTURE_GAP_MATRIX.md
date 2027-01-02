@@ -377,3 +377,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - A deterministic PostgreSQL test pauses Sweeper in provider abort after its ABORTING claim, lets Manual Abort commit UploadSession=ABORTED, Asset=ABORTED and Handoff=REVOKED, then resumes Sweeper. Sweeper now recognizes this exact terminal state as idempotent success, reporting uploadsAborted=1 and cleanupFailed=0 rather than a false failure.
 - The StoragePort abortMultipart contract explicitly requires at-least-once idempotency for retry/concurrent calls after provider-side multipart removal. Inconsistent session/Asset/Handoff combinations still fail closed; provider I/O remains outside database transactions.
 - Shared CI run `53277576483` passed on source/test commit `de57bcc2af85ceaab991fcf76c341a9d01a6d807`; Web API/upload PostgreSQL integration 80/80 across 11 files. GAP-019 remains open pending exhaustive source-to-test DB branch reconciliation.
+
+
+### WP-04 UploadSession EXPIRED state reconciliation — CI verified
+
+- Closed the enum/architecture/source mismatch for timeout handling. Sweeper commits ACTIVE→EXPIRED independently, then claims EXPIRED→ABORTING under `FOR UPDATE SKIP LOCKED`; a failed claim preserves EXPIRED for retry. Manual Abort can also resume EXPIRED; provider I/O remains outside DB transactions.
+- Removed UploadSession.FAILED from Drizzle schema, initial migration SQL and snapshot because no writer or transition existed; processing failures remain Asset.FAILED. Added PostgreSQL tests for durable EXPIRED after injected claim failure and Manual Abort from EXPIRED.
+- Shared CI run `53280241190` passed on `ef35783fadc6788614e93b403f342e3c582be2a5`: Web API/upload integration 82/82 across 11 files, Shared contracts 48/48, DB unit 17/17, DB integration 4/4, unit 18/18, all four coverage metrics 100%, Drizzle generation clean, empty-PostgreSQL migration passed, Next build passed. This closes the specific EXPIRED mismatch only; GAP-019 remains open pending exhaustive source-to-test DB state reconciliation.
