@@ -436,6 +436,10 @@ async function finalizeCompletedUpload(session: {
         FROM outbox_events
         WHERE aggregate_id = ${session.asset_id}::uuid
           AND event_type = 'START_MASTER'
+          AND created_at = (
+            SELECT completed_at FROM upload_sessions
+            WHERE id = ${session.id}::uuid
+          )
       `;
       const persistedEvent = events[0];
       if (
