@@ -88,7 +88,9 @@ export const POST = withApiHandler(
           RETURNING id
         `;
         if (claimed.length !== expired.length) {
-          throw new Error("Upload cleanup claim changed during Sweeper selection");
+          throw new Error(
+            "Upload cleanup claim changed during Sweeper selection",
+          );
         }
       }
       return {
