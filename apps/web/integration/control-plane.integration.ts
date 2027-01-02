@@ -345,6 +345,43 @@ describe("WP-04 remaining control-plane routes", () => {
     await reader.cancel();
   });
 
+  it("resumes SSE after a composite cursor when Assets share an update timestamp", async () => {
+    const assetA = await createAsset("UPLOADING", "sse-cursor-a.mp4");
+    const assetB = await createAsset("TRANSCODING", "sse-cursor-b.mp4");
+    const ordered = await readSql<{ id: string }[]>`
+      SELECT id FROM media_assets
+      WHERE id = ANY(${[assetA, assetB]}::uuid[])
+      ORDER BY id
+    `;
+    expect(ordered).toHaveLength(2);
+    const timestamp = "2099-01-01T00:00:00.000000Z";
+    await writeSql`
+      UPDATE media_assets SET updated_at = ${timestamp}::timestamptz
+      WHERE id = ANY(${[assetA, assetB]}::uuid[])
+    `;
+
+    const response = await assetStream(
+      new NextRequest("http://localhost/api/assets/stream", {
+        headers: {
+          "x-forwarded-for": "198.51.100.79",
+          "last-event-id": `${timestamp}|${ordered[0]!.id}`,
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    try {
+      const connected = await reader.read();
+      expect(new TextDecoder().decode(connected.value)).toContain(": connected");
+      const next = await reader.read();
+      const event = new TextDecoder().decode(next.value);
+      expect(event).toContain(ordered[1]!.id);
+      expect(event).toContain(`id: ${timestamp}|${ordered[1]!.id}`);
+    } finally {
+      await reader.cancel();
+    }
+  });
+
   it("releases SSE resources on consumer cancel and permits reconnect", async () => {
     const headers = {
       "x-forwarded-for": "198.51.100.77",
