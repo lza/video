@@ -376,19 +376,7 @@ export async function signUploadParts(input: UploadSignInput) {
       expiresAt: expiresAt.toISOString(),
     })),
   );
-  const stillActive = await readSql<{ id: string }[]>`
-    SELECT id FROM upload_sessions
-    WHERE id = ${session.id}::uuid
-      AND status = 'ACTIVE'
-      AND expires_at > now()
-  `;
-  if (stillActive.length !== 1) {
-    throw new ApiError(
-      409,
-      "CONFLICT",
-      "Upload session is no longer active",
-    );
-  }
+  await loadActiveSession(session.id);
   return { uploadSessionId: session.id, parts };
 }
 
