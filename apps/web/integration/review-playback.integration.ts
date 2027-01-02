@@ -258,6 +258,48 @@ describe("WP-04 review content security", () => {
     }
   });
 
+  it("does not return a created storage grant when PlaybackTicket persistence fails", async () => {
+    const assetId = await createReviewAsset();
+    const grantsBefore = storage.grants.length;
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_review_playback_ticket_insert()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        RAISE EXCEPTION 'injected review PlaybackTicket insert failure';
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_review_playback_ticket_insert
+      BEFORE INSERT ON playback_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_review_playback_ticket_insert()
+    `;
+
+    try {
+      const response = await createReviewSession(
+        post(`http://localhost/api/assets/${assetId}/play-session`, {}),
+      );
+      expect(response.status).toBe(500);
+      expect(storage.grants).toHaveLength(grantsBefore + 1);
+      const tickets = await readSql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM playback_tickets
+        WHERE asset_id = ${assetId}::uuid
+      `;
+      expect(tickets[0]?.count).toBe(0);
+      const body = await response.json();
+      expect(body).not.toHaveProperty("directoryGrant");
+      expect(body).not.toHaveProperty("playbackTicket");
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_review_playback_ticket_insert
+        ON playback_tickets
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_review_playback_ticket_insert()
+      `;
+    }
+  });
+
   it("issues a read-only asset-prefix grant and consumes a one-time ClearKey ticket", async () => {
     const assetId = await createReviewAsset();
     const session = await createReviewSession(
