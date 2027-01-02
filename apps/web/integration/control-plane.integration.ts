@@ -372,7 +372,9 @@ describe("WP-04 remaining control-plane routes", () => {
     const reader = response.body!.getReader();
     try {
       const connected = await reader.read();
-      expect(new TextDecoder().decode(connected.value)).toContain(": connected");
+      expect(new TextDecoder().decode(connected.value)).toContain(
+        ": connected",
+      );
       const next = await reader.read();
       const event = new TextDecoder().decode(next.value);
       expect(event).toContain(ordered[1]!.id);
