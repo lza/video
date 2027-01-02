@@ -441,3 +441,12 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 - The orphan logical reference is seeded directly into `asset_share_links`; no physical Asset deletion is attempted, preserving the `prevent_media_asset_delete()` guard.
 - Final Shared CI run `53290821438` passed on `3b370f8012dc361ae1effa7b6cf1a75d6cc58a4e`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
 - This closes only the identified ShareLink branches. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Archive URL post-sign mapping revalidation — CI verified
+
+- PostgreSQL integration now invalidates the exact ARCHIVE mapping during external signing and asserts the post-sign route returns 404 while the mapping remains INVALID. No signed URL is returned.
+- Existing branches verify valid mapping, invalid query, provider failure, missing track, already-PUBLISHED Asset, and Asset transitioning to PUBLISHED during signing.
+- The post-sign missing-Asset check remains defensive; `prevent_media_asset_delete()` prohibits physical Asset deletion, and tests do not bypass the no-physical-delete invariant.
+- Shared CI run `53291276904` passed on `7cc6ebb1b09ab7945248d5f22daa9f0d1e8b77de`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only the post-sign mapping invalidation branch. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
