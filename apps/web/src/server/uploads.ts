@@ -437,10 +437,12 @@ async function finalizeCompletedUpload(session: {
         WHERE aggregate_id = ${session.asset_id}::uuid
           AND event_type = 'START_MASTER'
       `;
+      const persistedEvent = events[0];
       if (
-        events[0]?.event_count !== 1 ||
-        events[0].job_id === null ||
-        events[0].job_id.length === 0
+        persistedEvent === undefined ||
+        persistedEvent.event_count !== 1 ||
+        persistedEvent.job_id === null ||
+        persistedEvent.job_id.length === 0
       ) {
         throw new ApiError(
           409,
@@ -448,7 +450,7 @@ async function finalizeCompletedUpload(session: {
           "Completed upload has no unique persisted worker event",
         );
       }
-      return events[0].job_id;
+      return persistedEvent.job_id;
     }
 
     if (
