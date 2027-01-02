@@ -354,7 +354,7 @@ describe("WP-04 remaining control-plane routes", () => {
       ORDER BY id
     `;
     expect(ordered).toHaveLength(2);
-    const timestamp = "2099-01-01T00:00:00.000000Z";
+    const timestamp = "2099-01-01T00:00:00.000Z";
     await writeSql`
       UPDATE media_assets SET updated_at = ${timestamp}::timestamptz
       WHERE id = ANY(${[assetA, assetB]}::uuid[])
