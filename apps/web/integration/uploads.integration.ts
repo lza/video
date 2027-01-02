@@ -803,6 +803,14 @@ describe("WP-04 upload and handoff API integration", () => {
           event_count: 0,
         })),
     );
+
+    // Do not leave stale rows for the later Sweeper integration suite.
+    wrongSizeProvider.completed = false;
+    await writeSql`
+      UPDATE upload_sessions
+      SET status = 'ACTIVE', updated_at = now()
+      WHERE id IN (${missing.uploadSessionId}::uuid, ${wrongSize.uploadSessionId}::uuid)
+    `;
   });
 
   it("retries after multipart completion integrity failures", async () => {
