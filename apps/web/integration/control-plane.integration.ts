@@ -295,26 +295,33 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(counts.FAILED).toBeGreaterThanOrEqual(1);
   });
 
-  it("maps Asset list and counts database failures to server errors", async () => {
-    const databaseRead = vi.spyOn(database, "readSql");
-    try {
-      databaseRead.mockRejectedValueOnce(new Error("Asset list query failed"));
-      const listed = await listAssets(
-        new NextRequest("http://localhost/api/assets"),
-      );
-      expect(listed.status).toBe(500);
-      expect((await listed.json()).error.code).toBe("INTERNAL_ERROR");
+  it(
+    "maps Asset list and counts database failures to server errors",
+    async () => {
+      const databaseRead = vi.spyOn(database, "readSql");
+      try {
+        databaseRead.mockRejectedValueOnce(
+          new Error("Asset list query failed"),
+        );
+        const listed = await listAssets(
+          new NextRequest("http://localhost/api/assets"),
+        );
+        expect(listed.status).toBe(500);
+        expect((await listed.json()).error.code).toBe("INTERNAL_ERROR");
 
-      databaseRead.mockRejectedValueOnce(new Error("Asset counts query failed"));
-      const counted = await assetCounts(
-        new NextRequest("http://localhost/api/assets/counts"),
-      );
-      expect(counted.status).toBe(500);
-      expect((await counted.json()).error.code).toBe("INTERNAL_ERROR");
-    } finally {
-      databaseRead.mockRestore();
-    }
-  });
+        databaseRead.mockRejectedValueOnce(
+          new Error("Asset counts query failed"),
+        );
+        const counted = await assetCounts(
+          new NextRequest("http://localhost/api/assets/counts"),
+        );
+        expect(counted.status).toBe(500);
+        expect((await counted.json()).error.code).toBe("INTERNAL_ERROR");
+      } finally {
+        databaseRead.mockRestore();
+      }
+    },
+  );
 
   it("streams asset events and releases the connection on abort", async () => {
     await createAsset("TRANSCODING");
