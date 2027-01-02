@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**本次源码验收基线 HEAD：** `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`
-**文档同步：** 本提交记录本次验收结果
-**最新源码 Shared CI：** Run `53276139110`（head `af81ba1c4a6d8f0a00cc6de1f5266f4201bdd470`）全部通过。
+**本次源码验收基线 HEAD：** `1fed7a8ab86d909d051ff72a32f27f65828abc1f`
+**文档同步：** 已同步至分支 HEAD `b08a8af73dbd3339514332270b2a790d586956f7`
+**最新源码 Shared CI：** Run `53306314810`（source/test head `1fed7a8ab86d909d051ff72a32f27f65828abc1f`）全部通过；文档同步 CI Run `53306584593` 亦全部通过。
 
 ## 目标与范围
 
@@ -25,12 +25,12 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 78/78 tests，11 files |
+| Web API / Upload PostgreSQL integration | 101/101 tests，11 files（Run 53306314810） |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
-| Unit coverage | Statements / branches / functions / lines 均 100% |
-| Shared CI | Source baseline Run `53276139110` success；本次文档同步由后续 CI 验证 |
+| Unit tests / coverage | 19/19 tests；Statements / branches / functions / lines 均 100% |
+| Shared CI | Source/test Run `53306314810` success；docs-sync Run `53306584593` success |
 
 已覆盖的增量证据包括：Sweeper 过期资源清理与恢复、Outbox lease reclamation / stale-token fencing / dispatch retry、health probe degraded behavior、Handoff 生命周期与 claim、upload initialization DB failure compensation、upload abort finalization DB failure 映射 503、concurrent upload finalizer 复用已持久化 jobId、ACTIVE→COMPLETING 原子 claim 竞争、对象大小/ETag/HEAD 完整性失败与重试。
 
