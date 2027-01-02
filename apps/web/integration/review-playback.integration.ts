@@ -409,7 +409,9 @@ describe("WP-04 review content security", () => {
     await expectPlaybackTicketConsumed(shortKeyTicket.playbackTicket);
   });
 
-  it("allows only one concurrent consumer of a one-time ClearKey ticket", async () => {
+  it(
+    "allows only one concurrent consumer of a one-time ClearKey ticket",
+    async () => {
     const assetId = await createReviewAsset();
     const session = await createReviewSession(
       post(`http://localhost/api/assets/${assetId}/play-session`, {}),
@@ -442,7 +444,8 @@ describe("WP-04 review content security", () => {
       k: clearKey.toString("base64url"),
     });
     await expectPlaybackTicketConsumed(issued.playbackTicket);
-  });
+    },
+  );
 
   it("rejects a ticket if the asset leaves REVIEW_READY before key delivery", async () => {
     const assetId = await createReviewAsset();
