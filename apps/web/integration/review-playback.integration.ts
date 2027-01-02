@@ -412,38 +412,38 @@ describe("WP-04 review content security", () => {
   it(
     "allows only one concurrent consumer of a one-time ClearKey ticket",
     async () => {
-    const assetId = await createReviewAsset();
-    const session = await createReviewSession(
-      post(`http://localhost/api/assets/${assetId}/play-session`, {}),
-    );
-    expect(session.status).toBe(200);
-    const issued = await session.json();
+      const assetId = await createReviewAsset();
+      const session = await createReviewSession(
+        post(`http://localhost/api/assets/${assetId}/play-session`, {}),
+      );
+      expect(session.status).toBe(200);
+      const issued = await session.json();
 
-    const responses = await Promise.all([
-      consumeClearKey(
-        post("http://localhost/api/drm/clearkey", {
-          ticket: issued.playbackTicket,
-        }),
-      ),
-      consumeClearKey(
-        post("http://localhost/api/drm/clearkey", {
-          ticket: issued.playbackTicket,
-        }),
-      ),
-    ]);
+      const responses = await Promise.all([
+        consumeClearKey(
+          post("http://localhost/api/drm/clearkey", {
+            ticket: issued.playbackTicket,
+          }),
+        ),
+        consumeClearKey(
+          post("http://localhost/api/drm/clearkey", {
+            ticket: issued.playbackTicket,
+          }),
+        ),
+      ]);
 
-    expect(responses.map((response) => response.status).sort()).toEqual([
-      200,
-      404,
-    ]);
-    const successful = responses.find((response) => response.status === 200);
-    expect(successful).toBeDefined();
-    expect((await successful!.json()).keys[0]).toEqual({
-      kty: "oct",
-      kid: "review-key-01",
-      k: clearKey.toString("base64url"),
-    });
-    await expectPlaybackTicketConsumed(issued.playbackTicket);
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        200,
+        404,
+      ]);
+      const successful = responses.find((response) => response.status === 200);
+      expect(successful).toBeDefined();
+      expect((await successful!.json()).keys[0]).toEqual({
+        kty: "oct",
+        kid: "review-key-01",
+        k: clearKey.toString("base64url"),
+      });
+      await expectPlaybackTicketConsumed(issued.playbackTicket);
     },
   );
 
