@@ -50,7 +50,10 @@ describe("Archive URL database failures", () => {
 
   it("does not return a signed URL when the post-sign database recheck fails", async () => {
     vi.mocked(readSql).mockResolvedValueOnce([
-      { object_key: `assets/${assetId}/archive/manifest.m3u8`, status: "REVIEW_READY" },
+      {
+        object_key: `assets/${assetId}/archive/manifest.m3u8`,
+        status: "REVIEW_READY",
+      },
     ]);
     vi.mocked(storagePort.signArchiveRead).mockResolvedValueOnce(
       "https://archive.test/signed",
