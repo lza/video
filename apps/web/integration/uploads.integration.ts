@@ -2342,6 +2342,7 @@ describe("WP-04 upload and handoff API integration", () => {
         asset_status: string;
         handoff_status: string;
         event_count: number;
+        completion_event_count: number;
         job_id: string;
       }[]
     >`
