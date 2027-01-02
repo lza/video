@@ -295,7 +295,7 @@ VISUAL 资源在 Master 阶段与转码主控任务并行生成并独立持久�
 | `/api/assets/[id]/share`        | `POST`    | `64KB`     | `write`    | 生成受控只读临时外链 `/share/[token]`（配置有效期与最大观看次数）。                                                       |
 | `/api/assets/[id]/publish`      | `POST`    | `64KB`     | `write`    | 数据库行级条件原子更新为 `PUBLISHING` 并在同一事务写入 `START_PUBLISHER` Outbox。                                         |
 | `/api/assets/[id]/retry`        | `POST`    | `64KB`     | `write`    | 仅限 `FAILED` 状态资产触发受控重跑，重置转码作业并写入 `START_MASTER` Outbox。                                            |
-| `/api/worker/chunk-complete`    | `POST`    | `64KB`     | 内部鉴权   | 校验 `WORKER_WEBHOOK_SECRET`，幂等记录分片完成进度，末片乐观锁触发 `START_PACKAGER` Outbox。                              |
+| `/api/worker/chunk-complete`    | `POST`    | `64KB`     | 用户 3A 接入前不实施 API 身份认证（统一延期） | 幂等记录分片完成进度；同一 Asset 的回调先通过 `FOR UPDATE` 串行化，再锁定 Segment 并使用状态条件 UPDATE / `RETURNING` 检查 affected rows；末片与 `START_PACKAGER` Outbox 同事务提交。 |
 | `/api/telemetry/qoe`            | `POST`    | `64KB`     | `read_sse` | 接收前端 `navigator.sendBeacon` 零阻塞上报的起播耗时、卡顿次数与编码器质量遥测指标。                                      |
 | `/api/cron/sweeper`             | `POST`    | `64KB`     | 内部鉴权   | 每 2 分钟运行；Outbox 领取与 lease 回收受事务咨询锁 `900001` 保护；UploadSession 清理使用逐行 `FOR UPDATE SKIP LOCKED` 与 `ABORTING/updated_at` 重试 fencing 协调并发，不由 Outbox 锁全局串行化。        |
 

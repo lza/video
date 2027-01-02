@@ -1110,3 +1110,11 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Existing Worker tests continue to cover duplicate callbacks, FAILED/missing Segment, missing/non-TRANSCODING Asset, same-chunk concurrency, and distinct-final-chunk concurrency with exactly one START_PACKAGER event.
 - Shared CI run `53307138820` passed on source/test head `88825d975374daaa57965ec7179ccebc36d74cfd`: Web API/upload PostgreSQL integration 102/102 across 11 files; unit tests 19/19; all four configured coverage metrics 100%; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security audit, production license inventory and Next.js build all passed.
 - This closes the enumerated Worker affected-row and Outbox rollback cases only. API authentication/authorization remains deferred to unified user 3A; GAP-019 remains open for remaining route/branch/affected-row reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+## 2027-01-02 — WP-04 Worker callback architecture/source alignment — documented
+
+- Updated the Worker `chunk-complete` API row in `ARCHITECTURE.md` to reflect the explicit project decision that API identity/authentication is deferred until user 3A integration; removed the stale `WORKER_WEBHOOK_SECRET` implementation requirement from the current WP-04 contract.
+- Replaced the stale optimistic-lock wording with the implemented and CI-verified same-Asset `FOR UPDATE` serialization, Segment row lock, status-conditional UPDATE / `RETURNING` affected-row check, and same-transaction START_PACKAGER Outbox insertion.
+- Source/test evidence: CI run `53307138820` passed on `88825d975374daaa57965ec7179ccebc36d74cfd`; this architecture wording correction is documentation-only and is verified by the next docs-sync CI run.
+- No API authentication or authorization mechanism was added. That boundary remains deferred to the user's 3A integration decision.
