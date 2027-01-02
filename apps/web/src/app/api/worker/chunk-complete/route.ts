@@ -39,10 +39,14 @@ export const POST = withApiHandler<
           "CONFLICT",
           "Asset is not accepting Worker chunk callbacks",
         );
-      await tx`
-      UPDATE segments SET status = 'SUCCEEDED', updated_at = now()
-      WHERE id = ${segment[0].id}::uuid
-    `;
+      const completedSegment = await tx<{ id: string }[]>`
+        UPDATE segments SET status = 'SUCCEEDED', updated_at = now()
+        WHERE id = ${segment[0].id}::uuid
+          AND status = ${segment[0].status}::segment_status
+        RETURNING id
+      `;
+      if (completedSegment[0] === undefined)
+        throw new ApiError(409, "CONFLICT", "Segment state changed");
       const counts = await tx<{ total: number; succeeded: number }[]>`
       SELECT count(*)::int AS total,
         count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded

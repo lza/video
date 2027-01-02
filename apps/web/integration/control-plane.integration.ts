@@ -1759,6 +1759,98 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(events[0]?.count).toBe(0);
   });
 
+  it("rejects zero-row Worker completion and rolls back failed packager persistence", async () => {
+    const assetId = await createAsset("TRANSCODING");
+    const jobId = uuidv7();
+    await writeSql`
+      INSERT INTO segments (id, job_id, asset_id, segment_index, start_ms, end_ms)
+      VALUES (${uuidv7()}::uuid, ${jobId}::uuid, ${assetId}::uuid, 0, 0, 1000)
+    `;
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_suppress_worker_segment_completion()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF OLD.status = 'PENDING' AND NEW.status = 'SUCCEEDED' THEN
+          RETURN NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_worker_segment_completion
+      BEFORE UPDATE OF status ON segments
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_worker_segment_completion()
+    `;
+    try {
+      const suppressed = await chunkComplete(
+        post("http://localhost/api/worker/chunk-complete", {
+          assetId,
+          jobId,
+          chunkIndex: 0,
+          totalChunks: 1,
+        }),
+      );
+      expect(suppressed.status).toBe(409);
+      const pending = await readSql<{ status: string }[]>`
+        SELECT status FROM segments WHERE job_id = ${jobId}::uuid
+      `;
+      expect(pending[0]?.status).toBe("PENDING");
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_worker_segment_completion ON segments
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_suppress_worker_segment_completion()
+      `;
+    }
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_worker_packager_outbox()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF NEW.event_type = 'START_PACKAGER' THEN
+          RAISE EXCEPTION 'injected START_PACKAGER persistence failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_worker_packager_outbox
+      BEFORE INSERT ON outbox_events
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_worker_packager_outbox()
+    `;
+    try {
+      const failed = await chunkComplete(
+        post("http://localhost/api/worker/chunk-complete", {
+          assetId,
+          jobId,
+          chunkIndex: 0,
+          totalChunks: 1,
+        }),
+      );
+      expect(failed.status).toBe(500);
+      const state = await readSql<{ status: string }[]>`
+        SELECT status FROM segments WHERE job_id = ${jobId}::uuid
+      `;
+      expect(state[0]?.status).toBe("PENDING");
+      const events = await readSql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM outbox_events
+        WHERE aggregate_id = ${assetId}::uuid AND event_type = 'START_PACKAGER'
+      `;
+      expect(events[0]?.count).toBe(0);
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_worker_packager_outbox ON outbox_events
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_worker_packager_outbox()
+      `;
+    }
+  });
+
   it("deletes expired tickets and archives aged completed outbox events", async () => {
     const expiredPlaybackId = uuidv7();
     const retainedPlaybackId = uuidv7();
