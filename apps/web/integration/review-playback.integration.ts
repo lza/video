@@ -13,6 +13,15 @@ import {
   type StoragePort,
 } from "../src/server/storage-port";
 import { configureStoragePort } from "../src/server/storage-runtime";
+import { digestOpaqueToken } from "../src/server/tokens";
+
+async function expectPlaybackTicketConsumed(token: string) {
+  const rows = await readSql<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM playback_tickets
+    WHERE token_digest = ${digestOpaqueToken(token)}
+  `;
+  expect(rows[0]?.count).toBe(0);
+}
 
 class ReviewStoragePort implements StoragePort {
   failGrant = false;
@@ -172,6 +181,11 @@ describe("WP-04 review content security", () => {
       );
       expect(response.status).toBe(503);
       expect((await response.json()).error.code).toBe("DEPENDENCY_UNAVAILABLE");
+      const tickets = await readSql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM playback_tickets
+        WHERE asset_id = ${assetId}::uuid
+      `;
+      expect(tickets[0]?.count).toBe(0);
     } finally {
       storage.failGrant = false;
     }
@@ -192,6 +206,11 @@ describe("WP-04 review content security", () => {
       post(`http://localhost/api/assets/${nonReviewAsset}/play-session`, {}),
     );
     expect(conflict.status).toBe(409);
+    const conflictTickets = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM playback_tickets
+      WHERE asset_id = ${nonReviewAsset}::uuid
+    `;
+    expect(conflictTickets[0]?.count).toBe(0);
 
     const noManifestAsset = uuidv7();
     await writeSql`
@@ -205,6 +224,11 @@ describe("WP-04 review content security", () => {
       post(`http://localhost/api/assets/${noManifestAsset}/play-session`, {}),
     );
     expect(missingManifest.status).toBe(404);
+    const missingManifestTickets = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM playback_tickets
+      WHERE asset_id = ${noManifestAsset}::uuid
+    `;
+    expect(missingManifestTickets[0]?.count).toBe(0);
   });
 
   it("rejects a review manifest invalidated while the storage grant is created", async () => {
@@ -274,6 +298,7 @@ describe("WP-04 review content security", () => {
       }),
     );
     expect(replay.status).toBe(404);
+    await expectPlaybackTicketConsumed(issued.playbackTicket);
   });
 
   it("rejects malformed tickets and maps missing or invalid ClearKey material", async () => {
@@ -305,6 +330,7 @@ describe("WP-04 review content security", () => {
         )
       ).status,
     ).toBe(503);
+    await expectPlaybackTicketConsumed(noPlanTicket.playbackTicket);
 
     const noKeyAsset = await createReviewAsset();
     const noKeySession = await createReviewSession(
@@ -320,6 +346,7 @@ describe("WP-04 review content security", () => {
         }),
       );
       expect(response.status).toBe(503);
+      await expectPlaybackTicketConsumed(noKeyTicket.playbackTicket);
     } finally {
       if (originalKey === undefined) delete process.env["MASTER_KEY_V1"];
       else process.env["MASTER_KEY_V1"] = originalKey;
@@ -351,6 +378,7 @@ describe("WP-04 review content security", () => {
         )
       ).status,
     ).toBe(503);
+    await expectPlaybackTicketConsumed(invalidCipherTicket.playbackTicket);
 
     const shortKeyAsset = await createReviewAsset();
     const shortEncryptedKey = encryptSecret(
@@ -378,6 +406,7 @@ describe("WP-04 review content security", () => {
         )
       ).status,
     ).toBe(503);
+    await expectPlaybackTicketConsumed(shortKeyTicket.playbackTicket);
   });
 
   it("rejects a ticket if the asset leaves REVIEW_READY before key delivery", async () => {
@@ -395,5 +424,6 @@ describe("WP-04 review content security", () => {
       }),
     );
     expect(response.status).toBe(403);
+    await expectPlaybackTicketConsumed(issued.playbackTicket);
   });
 });
