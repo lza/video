@@ -401,10 +401,9 @@ async function finalizeCompletedUpload(session: {
       );
     }
 
-    const current = await tx<{
-      session_status: string;
-      asset_status: string;
-    }[]>`
+    const current = await tx<
+      { session_status: string; asset_status: string }[]
+    >`
       SELECT s.status AS session_status, a.status AS asset_status
       FROM upload_sessions s
       JOIN media_assets a ON a.id = s.asset_id
@@ -427,10 +426,9 @@ async function finalizeCompletedUpload(session: {
           "Completed upload has inconsistent Asset or Handoff state",
         );
       }
-      const events = await tx<{
-        event_count: number;
-        job_id: string | null;
-      }[]>`
+      const events = await tx<
+        { event_count: number; job_id: string | null }[]
+      >`
         SELECT count(*)::int AS event_count,
                min(payload->>'jobId') AS job_id
         FROM outbox_events
@@ -757,10 +755,9 @@ export async function abortUpload(input: UploadAbortInput) {
         WHERE claimed_asset_id = ${session.asset_id}::uuid
         FOR UPDATE
       `;
-      const current = await tx<{
-        session_status: string;
-        asset_status: string;
-      }[]>`
+      const current = await tx<
+        { session_status: string; asset_status: string }[]
+      >`
         SELECT s.status AS session_status, a.status AS asset_status
         FROM upload_sessions s
         JOIN media_assets a ON a.id = s.asset_id
