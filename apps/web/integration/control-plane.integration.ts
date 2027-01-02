@@ -782,6 +782,97 @@ describe("WP-04 remaining control-plane routes", () => {
         )
       ).status,
     ).toBe(404);
+    const missingManifestState = await readSql<
+      { view_count: number; ticket_count: number }[]
+    >`
+      SELECT view_count,
+        (SELECT count(*)::int FROM playback_tickets
+         WHERE asset_id = ${missingManifestAsset}::uuid) AS ticket_count
+      FROM asset_share_links WHERE id = ${missingManifest.shareLinkId}::uuid
+    `;
+    expect(missingManifestState[0]).toEqual({
+      view_count: 0,
+      ticket_count: 0,
+    });
+
+    const missingAssetId = await createAsset("PUBLISHED");
+    await createManifest(missingAssetId, "PUBLIC");
+    const missingAssetLinkResponse = await createShareLink(
+      post(`http://localhost/api/assets/${missingAssetId}/share`, {
+        maxViews: 1,
+        expiresInHours: 1,
+      }),
+    );
+    const missingAssetLink = await missingAssetLinkResponse.json();
+    await writeSql`
+      DELETE FROM media_assets WHERE id = ${missingAssetId}::uuid
+    `;
+    const missingAssetPlay = await playShare(
+      post(`http://localhost/api/share/${missingAssetLink.token}/play`),
+    );
+    expect(missingAssetPlay.status).toBe(409);
+    const missingAssetState = await readSql<
+      { view_count: number; ticket_count: number }[]
+    >`
+      SELECT view_count,
+        (SELECT count(*)::int FROM playback_tickets
+         WHERE asset_id = ${missingAssetId}::uuid) AS ticket_count
+      FROM asset_share_links WHERE id = ${missingAssetLink.shareLinkId}::uuid
+    `;
+    expect(missingAssetState[0]).toEqual({
+      view_count: 0,
+      ticket_count: 0,
+    });
+
+    const suppressedLinkResponse = await createShareLink(
+      post(`http://localhost/api/assets/${assetId}/share`, {
+        maxViews: 17,
+        expiresInHours: 1,
+      }),
+    );
+    expect(suppressedLinkResponse.status).toBe(201);
+    const suppressedLink = await suppressedLinkResponse.json();
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_suppress_share_view_increment()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF OLD.max_views = 17 AND NEW.view_count = OLD.view_count + 1 THEN
+          RETURN NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_share_view_increment
+      BEFORE UPDATE OF view_count ON asset_share_links
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_share_view_increment()
+    `;
+    try {
+      const suppressed = await playShare(
+        post(`http://localhost/api/share/${suppressedLink.token}/play`),
+      );
+      expect(suppressed.status).toBe(409);
+      const suppressedState = await readSql<
+        { view_count: number; ticket_count: number }[]
+      >`
+        SELECT view_count,
+          (SELECT count(*)::int FROM playback_tickets
+           WHERE asset_id = ${assetId}::uuid) AS ticket_count
+        FROM asset_share_links WHERE id = ${suppressedLink.shareLinkId}::uuid
+      `;
+      expect(suppressedState[0]).toEqual({
+        view_count: 0,
+        ticket_count: 0,
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_share_view_increment ON asset_share_links
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_suppress_share_view_increment()
+      `;
+    }
 
     const secondLink = await createShareLink(
       post(`http://localhost/api/assets/${assetId}/share`, {
@@ -795,6 +886,18 @@ describe("WP-04 remaining control-plane routes", () => {
       (await playShare(post(`http://localhost/api/share/${second.token}/play`)))
         .status,
     ).toBe(409);
+    const unpublishedState = await readSql<
+      { view_count: number; ticket_count: number }[]
+    >`
+      SELECT view_count,
+        (SELECT count(*)::int FROM playback_tickets
+         WHERE asset_id = ${assetId}::uuid) AS ticket_count
+      FROM asset_share_links WHERE id = ${second.shareLinkId}::uuid
+    `;
+    expect(unpublishedState[0]).toEqual({
+      view_count: 0,
+      ticket_count: 0,
+    });
   });
 
   it("rolls back ShareLink view consumption when PlaybackTicket persistence fails", async () => {
