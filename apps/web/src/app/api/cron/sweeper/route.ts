@@ -123,6 +123,7 @@ export const POST = withApiHandler(
             FROM upload_sessions s
             JOIN media_assets a ON a.id = s.asset_id
             WHERE s.id = ${session.id}::uuid
+          FOR UPDATE OF s, a
           `;
           if (
             current[0]?.session_status === "ABORTED" &&
@@ -148,6 +149,24 @@ export const POST = withApiHandler(
             RETURNING id
           `;
           if (finalizedSession.length !== 1) {
+            const current = await tx<
+              { session_status: string; asset_status: string }[]
+            >`
+              SELECT s.status AS session_status, a.status AS asset_status
+              FROM upload_sessions s
+              JOIN media_assets a ON a.id = s.asset_id
+              WHERE s.id = ${session.id}::uuid
+              FOR UPDATE OF s, a
+            `;
+            if (
+              current[0]?.session_status === "ABORTED" &&
+              current[0]?.asset_status === "ABORTED" &&
+              (handoffTickets.length === 0 ||
+                (handoffTickets.length === 1 &&
+                  handoffTickets[0]?.status === "REVOKED"))
+            ) {
+              return;
+            }
             throw new Error(
               "Upload session state changed during Sweeper cleanup",
             );
