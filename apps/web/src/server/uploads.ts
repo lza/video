@@ -388,51 +388,88 @@ async function finalizeCompletedUpload(session: {
 }): Promise<{ assetId: string; status: "TRANSCODING"; jobId: string }> {
   const jobId = uuidv7();
   const finalizedJobId = await writeSql.begin(async (tx) => {
-    const handoffTickets = await tx<{ id: string; status: string }[]>`
+    const handoffTickets = await tx<{ id: string; status: string }[]>\`
       SELECT id, status FROM mobile_handoff_tickets
       WHERE claimed_asset_id = ${session.asset_id}::uuid
       FOR UPDATE
-    `;
+    \`;
+    if (handoffTickets.length > 1) {
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "Upload has multiple associated Handoff tickets",
+      );
+    }
+
+    const current = await tx<{
+      session_status: string;
+      asset_status: string;
+    }[]>\`
+      SELECT s.status AS session_status, a.status AS asset_status
+      FROM upload_sessions s
+      JOIN media_assets a ON a.id = s.asset_id
+      WHERE s.id = ${session.id}::uuid
+      FOR UPDATE OF s, a
+    \`;
+    const state = current[0];
+    if (state === undefined) {
+      throw new ApiError(409, "CONFLICT", "Upload state is unavailable");
+    }
+
+    if (state.session_status === "COMPLETED") {
+      if (
+        state.asset_status !== "TRANSCODING" ||
+        handoffTickets.some((ticket) => ticket.status !== "CONSUMED")
+      ) {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Completed upload has inconsistent Asset or Handoff state",
+        );
+      }
+      const events = await tx<{
+        event_count: number;
+        job_id: string | null;
+      }[]>\`
+        SELECT count(*)::int AS event_count,
+               min(payload->>'jobId') AS job_id
+        FROM outbox_events
+        WHERE aggregate_id = ${session.asset_id}::uuid
+          AND event_type = 'START_MASTER'
+      \`;
+      if (
+        events[0]?.event_count !== 1 ||
+        events[0].job_id === null ||
+        events[0].job_id.length === 0
+      ) {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Completed upload has no unique persisted worker event",
+        );
+      }
+      return events[0].job_id;
+    }
+
     if (
-      handoffTickets.length > 1 ||
+      state.session_status !== "COMPLETING" ||
+      state.asset_status !== "UPLOADING" ||
       handoffTickets.some((ticket) => ticket.status !== "CLAIMED")
     ) {
       throw new ApiError(
         409,
         "CONFLICT",
-        "Handoff ticket state changed during upload completion",
+        "Upload, Asset or Handoff state changed during completion",
       );
     }
 
-    const completed = await tx<{ id: string }[]>`
+    const completed = await tx<{ id: string }[]>\`
       UPDATE upload_sessions
       SET status = 'COMPLETED', completed_at = now(), updated_at = now()
       WHERE id = ${session.id}::uuid AND status = 'COMPLETING'
       RETURNING id
-    `;
+    \`;
     if (completed.length !== 1) {
-      const current = await tx<{ status: string }[]>`
-        SELECT status FROM upload_sessions WHERE id = ${session.id}::uuid
-      `;
-      if (current[0]?.status === "COMPLETED") {
-        const existingEvent = await tx<{ job_id: string | null }[]>`
-          SELECT payload->>'jobId' AS job_id
-          FROM outbox_events
-          WHERE aggregate_id = ${session.asset_id}::uuid
-            AND event_type = 'START_MASTER'
-          ORDER BY created_at DESC
-          LIMIT 1
-        `;
-        const existingJobId = existingEvent[0]?.job_id;
-        if (existingJobId !== undefined && existingJobId !== null) {
-          return existingJobId;
-        }
-        throw new ApiError(
-          409,
-          "CONFLICT",
-          "Completed upload has no persisted worker event",
-        );
-      }
       throw new ApiError(
         409,
         "CONFLICT",
@@ -440,11 +477,11 @@ async function finalizeCompletedUpload(session: {
       );
     }
 
-    const changed = await tx<{ id: string }[]>`
+    const changed = await tx<{ id: string }[]>\`
       UPDATE media_assets SET status = 'TRANSCODING', progress_percent = 0, updated_at = now()
       WHERE id = ${session.asset_id}::uuid AND status = 'UPLOADING'
       RETURNING id
-    `;
+    \`;
     if (changed.length !== 1) {
       throw new ApiError(
         409,
@@ -453,7 +490,7 @@ async function finalizeCompletedUpload(session: {
       );
     }
 
-    await tx`
+    await tx\`
       INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
       VALUES (${uuidv7()}::uuid, ${session.asset_id}::uuid, 'START_MASTER',
         ${JSON.stringify({
@@ -465,13 +502,13 @@ async function finalizeCompletedUpload(session: {
           ),
           rawFileSize: Number(session.expected_byte_size),
         })}::jsonb)
-    `;
+    \`;
     if (handoffTickets.length === 1) {
-      const consumed = await tx<{ id: string }[]>`
+      const consumed = await tx<{ id: string }[]>\`
         UPDATE mobile_handoff_tickets SET status = 'CONSUMED'
         WHERE id = ${handoffTickets[0]!.id}::uuid AND status = 'CLAIMED'
         RETURNING id
-      `;
+      \`;
       if (consumed.length !== 1) {
         throw new ApiError(
           409,
@@ -511,11 +548,7 @@ export async function completeUpload(input: UploadCompleteInput) {
   if (session === undefined)
     throw new ApiError(404, "NOT_FOUND", "Upload session not found");
   if (session.status === "COMPLETED") {
-    return {
-      assetId: session.asset_id,
-      status: "TRANSCODING" as const,
-      alreadyCompleted: true,
-    };
+    return finalizeCompletedUpload(session);
   }
   if (session.status !== "ACTIVE" && session.status !== "COMPLETING") {
     throw new ApiError(
