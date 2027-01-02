@@ -372,3 +372,42 @@
 
 - Manual Abort and Sweeper terminal transactions now use a consistent Handoff → UploadSession/Asset row-lock order and recheck the full terminal tuple when the UploadSession conditional update affects zero rows. Only ABORTED / ABORTED / (Handoff absent or REVOKED) is accepted as a concurrent winner.
 - CI run `53284722238` passed on `331f1d989ab52bfbcdce9e296177b651c5a90213`, including Web API/upload integration 91/91, formatting, lint, typecheck, DB checks, unit coverage 100% and Next.js build. This does not close GAP-019 or satisfy real S3/COS, browser E2E or production deployment acceptance.
+
+## 2027-01-02 — Cross-table status matrix and source-to-test mapping — in progress
+
+### Persisted status domains
+
+| Aggregate | Persisted statuses | Notes |
+|---|---|---|
+| `media_assets` | `UPLOADING`, `ABORTED`, `TRANSCODING`, `FAILED`, `REVIEW_READY`, `PUBLISHING`, `PUBLISHED` | `FAILED` is media-processing failure; retry is `FAILED → TRANSCODING`. `ABORTED` and `PUBLISHED` are terminal in the WP-04 Asset transition helper. |
+| `upload_sessions` | `ACTIVE`, `COMPLETING`, `COMPLETED`, `ABORTING`, `ABORTED`, `EXPIRED` | `EXPIRED` is durable timeout intent; Sweeper separately claims it as `ABORTING`. `FAILED` is intentionally absent: upload cleanup failure is retryable `ABORTING`, while media processing failure belongs to Asset. |
+| `mobile_handoff_tickets` | `ACTIVE`, `CLAIMED`, `CONSUMED`, `REVOKED` | There is no persisted `EXPIRED` status. Status API projects `EXPIRED` for an elapsed `ACTIVE` ticket; Sweeper deletes expired `ACTIVE`, `REVOKED`, and `CONSUMED` tickets, but retains `CLAIMED` tickets until their associated upload lifecycle resolves. |
+| `outbox_events` | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED` | `PROCESSING` requires lease token + expiry; all non-PROCESSING states require both lease fields null. `COMPLETED` means event delivery persistence, not media-job completion. |
+
+### Allowed and rejected cross-table combinations
+
+| Operation / observed state | Required persisted result | Rejected / recovery behavior | PostgreSQL evidence |
+|---|---|---|---|
+| Upload initialize without Handoff | Asset `UPLOADING`; UploadSession `ACTIVE`; no completion event | Idempotent request replays the winning session; competing request cannot create a second active session | `uploads.integration.ts`: idempotent initialize; concurrent identical initialization; initialization persistence failure |
+| Upload initialize with Handoff | Asset `UPLOADING`; UploadSession `ACTIVE`; exactly one associated Handoff `CLAIMED` | Claim is serialized; initialization DB failure rolls Handoff claim back; multiple associated tickets are rejected by Finalizer | `uploads.integration.ts`: concurrent Handoff claims; Handoff claim rollback; multiple-ticket rejection |
+| Complete upload | Asset `TRANSCODING`; UploadSession `COMPLETED`; exactly one completion-bound `START_MASTER`; optional Handoff `CONSUMED` | Any missing/duplicate completion event, non-UPLOADING Asset, changed session or non-CLAIMED Handoff rejects and rolls back | `uploads.integration.ts`: initial completion; changed session/missing event; Asset mismatch; Handoff mismatch; Outbox insertion rollback; completion-bound event cardinality |
+| Repeat complete / concurrent Finalizer winner | Same `TRANSCODING` / `COMPLETED` / optional `CONSUMED` tuple; original jobId resolved from exactly one live or archived completion event whose original transaction timestamp equals `completed_at` | Inconsistent Asset/Handoff, missing/duplicate event, or ambiguous live/archive duplicate fails closed; later retry START_MASTER does not replace the original upload jobId | `uploads.integration.ts`: concurrent winner; stable repeated complete; later retry; missing/duplicate event; multiple Handoff; archived Outbox idempotency |
+| Manual Abort | Asset `ABORTED`; UploadSession `ABORTED`; optional Handoff `REVOKED` | Only `ACTIVE`, `EXPIRED`, or resumable `ABORTING` may proceed; `COMPLETING`/`COMPLETED` reject; Asset/Handoff mismatch or zero-row transition rolls back and remains retryable | `uploads.integration.ts`: expired active rejection; Manual Abort from EXPIRED; provider failure; Handoff mismatch; idempotent repeat abort; affected-row injection |
+| Sweeper timeout | `ACTIVE → EXPIRED` in bounded durable transaction, then `EXPIRED → ABORTING` claim, then final `ABORTED` / `ABORTED` / optional `REVOKED` tuple | Failed marker/claim preserves prior durable state; provider cleanup failure retains `ABORTING`; concurrent Sweeper uses `SKIP LOCKED`; Manual Abort winner is accepted only for exact terminal tuple | `control-plane.integration.ts`: durable EXPIRED recovery; zero-row marking/claim; concurrent Sweeper; Manual Abort race; provider cleanup retry; finalization affected-row injection |
+| Stale `COMPLETING` reconciliation | If provider object exists with exact expected size: same atomic completion tuple as Finalizer | Missing object, wrong size, or HEAD dependency failure leaves session `COMPLETING`, Asset `UPLOADING`, and no `START_MASTER`; not inferred as failure/abort | `uploads.integration.ts`: inconclusive absent/wrong-size object; provider HEAD failure; retryable completion cases |
+| Retry failed media processing | Asset `FAILED → TRANSCODING`; new `START_MASTER`; UploadSession/Handoff history unchanged | Missing source returns conflict and preserves `FAILED`; Outbox persistence failure rolls back Asset update | `control-plane.integration.ts`: retry with source; missing source; retry/publish/Worker Outbox rollback |
+| Publish request | Asset `REVIEW_READY → PUBLISHING`; `START_PUBLISHER` in same transaction | Invalid state, missing Asset, or Outbox persistence failure rejects/rolls back | `control-plane.integration.ts`: publish atomicity; rollback; route state conflicts |
+| Worker chunk completion | Asset remains `TRANSCODING`; Segment becomes `SUCCEEDED`; when all expected chunks succeed, `START_PACKAGER` is inserted | Missing Asset/Segment, failed Segment, non-TRANSCODING Asset reject; duplicate SUCCEEDED callback is idempotent; Outbox failure rolls Segment back | `control-plane.integration.ts`: duplicate chunk completion; missing/non-TRANSCODING; Outbox rollback |
+| Outbox lease lifecycle | `PENDING → PROCESSING → COMPLETED`, or `PROCESSING → PENDING` with backoff, or `PROCESSING → FAILED` at max attempts | Stale lease token cannot complete/fail/renew; expired lease is reclaimed; transaction failure rolls claim/reclamation back; dispatch adapter unconfigured means no claims | `outbox.integration.ts`: lease fencing; reclaim; backoff; due-time; advisory lock; dispatch success/failure; stale lease; rollback; max attempts |
+
+### Explicit boundary: Outbox terminal state is not Asset terminal state
+
+- WP-04 `drainOutboxBatch` returns deferred without claiming events while the Worker dispatch adapter is unconfigured. The Outbox lease lifecycle itself is implemented and integration-tested, including terminal Outbox `FAILED` after eight attempts.
+- If a future configured adapter exhausts retries, current WP-04 changes only the Outbox row to `FAILED`; it does not transition the related Asset or media operation. This is intentionally not claimed as a closed cross-table invariant. WP-07 must define the event-type-specific dispatch-exhaustion recovery policy and test its atomicity before enabling the real Worker adapter.
+- `START_MASTER`, `START_PUBLISHER`, and `START_PACKAGER` are dispatch intents. `Outbox.COMPLETED` does not mean Asset became `REVIEW_READY`, `PUBLISHED`, or otherwise reached a business terminal state.
+
+### Remaining WP-04 reconciliation work
+
+- Complete an explicit branch inventory for every SQL writer and each affected-row/conditional branch, including read-only endpoints that project expiry or state conflicts.
+- Cross-check all 23 Route Handler direct integration entry points against route-level response assertions and persistent DB outcome assertions; do not treat aggregate test counts or global unit coverage as proof that every business branch is covered.
+- Preserve GAP-019 as open until the above mapping is reconciled and any uncovered WP-04 branch is either tested or explicitly documented as a deferred boundary. Real S3/COS Lifecycle, browser E2E, production deployment, and WP-07 Worker business-failure convergence remain outside WP-04 acceptance.
