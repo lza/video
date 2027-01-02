@@ -390,3 +390,10 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Timeout marking is bounded to 100 rows per invocation, selected with `FOR UPDATE SKIP LOCKED`; the ACTIVE→EXPIRED update checks affected rows and commits independently from EXPIRED→ABORTING cleanup claim. This closes the unbounded marking concern while retaining the durable EXPIRED recovery path.
 - Shared CI run `53280612010` passed on `99087f367521ac02b1870ef495cae9d88ff98b0e`; Web API/upload integration 82/82 across 11 files and all four coverage metrics 100%. GAP-019 remains open pending exhaustive source-to-test state reconciliation.
+
+### WP-04 COMPLETED / ABORTED terminal cross-table idempotency — pending current-head CI
+
+- Source audit found that repeated complete returned success from UploadSession=COMPLETED without checking Asset, Handoff or the persisted START_MASTER job; the transactional finalizer's recovery branch also did not validate the complete terminal tuple. Repeated abort similarly returned success from UploadSession=ABORTED without validating Asset/Handoff.
+- Finalizer now locks and validates UploadSession + Asset + associated Handoff. A COMPLETED retry is accepted only for Asset=TRANSCODING, no Handoff or one CONSUMED Handoff, and exactly one START_MASTER event with a persisted jobId; it returns that same jobId. The normal COMPLETING path requires Asset=UPLOADING and no Handoff or one CLAIMED Handoff before the atomic COMPLETED/TRANSCODING/Outbox/CONSUMED commit.
+- Manual Abort's already-ABORTED branch now validates the exact terminal tuple: UploadSession=ABORTED, Asset=ABORTED, and no Handoff or one REVOKED Handoff. Inconsistent terminal tuples fail closed.
+- Added PostgreSQL integration assertions for repeated complete returning the original jobId and rejecting inconsistent Asset/Handoff states, plus repeated abort idempotency and rejection of inconsistent Asset/Handoff states. Current-head CI is pending; GAP-019 remains open.
