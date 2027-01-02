@@ -204,6 +204,52 @@ describe("WP-04 upload and handoff API integration", () => {
   beforeAll(() => configureStoragePort(storage));
   afterAll(() => configureStoragePort(new UnavailableStoragePort()));
 
+  it("rejects upload initialization preconditions before provider or database writes", async () => {
+    const previousUploadCount = storage.uploads.size;
+    const mismatchedKeyId = uuidv7();
+    const mismatchedKey = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId: mismatchedKeyId,
+          originalFilename: "idempotency-key.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+        },
+        { "idempotency-key": uuidv7() },
+      ),
+    );
+    expect(mismatchedKey.status).toBe(400);
+
+    const mismatchedMimeId = uuidv7();
+    const mismatchedMime = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId: mismatchedMimeId,
+          originalFilename: "mime-mismatch.mp4",
+          mimeType: "image/png",
+          byteSize: 1024,
+        },
+        { "idempotency-key": mismatchedMimeId },
+      ),
+    );
+    expect(mismatchedMime.status).toBe(400);
+
+    const persisted = await readSql<
+      { asset_count: number; session_count: number }[]
+    >`
+      SELECT
+        (SELECT count(*)::int FROM media_assets
+         WHERE client_request_id = ANY(${[mismatchedKeyId, mismatchedMimeId]}::uuid[])) AS asset_count,
+        (SELECT count(*)::int FROM upload_sessions s
+         JOIN media_assets a ON a.id = s.asset_id
+         WHERE a.client_request_id = ANY(${[mismatchedKeyId, mismatchedMimeId]}::uuid[])) AS session_count
+    `;
+    expect(persisted[0]).toEqual({ asset_count: 0, session_count: 0 });
+    expect(storage.uploads.size).toBe(previousUploadCount);
+  });
+
   it("initializes idempotently, signs bounded parts, completes and persists the worker event", async () => {
     const clientRequestId = uuidv7();
     const requestBody = {
@@ -967,6 +1013,17 @@ describe("WP-04 upload and handoff API integration", () => {
       }),
     );
     expect(unavailableInit.status).toBe(503);
+    const unavailableState = await readSql<
+      { asset_count: number; session_count: number }[]
+    >`
+      SELECT
+        (SELECT count(*)::int FROM media_assets
+         WHERE client_request_id = ${clientRequestId}::uuid) AS asset_count,
+        (SELECT count(*)::int FROM upload_sessions s
+         JOIN media_assets a ON a.id = s.asset_id
+         WHERE a.client_request_id = ${clientRequestId}::uuid) AS session_count
+    `;
+    expect(unavailableState[0]).toEqual({ asset_count: 0, session_count: 0 });
     storage.failCreateMultipart = false;
 
     const initializedResponse = await initializeUpload(
