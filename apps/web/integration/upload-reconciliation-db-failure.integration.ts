@@ -47,4 +47,20 @@ describe("COMPLETING upload reconciliation database failures", () => {
     });
     expect(writeSql.begin).toHaveBeenCalledTimes(1);
   });
+
+  it("propagates candidate-query failure before touching Storage", async () => {
+    vi.mocked(readSql).mockClear().mockRejectedValueOnce(
+      new Error("simulated reconciliation candidate query failure"),
+    );
+    vi.mocked(storagePort.headObject).mockClear();
+    vi.mocked(writeSql.begin).mockClear();
+
+    await expect(reconcileCompletingUploads()).rejects.toThrow(
+      "simulated reconciliation candidate query failure",
+    );
+
+    expect(readSql).toHaveBeenCalledTimes(1);
+    expect(storagePort.headObject).not.toHaveBeenCalled();
+    expect(writeSql.begin).not.toHaveBeenCalled();
+  });
 });
