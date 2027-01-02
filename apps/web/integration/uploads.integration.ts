@@ -2664,4 +2664,160 @@ describe("WP-04 upload and handoff API integration", () => {
       `;
     }
   });
+
+  it("rolls back each Manual Abort affected-row mismatch and recovers", async () => {
+    const handoffResponse = await createHandoff(
+      post("http://localhost/api/handoff/create", {}),
+    );
+    expect(handoffResponse.status).toBe(201);
+    const handoff = await handoffResponse.json();
+    const clientRequestId = uuidv7();
+    const initializedResponse = await initializeUpload(
+      post(
+        "http://localhost/api/uploads/init",
+        {
+          clientRequestId,
+          originalFilename: "manual-abort-affected-row-branches.mp4",
+          mimeType: "video/mp4",
+          byteSize: 1024,
+          handoffToken: handoff.token,
+        },
+        { "idempotency-key": clientRequestId },
+      ),
+    );
+    expect(initializedResponse.status).toBe(201);
+    const initialized = await initializedResponse.json();
+
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_suppress_manual_abort_rows()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF TG_TABLE_NAME = 'upload_sessions'
+          AND OLD.status = 'ABORTING' AND NEW.status = 'ABORTED' THEN
+          RETURN NULL;
+        END IF;
+        IF TG_TABLE_NAME = 'media_assets'
+          AND OLD.status = 'UPLOADING' AND NEW.status = 'ABORTED' THEN
+          RETURN NULL;
+        END IF;
+        IF TG_TABLE_NAME = 'mobile_handoff_tickets'
+          AND OLD.status = 'CLAIMED' AND NEW.status = 'REVOKED' THEN
+          RETURN NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_manual_abort_session_row
+      BEFORE UPDATE OF status ON upload_sessions
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_manual_abort_rows()
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_manual_abort_asset_row
+      BEFORE UPDATE OF status ON media_assets
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_manual_abort_rows()
+    `;
+    await writeSql`
+      CREATE TRIGGER test_suppress_manual_abort_handoff_row
+      BEFORE UPDATE OF status ON mobile_handoff_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.test_suppress_manual_abort_rows()
+    `;
+
+    const assertRolledBack = async () => {
+      const state = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(state[0]).toEqual({
+        session_status: "ABORTING",
+        asset_status: "UPLOADING",
+        handoff_status: "CLAIMED",
+      });
+    };
+
+    try {
+      const sessionMismatch = await abortUpload(
+        post("http://localhost/api/uploads/abort", {
+          uploadSessionId: initialized.uploadSessionId,
+        }),
+      );
+      expect(sessionMismatch.status).toBe(409);
+      await assertRolledBack();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_manual_abort_session_row ON upload_sessions
+      `;
+      const assetMismatch = await abortUpload(
+        post("http://localhost/api/uploads/abort", {
+          uploadSessionId: initialized.uploadSessionId,
+        }),
+      );
+      expect(assetMismatch.status).toBe(409);
+      await assertRolledBack();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_manual_abort_asset_row ON media_assets
+      `;
+      const handoffMismatch = await abortUpload(
+        post("http://localhost/api/uploads/abort", {
+          uploadSessionId: initialized.uploadSessionId,
+        }),
+      );
+      expect(handoffMismatch.status).toBe(409);
+      await assertRolledBack();
+
+      await writeSql`
+        DROP TRIGGER test_suppress_manual_abort_handoff_row ON mobile_handoff_tickets
+      `;
+      const recovered = await abortUpload(
+        post("http://localhost/api/uploads/abort", {
+          uploadSessionId: initialized.uploadSessionId,
+        }),
+      );
+      expect(recovered.status).toBe(200);
+      const terminal = await readSql<
+        {
+          session_status: string;
+          asset_status: string;
+          handoff_status: string;
+        }[]
+      >`
+        SELECT s.status AS session_status, a.status AS asset_status,
+          h.status AS handoff_status
+        FROM upload_sessions s
+        JOIN media_assets a ON a.id = s.asset_id
+        JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
+        WHERE s.id = ${initialized.uploadSessionId}::uuid
+      `;
+      expect(terminal[0]).toEqual({
+        session_status: "ABORTED",
+        asset_status: "ABORTED",
+        handoff_status: "REVOKED",
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_manual_abort_session_row ON upload_sessions
+      `;
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_manual_abort_asset_row ON media_assets
+      `;
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_suppress_manual_abort_handoff_row ON mobile_handoff_tickets
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_suppress_manual_abort_rows()
+      `;
+    }
+  });
 });
