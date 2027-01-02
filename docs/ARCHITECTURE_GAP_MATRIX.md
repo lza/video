@@ -424,3 +424,11 @@ WP-03 已完成并关闭：PR #9 merge commit `ea8f9d4d986eb581eb3f28eb275abcaef
 
 - Manual Abort and Sweeper lock Handoff first, then UploadSession and Asset, and recheck the full terminal tuple in zero-row winner branches. A concurrent winner is accepted only for ABORTED / ABORTED / (no Handoff or REVOKED); an inconsistent Handoff cannot be hidden by matching Session and Asset statuses.
 - Existing integration coverage exercises Manual Abort vs Sweeper, concurrent Sweeper claims, and zero-row branches for Finalizer, Manual Abort and Sweeper with rollback/retry assertions. CI run `53284722238` passed on `331f1d989ab52bfbcdce9e296177b651c5a90213`; Web API/upload integration 91/91 and all unit coverage metrics 100%. GAP-019 remains open; real S3/COS, browser E2E and production deployment acceptance remain deferred.
+
+
+## 2027-01-02 — WP-04 Worker distinct-final-chunk concurrency — CI verified
+
+- Closed one concrete Worker callback concurrency gap: two different final Segment callbacks could both hold an Asset `FOR SHARE` lock and count while the other transaction's Segment update was still uncommitted, leaving all Segments `SUCCEEDED` without a `START_PACKAGER` event.
+- The route now locks Asset `FOR UPDATE` before Segment `FOR UPDATE`, serializing same-Asset chunk completion. A deterministic PostgreSQL test forces the previous interleaving and verifies one callback reports completion, all Segment rows are `SUCCEEDED`, and exactly one packaging event is persisted.
+- Shared CI run `53290143423` passed on `0da1ddd7b5c598fd58ce8af7bdc892ff7e6a8cc2`: Web API/upload integration 92/92; Shared 48/48; DB unit 17/17; DB integration 4/4; unit 18/18; all four unit coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed.
+- This closes only the identified distinct-final-chunk interleaving. GAP-019 remains open for exhaustive route/branch/affected-row reconciliation; real S3/COS Lifecycle, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
