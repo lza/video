@@ -52,9 +52,14 @@ export const POST = withApiHandler<
         count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded
       FROM segments WHERE job_id = ${input.jobId}::uuid
     `;
-      const complete =
-        counts[0]?.total === input.totalChunks &&
-        counts[0]?.succeeded === input.totalChunks;
+      if (counts[0]?.total !== input.totalChunks) {
+        throw new ApiError(
+          409,
+          "CONFLICT",
+          "Worker chunk total does not match the persisted job",
+        );
+      }
+      const complete = counts[0]?.succeeded === input.totalChunks;
       if (complete) {
         await tx`
         INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
