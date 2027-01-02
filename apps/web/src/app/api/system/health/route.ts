@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { writeSql } from "@video/db";
+import { readSql } from "@video/db";
 import { withApiHandler } from "@/server/api";
 import { storagePort } from "@/server/storage-runtime";
 
@@ -21,7 +21,7 @@ export const GET = withApiHandler(
 
     let databaseHealthy: boolean;
     try {
-      await writeSql`SELECT 1`;
+      await readSql`SELECT 1`;
       databaseHealthy = true;
     } catch {
       databaseHealthy = false;
