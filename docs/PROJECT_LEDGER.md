@@ -831,7 +831,7 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 ## WP-04 ShareLink PlaybackTicket transaction rollback — verified
 
 - Added PostgreSQL failure injection after ShareLink view consumption but before PlaybackTicket persistence. The test asserts view_count and PlaybackTicket both roll back, then retry commits exactly one view and one ticket after removing the trigger.
-- Current-head CI is pending; GAP-019 remains open.
+- GAP-019 remains open.
 
 - Shared CI run `53159784159` passed on head `af30a25544dd3ac4eef72d6c2c7d850ee380cd10`. Web API/upload PostgreSQL integration 72/72 across 11 files; control-plane 24/24. Failure injection proves view_count and PlaybackTicket roll back together, and retry persists exactly one of each. GAP-019 remains open.
 
@@ -860,7 +860,9 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Shared CI run `53161223435` passed on head `8187566e4f3d7e7b9505d2f29f0c72f6865552b0`. Review playback rechecks REVIEW_READY after external grant creation; archive URL rechecks non-PUBLISHED Asset state and the same validated mapping after external signing. Web API/upload PostgreSQL integration 74/74 across 11 files; control-plane 26/26. GAP-019 remains open.
 
 
-## WP-04 Review manifest mapping recheck — pending CI
+## WP-04 Review manifest mapping recheck — verified
 
 - Review playback now revalidates the same REVIEW VIDEO_MANIFEST mapping after external grant creation, locking the logical resource and mapping before ticket persistence. The external call remains outside the DB transaction. PostgreSQL integration invalidates the mapping during grant creation and asserts 404 with no PlaybackTicket.
 - Current-head CI is pending; GAP-019 remains open.
+
+- Shared CI run `53272413038` passed on head `cf5dfe940424e56dc0fb3cbc2032da832791f23b`. PostgreSQL integration invalidated the REVIEW manifest mapping during external grant creation; the route returned 404 and wrote no PlaybackTicket. Web API/upload integration 75/75 across 11 files; shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit coverage 100% across statements/branches/functions/lines. GAP-019 remains open.
