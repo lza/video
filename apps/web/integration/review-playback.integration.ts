@@ -245,7 +245,7 @@ describe("WP-04 review content security", () => {
     expect(issued.manifestUrl).toBe("https://review.test/manifest.m3u8");
     expect(issued.directoryGrant.expiresAt).toBeDefined();
     expect(issued.playbackTicket).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(storage.grants[0]).toEqual({
+    expect(storage.grants.at(-1)).toEqual({
       bucketPurpose: "REVIEW",
       assetId,
       objectPrefix: `assets/${assetId}/enc/`,
