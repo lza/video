@@ -26,7 +26,7 @@ import {
   type StoragePort,
 } from "../src/server/storage-port";
 import { configureStoragePort } from "../src/server/storage-runtime";
-import { digestOpaqueToken } from "../src/server/tokens";
+import { digestOpaqueToken, issueOpaqueToken } from "../src/server/tokens";
 
 if (process.env["DATABASE_POOL_URL"] === undefined) {
   throw new Error(
@@ -795,20 +795,23 @@ describe("WP-04 remaining control-plane routes", () => {
       ticket_count: 0,
     });
 
-    const missingAssetId = await createAsset("PUBLISHED");
-    await createManifest(missingAssetId, "PUBLIC");
-    const missingAssetLinkResponse = await createShareLink(
-      post(`http://localhost/api/assets/${missingAssetId}/share`, {
-        maxViews: 1,
-        expiresInHours: 1,
-      }),
-    );
-    const missingAssetLink = await missingAssetLinkResponse.json();
+    const missingAssetId = uuidv7();
+    const missingAssetLinkId = uuidv7();
+    const missingAssetToken = issueOpaqueToken();
     await writeSql`
-      DELETE FROM media_assets WHERE id = ${missingAssetId}::uuid
+      INSERT INTO asset_share_links
+        (id, asset_id, token_digest, max_views, view_count, expires_at)
+      VALUES (
+        ${missingAssetLinkId}::uuid,
+        ${missingAssetId}::uuid,
+        ${missingAssetToken.digest},
+        1,
+        0,
+        now() + interval '1 hour'
+      )
     `;
     const missingAssetPlay = await playShare(
-      post(`http://localhost/api/share/${missingAssetLink.token}/play`),
+      post(`http://localhost/api/share/${missingAssetToken.token}/play`),
     );
     expect(missingAssetPlay.status).toBe(409);
     const missingAssetState = await readSql<
@@ -817,7 +820,7 @@ describe("WP-04 remaining control-plane routes", () => {
       SELECT view_count,
         (SELECT count(*)::int FROM playback_tickets
          WHERE asset_id = ${missingAssetId}::uuid) AS ticket_count
-      FROM asset_share_links WHERE id = ${missingAssetLink.shareLinkId}::uuid
+      FROM asset_share_links WHERE id = ${missingAssetLinkId}::uuid
     `;
     expect(missingAssetState[0]).toEqual({
       view_count: 0,
