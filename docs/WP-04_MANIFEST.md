@@ -367,3 +367,8 @@
 - Completion idempotency resolves the original START_MASTER from either live Outbox or outbox_history_archive using the UploadSession.completed_at transaction timestamp. Repeated complete remains stable after archival; duplicate copies across active/archive stores fail closed.
 - Manual Abort and Sweeper zero-row branches lock UploadSession + Asset before re-reading and accepting an already-aborted tuple.
 - Shared CI run `53284722238` passed on source/test head `331f1d989ab52bfbcdce9e296177b651c5a90213`: Web API/upload integration 91/91 across 11 files; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit tests 18/18 with all four coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL migration, security/license audits and Next build passed. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+## 2027-01-02 — Manual Abort / Sweeper terminal race serialization — CI verified
+
+- Manual Abort and Sweeper terminal transactions now use a consistent Handoff → UploadSession/Asset row-lock order and recheck the full terminal tuple when the UploadSession conditional update affects zero rows. Only ABORTED / ABORTED / (Handoff absent or REVOKED) is accepted as a concurrent winner.
+- CI run `53284722238` passed on `331f1d989ab52bfbcdce9e296177b651c5a90213`, including Web API/upload integration 91/91, formatting, lint, typecheck, DB checks, unit coverage 100% and Next.js build. This does not close GAP-019 or satisfy real S3/COS, browser E2E or production deployment acceptance.
