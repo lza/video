@@ -16,7 +16,7 @@ export const POST = withApiHandler<
       const assets = await tx<{ status: string }[]>`
         SELECT status FROM media_assets
         WHERE id = ${input.assetId}::uuid
-        FOR SHARE
+        FOR UPDATE
       `;
       if (assets[0] === undefined)
         throw new ApiError(404, "NOT_FOUND", "Asset not found");
