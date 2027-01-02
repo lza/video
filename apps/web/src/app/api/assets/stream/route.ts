@@ -21,17 +21,26 @@ export const GET = withApiHandler(
     activeConnections.set(client, current + 1);
 
     const lastEventId = request.headers.get("last-event-id");
-    let cursor = lastEventId === null ? new Date(0) : new Date(lastEventId);
-    if (Number.isNaN(cursor.getTime())) cursor = new Date(0);
+    const [lastTimestamp, lastId] = lastEventId?.split("|", 2) ?? [];
+    let cursor =
+      lastTimestamp === undefined ? new Date(0) : new Date(lastTimestamp);
+    let cursorId: string | null =
+      lastId !== undefined && /^[0-9a-f-]{36}$/i.test(lastId) ? lastId : null;
+    if (Number.isNaN(cursor.getTime())) {
+      cursor = new Date(0);
+      cursorId = null;
+    }
 
     let released = false;
     const releaseConnection = () => {
       if (released) return;
       released = true;
-      activeConnections.set(
-        client,
-        Math.max(0, (activeConnections.get(client) ?? 1) - 1),
+      const remaining = Math.max(
+        0,
+        (activeConnections.get(client) ?? 1) - 1,
       );
+      if (remaining === 0) activeConnections.delete(client);
+      else activeConnections.set(client, remaining);
     };
     let cancelStream = () => releaseConnection();
     const stream = new ReadableStream<Uint8Array>({
@@ -66,6 +75,10 @@ export const GET = withApiHandler(
             SELECT id, status, progress_percent, updated_at
             FROM media_assets
             WHERE updated_at > ${cursor.toISOString()}
+               OR (
+                 updated_at = ${cursor.toISOString()}
+                 AND (${cursorId}::uuid IS NULL OR id > ${cursorId}::uuid)
+               )
             ORDER BY updated_at, id
             LIMIT 500
           `;
@@ -76,9 +89,10 @@ export const GET = withApiHandler(
                 row.updated_at instanceof Date
                   ? row.updated_at
                   : new Date(row.updated_at);
+              cursorId = row.id;
               controller.enqueue(
                 encoder.encode(
-                  `id: ${timestampToIso(row.updated_at)}\nevent: asset\ndata: ${JSON.stringify(
+                  `id: ${timestampToIso(row.updated_at)}|${row.id}\nevent: asset\ndata: ${JSON.stringify(
                     {
                       assetId: row.id,
                       status: row.status,
@@ -98,6 +112,7 @@ export const GET = withApiHandler(
                   'event: error\ndata: {"code":"DEPENDENCY_UNAVAILABLE"}\n\n',
                 ),
               );
+              close();
             }
           } finally {
             polling = false;
