@@ -721,18 +721,21 @@ export async function abortUpload(input: UploadAbortInput) {
     );
   }
 
-  if (session.status === "ACTIVE" || session.status === "EXPIRED") {
+  const needsAbortClaim =
+    session.status === "ACTIVE" || session.status === "EXPIRED";
+  if (needsAbortClaim) {
     const claimed = await writeSql`
       UPDATE upload_sessions SET status = 'ABORTING', updated_at = now()
       WHERE id = ${session.id}::uuid AND status = ${session.status}
       RETURNING id
     `;
-    if (claimed.length !== 1)
+    if (claimed.length !== 1) {
       throw new ApiError(
         409,
         "CONFLICT",
         "Upload session state changed before abort",
       );
+    }
   } else if (session.status !== "ABORTING") {
     throw new ApiError(
       409,
@@ -740,6 +743,7 @@ export async function abortUpload(input: UploadAbortInput) {
       "Upload session is not abortable",
     );
   }
+
   try {
     await storagePort.abortMultipart({
       bucketPurpose: "SOURCE",
