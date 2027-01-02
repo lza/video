@@ -123,7 +123,7 @@ export const POST = withApiHandler(
             FROM upload_sessions s
             JOIN media_assets a ON a.id = s.asset_id
             WHERE s.id = ${session.id}::uuid
-          FOR UPDATE OF s, a
+            FOR UPDATE OF s, a
           `;
           if (
             current[0]?.session_status === "ABORTED" &&
