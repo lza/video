@@ -8,6 +8,9 @@ function timestampToIso(value: Date | string): string {
   return (value instanceof Date ? value : new Date(value)).toISOString();
 }
 
+const uuidCursorPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const activeConnections = new Map<string, number>();
 
 export const GET = withApiHandler(
@@ -24,12 +27,10 @@ export const GET = withApiHandler(
     const [lastTimestamp, lastId] = lastEventId?.split("|", 2) ?? [];
     let cursor =
       lastTimestamp === undefined ? new Date(0) : new Date(lastTimestamp);
-    const isUuidCursor =
-      lastId !== undefined &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        lastId,
-      );
-    let cursorId: string | null = isUuidCursor ? lastId : null;
+    let cursorId: string | null = null;
+    if (lastId !== undefined && uuidCursorPattern.test(lastId)) {
+      cursorId = lastId;
+    }
     if (Number.isNaN(cursor.getTime())) {
       cursor = new Date(0);
       cursorId = null;
