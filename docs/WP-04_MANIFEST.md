@@ -598,3 +598,11 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - The route performs only optional Asset existence SELECT and structured logging; no QoE persistence, Asset mutation or Outbox write occurs. Authentication/authorization remains deferred to unified user 3A.
 - Shared CI run 53312905909 passed on source/test head 45e316c893bf2ab5d9a9d0dbb5b8eda0da77ea57: Web API/upload integration 105/105 across 11 files; control-plane 39/39; review-playback 8/8; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; unit 19/19 and all coverage metrics 100%; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next build passed.
 - This closes only the listed QoE branches. GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Asset List / Counts database failure outcomes — CI verified
+
+- Added PostgreSQL integration coverage injecting a failure into the Asset list read and the grouped-count read separately. Each request must return HTTP 500 / `INTERNAL_ERROR`; the test restores the spy in `finally`.
+- No route business logic changed. This verifies only the two database-failure outcomes, not all Asset route branches or real-environment behavior.
+- Shared CI run `53313731421` passed on source/test head `82904d920ff79bfc9edd8e07656f07a79e01389e`. Formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, Shared/security runtime tests, DB unit/integration, Web API/upload integration, unit coverage, dependency/license audits and Next.js build all passed.
+- GAP-019 remains open; PR #17 remains Open / Draft / not merged; WP-05 remains blocked. Real storage, browser E2E and production deployment acceptance remain deferred.
