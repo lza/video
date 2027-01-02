@@ -1020,6 +1020,62 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(missingLinks[0]?.count).toBe(0);
   });
 
+  it("rolls back ShareLink creation when persistence fails", async () => {
+    const assetId = await createAsset(
+      "PUBLISHED",
+      "share-link-insert-failure.mp4",
+    );
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_reject_share_link_insert()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM media_assets
+          WHERE id = NEW.asset_id
+            AND original_filename = 'share-link-insert-failure.mp4'
+        ) THEN
+          RAISE EXCEPTION 'injected ShareLink insert failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_reject_share_link_insert
+      BEFORE INSERT ON asset_share_links
+      FOR EACH ROW EXECUTE FUNCTION public.test_reject_share_link_insert()
+    `;
+
+    try {
+      const failed = await createShareLink(
+        post(`http://localhost/api/assets/${assetId}/share`, {
+          maxViews: 2,
+          expiresInHours: 1,
+        }),
+      );
+      expect(failed.status).toBe(500);
+      const state = await readSql<
+        { asset_status: string; share_link_count: number }[]
+      >`
+        SELECT a.status AS asset_status,
+          (SELECT count(*)::int FROM asset_share_links
+           WHERE asset_id = a.id) AS share_link_count
+        FROM media_assets a WHERE a.id = ${assetId}::uuid
+      `;
+      expect(state[0]).toEqual({
+        asset_status: "PUBLISHED",
+        share_link_count: 0,
+      });
+    } finally {
+      await writeSql`
+        DROP TRIGGER IF EXISTS test_reject_share_link_insert ON asset_share_links
+      `;
+      await writeSql`
+        DROP FUNCTION IF EXISTS public.test_reject_share_link_insert()
+      `;
+    }
+  });
+
   it("creates share links only for PUBLISHED Assets and consumes one view", async () => {
     const assetId = await createAsset("PUBLISHED");
     const { objectKey } = await createManifest(assetId, "PUBLIC");
