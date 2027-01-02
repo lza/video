@@ -214,9 +214,7 @@ describe("WP-04 remaining control-plane routes", () => {
     expect(invalidCursor.status).toBe(400);
     const malformedCursor = Buffer.from("{}").toString("base64url");
     const malformedCursorResponse = await listAssets(
-      new NextRequest(
-        `http://localhost/api/assets?cursor=${malformedCursor}`,
-      ),
+      new NextRequest(`http://localhost/api/assets?cursor=${malformedCursor}`),
     );
     expect(malformedCursorResponse.status).toBe(400);
     const invalidUuidCursor = Buffer.from(
@@ -226,9 +224,7 @@ describe("WP-04 remaining control-plane routes", () => {
       }),
     ).toString("base64url");
     const invalidUuidCursorResponse = await listAssets(
-      new NextRequest(
-        `http://localhost/api/assets?cursor=${invalidUuidCursor}`,
-      ),
+      new NextRequest(`http://localhost/api/assets?cursor=${invalidUuidCursor}`),
     );
     expect(invalidUuidCursorResponse.status).toBe(400);
     const invalidDateCursor = Buffer.from(
@@ -238,9 +234,7 @@ describe("WP-04 remaining control-plane routes", () => {
       }),
     ).toString("base64url");
     const invalidDateCursorResponse = await listAssets(
-      new NextRequest(
-        `http://localhost/api/assets?cursor=${invalidDateCursor}`,
-      ),
+      new NextRequest(`http://localhost/api/assets?cursor=${invalidDateCursor}`),
     );
     expect(invalidDateCursorResponse.status).toBe(400);
     const invalidLimit = await listAssets(
