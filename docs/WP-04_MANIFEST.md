@@ -4,9 +4,9 @@
 **仓库：** `lza/video`
 **分支：** `feat/wp04-control-plane`
 **PR：** #17 — Open / Draft
-**本次源码验收基线 HEAD：** `1fed7a8ab86d909d051ff72a32f27f65828abc1f`
+**本次源码验收基线 HEAD：** `88825d975374daaa57965ec7179ccebc36d74cfd`
 **文档同步：** 已同步至分支 HEAD `b08a8af73dbd3339514332270b2a790d586956f7`
-**最新源码 Shared CI：** Run `53306314810`（source/test head `1fed7a8ab86d909d051ff72a32f27f65828abc1f`）全部通过；文档同步 CI Run `53306584593` 亦全部通过。
+**最新源码 Shared CI：** Run `53307138820`（source/test head `88825d975374daaa57965ec7179ccebc36d74cfd`）全部通过；前序文档同步 CI Run `53306845165` 亦全部通过。
 
 ## 目标与范围
 
@@ -25,12 +25,12 @@
 | 验证面 | 当前证据 |
 |---|---|
 | API Route Handler | 23/23 路由均有直接 integration-test 入口 |
-| Web API / Upload PostgreSQL integration | 101/101 tests，11 files（Run 53306314810） |
+| Web API / Upload PostgreSQL integration | 102/102 tests，11 files（Run 53307138820） |
 | Shared contracts | 48/48 tests |
 | DB unit | 17/17 tests |
 | DB integration | 4/4 tests |
 | Unit tests / coverage | 19/19 tests；Statements / branches / functions / lines 均 100% |
-| Shared CI | Source/test Run `53306314810` success；docs-sync Run `53306584593` success |
+| Shared CI | Source/test Run `53307138820` success；previous docs-sync Run `53306845165` success |
 
 已覆盖的增量证据包括：Sweeper 过期资源清理与恢复、Outbox lease reclamation / stale-token fencing / dispatch retry、health probe degraded behavior、Handoff 生命周期与 claim、upload initialization DB failure compensation、upload abort finalization DB failure 映射 503、concurrent upload finalizer 复用已持久化 jobId、ACTIVE→COMPLETING 原子 claim 竞争、对象大小/ETag/HEAD 完整性失败与重试。
 
@@ -558,3 +558,12 @@ Every `apps/web/src/app/api/**/route.ts` file in the current WP-04 API tree is d
 - Root Vitest resolves the web `@/` alias to execute this route-level defensive test in the standard unit suite.
 - Shared CI run `53306314810` passed on source/test head `1fed7a8ab86d909d051ff72a32f27f65828abc1f`: Web API/upload PostgreSQL integration 101/101 across 11 files; unit 19/19; statements/branches/functions/lines 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
 - This closes only the enumerated Health and Archive URL cases. GAP-019 remains open for remaining route/branch/affected-row reconciliation; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
+
+
+### Worker chunk completion affected-row / Outbox rollback — CI verified
+
+- Segment completion now uses `WHERE id = ... AND status = prior_status RETURNING id`; a zero-row result returns 409 and cannot be reported as accepted.
+- PostgreSQL integration injects a trigger-suppressed Segment update and asserts 409 with Segment still PENDING. A separate Outbox trigger rejects START_PACKAGER insertion; the route returns 500 and the transaction rolls back the Segment update, leaving no event.
+- Existing Worker coverage verifies duplicate callback idempotency, FAILED/missing Segment, missing/non-TRANSCODING Asset, same-chunk concurrency and distinct-final-chunk serialization with one START_PACKAGER event.
+- Shared CI run `53307138820` passed on source/test head `88825d975374daaa57965ec7179ccebc36d74cfd`: Web API/upload integration 102/102 across 11 files; unit 19/19; statements/branches/functions/lines 100%; Shared 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle checks, empty-PostgreSQL baseline migration, security/license audits and Next.js build passed.
+- This closes only the listed Worker branches. GAP-019 remains open; API authentication/authorization remains deferred to unified user 3A; PR #17 remains Open / Draft / not merged; WP-05 remains blocked.

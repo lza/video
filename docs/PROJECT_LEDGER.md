@@ -1101,3 +1101,12 @@ CI Runner 决策：完整 Quality Gates 固定使用 GitHub 托管 `ubuntu-24.04
 - Root Vitest now resolves the web `@/` source alias so the route-level defensive test runs in the standard unit suite.
 - Shared CI run `53306314810` passed on source/test head `1fed7a8ab86d909d051ff72a32f27f65828abc1f`: Web API/upload PostgreSQL integration 101/101 across 11 files; unit tests 19/19; all four configured coverage metrics 100%; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security audit, production license inventory and Next.js build all passed.
 - This closes the listed Health and Archive reference-disappearance assertions only. GAP-019 remains open for the remaining route/branch/affected-row reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked; real object-storage provider acceptance, browser E2E, production deployment and WP-07 Worker business-failure convergence remain deferred.
+
+
+## 2027-01-02 — WP-04 Worker chunk completion affected-row and Outbox rollback — CI verified
+
+- Worker `chunk-complete` now updates Segment with an explicit prior-status predicate and `RETURNING id`; a zero-row result fails closed with 409 instead of reporting an accepted callback without persisting completion.
+- Added PostgreSQL failure injection for a trigger-suppressed Segment update: response 409, Segment remains PENDING. Added a second injected failure on START_PACKAGER Outbox insertion: response 500, transaction rollback preserves Segment=PENDING and zero START_PACKAGER rows.
+- Existing Worker tests continue to cover duplicate callbacks, FAILED/missing Segment, missing/non-TRANSCODING Asset, same-chunk concurrency, and distinct-final-chunk concurrency with exactly one START_PACKAGER event.
+- Shared CI run `53307138820` passed on source/test head `88825d975374daaa57965ec7179ccebc36d74cfd`: Web API/upload PostgreSQL integration 102/102 across 11 files; unit tests 19/19; all four configured coverage metrics 100%; Shared contracts 48/48; DB unit 17/17; DB integration 4/4; formatting, lint, typecheck, Drizzle generation/history, empty-PostgreSQL baseline migration, security audit, production license inventory and Next.js build all passed.
+- This closes the enumerated Worker affected-row and Outbox rollback cases only. API authentication/authorization remains deferred to unified user 3A; GAP-019 remains open for remaining route/branch/affected-row reconciliation. PR #17 remains Open / Draft / not merged; WP-05 remains blocked.
