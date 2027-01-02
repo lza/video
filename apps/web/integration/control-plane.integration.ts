@@ -546,6 +546,28 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(mismatchedLogicalTrack.status).toBe(404);
     expect(storage.archiveKeys).toHaveLength(signedCount);
+
+    storage.onSignArchiveRead = async () => {
+      await writeSql`
+        UPDATE logical_tracks SET asset_id = ${foreignAssetId}::uuid
+        WHERE id = ${logicalTrackId}::uuid
+      `;
+    };
+    try {
+      const ownershipRace = await archiveUrl(
+        new NextRequest(
+          `http://localhost/api/assets/${assetId}/archive-url?trackId=${logicalTrackId}`,
+          { method: "POST" },
+        ),
+      );
+      expect(ownershipRace.status).toBe(404);
+    } finally {
+      storage.onSignArchiveRead = null;
+      await writeSql`
+        UPDATE logical_tracks SET asset_id = ${assetId}::uuid
+        WHERE id = ${logicalTrackId}::uuid
+      `;
+    }
   });
 
   it("publishes REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
