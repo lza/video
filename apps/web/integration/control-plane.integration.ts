@@ -1072,6 +1072,82 @@ describe("WP-04 remaining control-plane routes", () => {
     ).toBe(404);
   });
 
+  it("serializes concurrent completion of distinct final Worker chunks", async () => {
+    const assetId = await createAsset("TRANSCODING");
+    const jobId = uuidv7();
+    await writeSql`
+      INSERT INTO segments (id, job_id, asset_id, segment_index, start_ms, end_ms)
+      VALUES
+        (${uuidv7()}::uuid, ${jobId}::uuid, ${assetId}::uuid, 0, 0, 1000),
+        (${uuidv7()}::uuid, ${jobId}::uuid, ${assetId}::uuid, 1, 1000, 2000)
+    `;
+
+    // A sequence provides a cross-transaction rendezvous: with the old FOR SHARE
+    // lock both callbacks enter this trigger before either count query; with the
+    // Asset FOR UPDATE fence, the first callback times out and commits before the
+    // second can reach the trigger.
+    await writeSql`CREATE SEQUENCE public.test_worker_chunk_barrier_seq START 1`;
+    await writeSql`
+      CREATE OR REPLACE FUNCTION public.test_worker_chunk_barrier()
+      RETURNS trigger LANGUAGE plpgsql AS $test$
+      DECLARE
+        call_number bigint;
+        deadline timestamptz;
+      BEGIN
+        IF OLD.status = 'PENDING' AND NEW.status = 'SUCCEEDED' THEN
+          call_number := nextval('public.test_worker_chunk_barrier_seq');
+          IF call_number = 1 THEN
+            deadline := clock_timestamp() + interval '500 milliseconds';
+            WHILE (SELECT last_value FROM public.test_worker_chunk_barrier_seq) < 2
+              AND clock_timestamp() < deadline LOOP
+              PERFORM pg_sleep(0.01);
+            END LOOP;
+          END IF;
+        END IF;
+        RETURN NEW;
+      END;
+      $test$
+    `;
+    await writeSql`
+      CREATE TRIGGER test_worker_chunk_barrier
+      BEFORE UPDATE OF status ON segments
+      FOR EACH ROW EXECUTE FUNCTION public.test_worker_chunk_barrier()
+    `;
+
+    try {
+      const responses = await Promise.all([
+        chunkComplete(
+          post("http://localhost/api/worker/chunk-complete", {
+            assetId, jobId, chunkIndex: 0, totalChunks: 2,
+          }),
+        ),
+        chunkComplete(
+          post("http://localhost/api/worker/chunk-complete", {
+            assetId, jobId, chunkIndex: 1, totalChunks: 2,
+          }),
+        ),
+      ]);
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      const bodies = await Promise.all(responses.map((response) => response.json()));
+      expect(bodies.map((body) => body.completed).sort()).toEqual([false, true]);
+      expect(bodies.every((body) => body.duplicate === false)).toBe(true);
+
+      const segments = await readSql<{ status: string }[]>`
+        SELECT status FROM segments WHERE job_id = ${jobId}::uuid ORDER BY segment_index
+      `;
+      expect(segments.map((row) => row.status)).toEqual(["SUCCEEDED", "SUCCEEDED"]);
+      const events = await readSql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM outbox_events
+        WHERE aggregate_id = ${assetId}::uuid AND event_type = 'START_PACKAGER'
+      `;
+      expect(events[0]?.count).toBe(1);
+    } finally {
+      await writeSql`DROP TRIGGER IF EXISTS test_worker_chunk_barrier ON segments`;
+      await writeSql`DROP FUNCTION IF EXISTS public.test_worker_chunk_barrier()`;
+      await writeSql`DROP SEQUENCE IF EXISTS public.test_worker_chunk_barrier_seq`;
+    }
+  });
+
   it("rejects Worker callbacks for missing or non-TRANSCODING Assets", async () => {
     const failedAssetId = await createAsset("FAILED");
     const missingAssetId = uuidv7();
