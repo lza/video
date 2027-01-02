@@ -832,6 +832,10 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(suppressedLinkResponse.status).toBe(201);
     const suppressedLink = await suppressedLinkResponse.json();
+    const suppressedTicketsBefore = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM playback_tickets
+      WHERE asset_id = ${assetId}::uuid
+    `;
     await writeSql`
       CREATE OR REPLACE FUNCTION public.test_suppress_share_view_increment()
       RETURNS trigger LANGUAGE plpgsql AS $test$
@@ -863,7 +867,7 @@ describe("WP-04 remaining control-plane routes", () => {
       `;
       expect(suppressedState[0]).toEqual({
         view_count: 0,
-        ticket_count: 0,
+        ticket_count: suppressedTicketsBefore[0]?.count,
       });
     } finally {
       await writeSql`
@@ -881,6 +885,10 @@ describe("WP-04 remaining control-plane routes", () => {
       }),
     );
     const second = await secondLink.json();
+    const unpublishedTicketsBefore = await readSql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM playback_tickets
+      WHERE asset_id = ${assetId}::uuid
+    `;
     await writeSql`UPDATE media_assets SET status = 'PUBLISHING' WHERE id = ${assetId}::uuid`;
     expect(
       (await playShare(post(`http://localhost/api/share/${second.token}/play`)))
@@ -896,7 +904,7 @@ describe("WP-04 remaining control-plane routes", () => {
     `;
     expect(unpublishedState[0]).toEqual({
       view_count: 0,
-      ticket_count: 0,
+      ticket_count: unpublishedTicketsBefore[0]?.count,
     });
   });
 
