@@ -476,6 +476,25 @@ describe("WP-04 remaining control-plane routes", () => {
         )
       ).status,
     ).toBe(409);
+
+    const missingAssetId = uuidv7();
+    const missingPublish = await publishAsset(
+      post(`http://localhost/api/assets/${missingAssetId}/publish`),
+    );
+    expect(missingPublish.status).toBe(409);
+    const missingPublishState = await readSql<
+      { asset_count: number; event_count: number }[]
+    >`
+      SELECT
+        (SELECT count(*)::int FROM media_assets
+         WHERE id = ${missingAssetId}::uuid) AS asset_count,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = ${missingAssetId}::uuid) AS event_count
+    `;
+    expect(missingPublishState[0]).toEqual({
+      asset_count: 0,
+      event_count: 0,
+    });
   });
 
   it("retries FAILED Assets with a source and writes START_MASTER", async () => {
@@ -507,6 +526,25 @@ describe("WP-04 remaining control-plane routes", () => {
       (await retryAsset(post(`http://localhost/api/assets/${assetId}/retry`)))
         .status,
     ).toBe(409);
+
+    const missingAssetId = uuidv7();
+    const missingRetry = await retryAsset(
+      post(`http://localhost/api/assets/${missingAssetId}/retry`),
+    );
+    expect(missingRetry.status).toBe(409);
+    const missingRetryState = await readSql<
+      { asset_count: number; event_count: number }[]
+    >`
+      SELECT
+        (SELECT count(*)::int FROM media_assets
+         WHERE id = ${missingAssetId}::uuid) AS asset_count,
+        (SELECT count(*)::int FROM outbox_events
+         WHERE aggregate_id = ${missingAssetId}::uuid) AS event_count
+    `;
+    expect(missingRetryState[0]).toEqual({
+      asset_count: 0,
+      event_count: 0,
+    });
   });
 
   it("rejects retry when a FAILED Asset has no source and preserves its state", async () => {
