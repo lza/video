@@ -517,6 +517,35 @@ describe("WP-04 remaining control-plane routes", () => {
       ),
     );
     expect(missing.status).toBe(404);
+
+    const foreignAssetId = await createAsset("REVIEW_READY");
+    const foreignTrackId = uuidv7();
+    await writeSql`
+      INSERT INTO logical_tracks (id, asset_id, track_type)
+      VALUES (${foreignTrackId}::uuid, ${foreignAssetId}::uuid, 'VIDEO')
+    `;
+    await writeSql`
+      UPDATE media_assets SET status = 'REVIEW_READY'
+      WHERE id = ${assetId}::uuid
+    `;
+    await writeSql`
+      INSERT INTO track_artifacts
+        (id, asset_id, logical_track_id, status, object_key, byte_size, sha256,
+         archive_mapping_id, validation_status, validated_at)
+      VALUES
+        (${uuidv7()}::uuid, ${assetId}::uuid, ${foreignTrackId}::uuid,
+         'SUCCEEDED', ${objectKey}, 128, ${"d".repeat(64)}, ${mappingId}::uuid,
+         'VALID', now())
+    `;
+    const signedCount = storage.archiveKeys.length;
+    const mismatchedLogicalTrack = await archiveUrl(
+      new NextRequest(
+        `http://localhost/api/assets/${assetId}/archive-url?trackId=${foreignTrackId}`,
+        { method: "POST" },
+      ),
+    );
+    expect(mismatchedLogicalTrack.status).toBe(404);
+    expect(storage.archiveKeys).toHaveLength(signedCount);
   });
 
   it("publishes REVIEW_READY Assets and writes START_PUBLISHER atomically", async () => {
