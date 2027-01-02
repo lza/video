@@ -83,19 +83,19 @@ export const POST = withApiHandler(
           uploadId: session.provider_upload_id,
         });
         await writeSql.begin(async (tx) => {
-          const handoffTickets = await tx<{ id: string; status: string }[]>\`
+          const handoffTickets = await tx<{ id: string; status: string }[]>`
             SELECT id, status FROM mobile_handoff_tickets
             WHERE claimed_asset_id = ${session.asset_id}::uuid
             FOR UPDATE
-          \`;
+          `;
           const current = await tx<
             { session_status: string; asset_status: string }[]
-          >\`
+          >`
             SELECT s.status AS session_status, a.status AS asset_status
             FROM upload_sessions s
             JOIN media_assets a ON a.id = s.asset_id
             WHERE s.id = ${session.id}::uuid
-          \`;
+          `;
           if (
             current[0]?.session_status === "ABORTED" &&
             current[0]?.asset_status === "ABORTED" &&

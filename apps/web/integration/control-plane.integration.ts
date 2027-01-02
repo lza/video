@@ -1459,11 +1459,11 @@ describe("WP-04 remaining control-plane routes", () => {
     );
     expect(initialized.status).toBe(201);
     const upload = await initialized.json();
-    await writeSql\`
+    await writeSql`
       UPDATE upload_sessions
       SET expires_at = now() - interval '1 minute'
       WHERE id = ${upload.uploadSessionId}::uuid
-    \`;
+    `;
 
     let signalStarted!: () => void;
     const abortStarted = new Promise<void>((resolve) => {
@@ -1500,14 +1500,14 @@ describe("WP-04 remaining control-plane routes", () => {
           asset_status: string;
           handoff_status: string;
         }[]
-      >\`
+      >`
         SELECT s.status AS session_status, a.status AS asset_status,
           h.status AS handoff_status
         FROM upload_sessions s
         JOIN media_assets a ON a.id = s.asset_id
         JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
         WHERE s.id = ${upload.uploadSessionId}::uuid
-      \`;
+      `;
       expect(manualState[0]).toEqual({
         session_status: "ABORTED",
         asset_status: "ABORTED",
@@ -1530,14 +1530,14 @@ describe("WP-04 remaining control-plane routes", () => {
           handoff_status: string;
           claimed_asset_id: string | null;
         }[]
-      >\`
+      >`
         SELECT s.status AS session_status, a.status AS asset_status,
           h.status AS handoff_status, h.claimed_asset_id
         FROM upload_sessions s
         JOIN media_assets a ON a.id = s.asset_id
         JOIN mobile_handoff_tickets h ON h.id = ${handoff.ticketId}::uuid
         WHERE s.id = ${upload.uploadSessionId}::uuid
-      \`;
+      `;
       expect(finalState[0]).toEqual({
         session_status: "ABORTED",
         asset_status: "ABORTED",
